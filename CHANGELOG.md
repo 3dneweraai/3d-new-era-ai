@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- "Preferências…" (Editar menu, Ctrl+,): one window with everything the editor keeps between
+  runs — language, theme, unit, how furniture is drawn on the plan, error reports — and the
+  folders it reads the model library and plugins from. The Ver and Ajuda menus keep setting
+  them one at a time. These are the window's own: MCP answers in cm whatever the unit shown.
+
 ## [3.4.1] - 2026-11-26
 
 ### Fixed
