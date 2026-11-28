@@ -167,6 +167,7 @@ mod tests {
 
     use super::*;
 
+    /// An editor on an empty project, settled for a few frames.
     fn app() -> Harness<'static, NewEraApp> {
         let document = SharedDocument::new(Document::default());
         let mut h = Harness::builder()
@@ -177,6 +178,7 @@ mod tests {
         h
     }
 
+    /// Editar → Preferências… opens the window, folders and reports included.
     #[test]
     fn the_edit_menu_opens_the_preferences() {
         let mut h = app();
@@ -193,6 +195,7 @@ mod tests {
         h.get_by_label("Enviar relatórios de erro");
     }
 
+    /// Ctrl+, opens the window and closes it again.
     #[test]
     fn ctrl_comma_opens_and_closes_them() {
         let mut h = app();
@@ -204,6 +207,7 @@ mod tests {
         assert!(!h.state().preferences);
     }
 
+    /// The unit and the furniture look picked in the window are the ones kept.
     #[test]
     fn the_unit_and_the_furniture_look_change_from_the_window() {
         let mut h = app();
