@@ -3457,6 +3457,7 @@ dependencies = [
  "newera-joinery",
  "newera-mcp",
  "newera-plugins",
+ "newera-quantities",
  "newera-render",
  "newera-sh3d",
  "newera-telemetry",
@@ -3585,6 +3586,7 @@ dependencies = [
  "newera-ergonomics",
  "newera-joinery",
  "newera-plugins",
+ "newera-quantities",
  "newera-render",
  "newera-sh3d",
  "newera-telemetry",
@@ -3611,6 +3613,17 @@ name = "newera-plugins"
 version = "3.4.1"
 dependencies = [
  "newera-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "newera-quantities"
+version = "3.4.1"
+dependencies = [
+ "geo",
+ "newera-core",
+ "schemars",
  "serde",
  "serde_json",
 ]

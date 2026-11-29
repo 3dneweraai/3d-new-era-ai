@@ -166,8 +166,9 @@ pub(crate) struct NewEraApp {
     pub(crate) ergonomics: Option<crate::ergonomics::ErgonomicsWindow>,
     /// The "Armários na parede" window, while open.
     pub(crate) cabinets: Option<crate::cabinets::CabinetsWindow>,
-    /// The "Lista de corte" window, while open.
-    pub(crate) cut_list: Option<crate::cutlist::CutListWindow>,
+    /// The "Quantitativos" window (wallpaper, cut list, installations),
+    /// while open.
+    pub(crate) estimate: Option<crate::estimate::EstimateWindow>,
     /// The boards the last cabinets were cut from, offered for the next wall.
     pub(crate) cabinet_boards: crate::cabinets::Boards,
     /// Top-view provider for the plan: `(look, asset dir, provider)`.
@@ -285,7 +286,7 @@ impl NewEraApp {
             video: None,
             ergonomics: None,
             cabinets: None,
-            cut_list: None,
+            estimate: None,
             cabinet_boards: crate::cabinets::Boards::default(),
             top_views: None,
             top_view_generation: 0,
@@ -1900,7 +1901,17 @@ impl NewEraApp {
                     "",
                     true,
                 ) {
-                    self.cut_list.get_or_insert_with(Default::default);
+                    crate::estimate::open(self, crate::estimate::Tab::Joinery);
+                    ui.close();
+                }
+                if menu_item(
+                    ui,
+                    icon::CALCULATOR,
+                    crate::i18n::tr("Quantitativos…"),
+                    "",
+                    true,
+                ) {
+                    crate::estimate::open(self, crate::estimate::Tab::Wallpaper);
                     ui.close();
                 }
                 if menu_item(
@@ -2938,7 +2949,7 @@ impl eframe::App for NewEraApp {
         crate::video::show(self, &ctx);
         crate::ergonomics::show(self, &ctx);
         crate::cabinets::show(self, &ctx);
-        crate::cutlist::show(self, &ctx);
+        crate::estimate::show(self, &ctx);
 
         self.follow_theme(&ctx);
         self.shortcuts(&ctx);
