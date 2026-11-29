@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Long version tabs no longer overlap Compare, discipline, layer or storey controls. The
+  controls take the space they need and the tabs scroll in the remaining width. When the
+  catalog leaves a narrow tab row, the plan controls move into their compact menu.
+
 ## [3.4.1] - 2026-11-26
 
 ### Fixed

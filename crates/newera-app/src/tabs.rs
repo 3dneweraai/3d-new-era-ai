@@ -46,135 +46,15 @@ pub(crate) fn bar(app: &mut NewEraApp, ui: &mut egui::Ui) {
     let mut blank = false;
     let mut close = None;
 
-    // On a phone the row has room for the sheets and one button: the rest —
-    // discipline, layers, storeys — goes behind that button instead of being
-    // drawn on top of the tabs.
-    let narrow = ui.ctx().content_rect().width() < crate::app::NARROW;
+    // A narrow row (also beside a wide catalog) has room for the sheets and
+    // one button: discipline, layers and storeys go behind that button.
+    let narrow = ui.available_width() < crate::app::NARROW;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
-        egui::ScrollArea::horizontal()
-            .id_salt("variant_tabs")
-            .max_width((ui.available_width() - if narrow { 92.0 } else { 190.0 }).max(60.0))
-            .show(ui, |ui| {
-                ui.horizontal(|ui| {
-                    for info in &infos {
-                        if let Some((index, name)) = &mut app.renaming_variant
-                            && *index == info.index
-                        {
-                            let edit =
-                                ui.add(egui::TextEdit::singleline(name).desired_width(120.0));
-                            edit.request_focus();
-                            if edit.lost_focus() || ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                                let (index, name) = app.renaming_variant.take().expect("renaming");
-                                app.run(|doc| doc.rename_variant(index, name.trim()));
-                            }
-                            continue;
-                        }
-                        let text = RichText::new(format!(
-                            "{} {}",
-                            icon::FILE_TEXT,
-                            crate::i18n::shown(&info.name)
-                        ));
-                        let tab = ui.add(egui::Button::selectable(
-                            info.active,
-                            if info.active { text.strong() } else { text },
-                        ));
-                        // The sheet in front is underlined, the way a tab in
-                        // a drawing set is marked on its edge.
-                        if info.active {
-                            let t = crate::theme::of(ui.visuals());
-                            let rect = tab.rect;
-                            ui.painter().hline(
-                                (rect.left() + 3.0)..=(rect.right() - 3.0),
-                                rect.bottom() - 1.0,
-                                egui::Stroke::new(2.0, t.accent),
-                            );
-                        }
-                        if tab.clicked() && !info.active {
-                            switch_to = Some(info.index);
-                        }
-                        if tab.double_clicked() {
-                            app.renaming_variant = Some((info.index, info.name.clone()));
-                        }
-                        tab.context_menu(|ui| {
-                            if ui
-                                .button(format!(
-                                    "{} {}",
-                                    icon::PENCIL_SIMPLE,
-                                    crate::i18n::tr("Renomear")
-                                ))
-                                .clicked()
-                            {
-                                app.renaming_variant = Some((info.index, info.name.clone()));
-                                ui.close();
-                            }
-                            if ui
-                                .button(format!("{} {}", icon::COPY, crate::i18n::tr("Duplicar")))
-                                .clicked()
-                            {
-                                switch_to = Some(info.index);
-                                duplicate = true;
-                                ui.close();
-                            }
-                            if ui
-                                .add_enabled(
-                                    count > 1,
-                                    egui::Button::new(format!(
-                                        "{} {}",
-                                        icon::X,
-                                        crate::i18n::tr("Fechar versão")
-                                    )),
-                                )
-                                .clicked()
-                            {
-                                close = Some(info.index);
-                                ui.close();
-                            }
-                        });
-                    }
-                });
-            });
-        ui.menu_button(RichText::new(icon::PLUS).size(16.0), |ui| {
-            if ui
-                .add(
-                    egui::Button::new(format!(
-                        "{} {}",
-                        icon::COPY,
-                        crate::i18n::tr("Duplicar versão atual")
-                    ))
-                    .shortcut_text("Ctrl+T"),
-                )
-                .clicked()
-            {
-                duplicate = true;
-                ui.close();
-            }
-            if ui
-                .button(format!(
-                    "{} {}",
-                    icon::FILE_PLUS,
-                    crate::i18n::tr("Nova versão em branco")
-                ))
-                .clicked()
-            {
-                blank = true;
-                ui.close();
-            }
-        })
-        .response
-        .on_hover_text(crate::i18n::tr("Nova versão da planta"));
-        let compare = count > 1
-            && !narrow
-            && ui
-                .button(format!(
-                    "{} {}",
-                    icon::CHART_BAR,
-                    crate::i18n::tr("Comparar")
-                ))
-                .on_hover_text(crate::i18n::tr("Comparar as versões"))
-                .clicked();
-        let mut compare_narrow = false;
+        // Reserve the actual controls first, including translated labels and
+        // the selected storey. Only the space left over belongs to the tabs.
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            let mut compare = false;
             if narrow {
                 ui.menu_button(RichText::new(icon::SLIDERS_HORIZONTAL).size(16.0), |ui| {
                     ui.set_min_width(230.0);
@@ -193,25 +73,154 @@ pub(crate) fn bar(app: &mut NewEraApp, ui: &mut egui::Ui) {
                             ))
                             .clicked()
                         {
-                            compare_narrow = true;
+                            compare = true;
                             ui.close();
                         }
                     }
                 })
                 .response
                 .on_hover_text(crate::i18n::tr("Disciplina, camadas e andares"));
-                return;
+            } else {
+                levels(app, ui);
+                ui.separator();
+                layers(app, ui);
+                ui.separator();
+                disciplines(app, ui);
+                compare = count > 1
+                    && ui
+                        .button(format!(
+                            "{} {}",
+                            icon::CHART_BAR,
+                            crate::i18n::tr("Comparar")
+                        ))
+                        .on_hover_text(crate::i18n::tr("Comparar as versões"))
+                        .clicked();
             }
-            levels(app, ui);
-            ui.separator();
-            layers(app, ui);
-            ui.separator();
-            disciplines(app, ui);
+            ui.menu_button(RichText::new(icon::PLUS).size(16.0), |ui| {
+                if ui
+                    .add(
+                        egui::Button::new(format!(
+                            "{} {}",
+                            icon::COPY,
+                            crate::i18n::tr("Duplicar versão atual")
+                        ))
+                        .shortcut_text("Ctrl+T"),
+                    )
+                    .clicked()
+                {
+                    duplicate = true;
+                    ui.close();
+                }
+                if ui
+                    .button(format!(
+                        "{} {}",
+                        icon::FILE_PLUS,
+                        crate::i18n::tr("Nova versão em branco")
+                    ))
+                    .clicked()
+                {
+                    blank = true;
+                    ui.close();
+                }
+            })
+            .response
+            .on_hover_text(crate::i18n::tr("Nova versão da planta"));
+            ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                egui::ScrollArea::horizontal()
+                    .id_salt("variant_tabs")
+                    .min_scrolled_width(0.0)
+                    .show(ui, |ui| {
+                        ui.horizontal(|ui| {
+                            for info in &infos {
+                                if let Some((index, name)) = &mut app.renaming_variant
+                                    && *index == info.index
+                                {
+                                    let edit = ui
+                                        .add(egui::TextEdit::singleline(name).desired_width(120.0));
+                                    edit.request_focus();
+                                    if edit.lost_focus()
+                                        || ui.input(|i| i.key_pressed(egui::Key::Enter))
+                                    {
+                                        let (index, name) =
+                                            app.renaming_variant.take().expect("renaming");
+                                        app.run(|doc| doc.rename_variant(index, name.trim()));
+                                    }
+                                    continue;
+                                }
+                                let text = RichText::new(format!(
+                                    "{} {}",
+                                    icon::FILE_TEXT,
+                                    crate::i18n::shown(&info.name)
+                                ));
+                                let tab = ui.add(egui::Button::selectable(
+                                    info.active,
+                                    if info.active { text.strong() } else { text },
+                                ));
+                                // The sheet in front is underlined, the way a tab in
+                                // a drawing set is marked on its edge.
+                                if info.active {
+                                    let t = crate::theme::of(ui.visuals());
+                                    let rect = tab.rect;
+                                    ui.painter().hline(
+                                        (rect.left() + 3.0)..=(rect.right() - 3.0),
+                                        rect.bottom() - 1.0,
+                                        egui::Stroke::new(2.0, t.accent),
+                                    );
+                                }
+                                if tab.clicked() && !info.active {
+                                    switch_to = Some(info.index);
+                                }
+                                if tab.double_clicked() {
+                                    app.renaming_variant = Some((info.index, info.name.clone()));
+                                }
+                                tab.context_menu(|ui| {
+                                    if ui
+                                        .button(format!(
+                                            "{} {}",
+                                            icon::PENCIL_SIMPLE,
+                                            crate::i18n::tr("Renomear")
+                                        ))
+                                        .clicked()
+                                    {
+                                        app.renaming_variant =
+                                            Some((info.index, info.name.clone()));
+                                        ui.close();
+                                    }
+                                    if ui
+                                        .button(format!(
+                                            "{} {}",
+                                            icon::COPY,
+                                            crate::i18n::tr("Duplicar")
+                                        ))
+                                        .clicked()
+                                    {
+                                        switch_to = Some(info.index);
+                                        duplicate = true;
+                                        ui.close();
+                                    }
+                                    if ui
+                                        .add_enabled(
+                                            count > 1,
+                                            egui::Button::new(format!(
+                                                "{} {}",
+                                                icon::X,
+                                                crate::i18n::tr("Fechar versão")
+                                            )),
+                                        )
+                                        .clicked()
+                                    {
+                                        close = Some(info.index);
+                                        ui.close();
+                                    }
+                                });
+                            }
+                        });
+                    });
+            });
+            if compare {
+                app.open_compare();
+            }
         });
-        let compare = compare || compare_narrow;
-        if compare {
-            app.open_compare();
-        }
     });
 
     if let Some(index) = switch_to {
