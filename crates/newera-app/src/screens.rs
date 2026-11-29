@@ -495,11 +495,9 @@ fn progress_window() {
     hold.store(false, Ordering::Relaxed);
 }
 
-/// The wallpaper count of a bedroom with a door, a window and a wardrobe
-/// against the wall, the cutting plan open.
-#[test]
-#[ignore = "visual review; needs a GPU"]
-fn wallpaper() {
+/// Two rooms on the walls' centerlines with doors, windows, a bed and a
+/// wardrobe, a bathroom beside them, and lights on the ceilings.
+fn apartment() -> newera_core::Home {
     let p = Point2::new;
     let mut home = newera_core::Home::new("Apartamento");
     let outline = [p(0.0, 0.0), p(800.0, 0.0), p(800.0, 600.0), p(0.0, 600.0)];
@@ -553,6 +551,23 @@ fn wallpaper() {
     put(&mut home, "window", (0.0, 0.0), 0.0, Some((0, 630.0)));
     put(&mut home, "bed-double", (625.0, 124.0), 0.0, None);
     put(&mut home, "wardrobe", (625.0, 555.0), 180.0, None);
+    for (catalog, at) in [
+        ("downlight", (550.0, 300.0)),
+        ("downlight", (700.0, 300.0)),
+        ("downlight", (550.0, 450.0)),
+        ("downlight", (700.0, 450.0)),
+        ("pendant", (225.0, 300.0)),
+    ] {
+        put(&mut home, catalog, at, 0.0, None);
+    }
+    home
+}
+
+/// The wallpaper count of the apartment, a half-drop pattern.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn wallpaper() {
+    let home = apartment();
     let document = SharedDocument::new(Document::new(home));
     render("wallpaper", document, |app| {
         crate::estimate::open(app, crate::estimate::Tab::Wallpaper);
@@ -587,4 +602,15 @@ fn quantities_installations() {
             crate::estimate::open(app, crate::estimate::Tab::Installations);
         },
     );
+}
+
+/// The stretch-ceiling count of the apartment: two panels in the living
+/// room, spots that lower the bedroom's ceiling.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn stretch_ceiling() {
+    let document = SharedDocument::new(Document::new(apartment()));
+    render("stretch-ceiling", document, |app| {
+        crate::estimate::open(app, crate::estimate::Tab::Ceiling);
+    });
 }

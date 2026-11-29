@@ -13,10 +13,15 @@
     clippy::cast_precision_loss
 )]
 
+pub mod ceiling;
 pub mod faces;
 pub mod wallpaper;
 
-pub use faces::{Face, Hole, HoleKind, Skipped, bearing, is_built_in, room_faces};
+pub use ceiling::{
+    BarPiece, CeilingEstimate, Fixture, Panel, Platform, RoomCeiling, StretchCeiling, ceilings,
+    usually_ceiled,
+};
+pub use faces::{Face, Hole, HoleKind, Skipped, bearing, inner_outline, is_built_in, room_faces};
 pub use wallpaper::{
     Estimate, EstimateError, Piece, Strip, Wallpaper, cut_plan_csv, estimate, estimate_faces,
     usually_papered,

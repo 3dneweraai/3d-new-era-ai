@@ -13,37 +13,48 @@ use super::reply::invalid;
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct QuantitiesParams {
-    /// What to count (default wallpaper).
-    #[schemars(extend("enum" = ["wallpaper"]))]
+    /// `wallpaper` (default): rolls of paper. `stretch_ceiling`: film,
+    /// perimeter profile and light platforms.
+    #[schemars(extend("enum" = ["wallpaper", "stretch_ceiling"]))]
     what: Option<String>,
-    /// Room ids, counted with one paper so offcuts serve every room (default:
-    /// the current storey's rooms but wet and outdoor ones).
+    /// Room ids, counted together so offcuts serve every room (default: the
+    /// current storey's rooms but wet and outdoor ones for wallpaper, outdoor
+    /// ones for ceilings).
     rooms: Option<Vec<String>>,
-    /// Only these walls of the rooms (an accent wall in another paper).
+    /// For `wallpaper`: only these walls of the rooms (an accent wall).
     walls: Option<Vec<String>>,
-    /// Roll [width, length] cm (default where the home is: 52×1000 in Brazil,
+    /// For `wallpaper`: roll [width, length] cm (default 52×1000 in Brazil,
     /// else 53×1005).
     roll: Option<[f64; 2]>,
-    /// Pattern repeat cm; 0 or none for a paper with no pattern to match.
+    /// For `wallpaper`: pattern repeat cm; 0 or none for no pattern to match.
     repeat: Option<f64>,
-    /// Pattern shift from one strip to the next cm: 0 straight match, half the
-    /// repeat for a half-drop.
+    /// For `wallpaper`: pattern shift from one strip to the next cm: 0
+    /// straight, half the repeat for a half-drop.
     drop: Option<f64>,
-    /// Allowance cut at the top and at the bottom of every piece cm (default 5).
+    /// For `wallpaper`: allowance at the top and the bottom of every piece cm
+    /// (default 5).
     trim: Option<f64>,
-    /// Paper from this height up cm, above a dado (default the floor).
+    /// For `wallpaper`: paper from this height up cm, above a dado.
     from: Option<f64>,
-    /// Paper up to this height cm (default the ceiling).
+    /// For `wallpaper`: paper up to this height cm (default the ceiling).
     to: Option<f64>,
-    /// Left bare under the ceiling cm: cornice, stretch-ceiling profile.
+    /// For `wallpaper`: left bare under the ceiling cm: cornice,
+    /// stretch-ceiling profile.
     below_ceiling: Option<f64>,
-    /// Paper behind built-in joinery and fitted cabinets too (default false).
+    /// For `wallpaper`: paper behind built-in joinery too (default false).
     behind_built_ins: Option<bool>,
-    /// Paper the splashback between base and wall cabinets too (default false).
+    /// For `wallpaper`: paper the kitchen splashback too (default false).
     splashback: Option<bool>,
-    /// Rolls added beyond the cut (default 0).
+    /// For `wallpaper`: rolls added beyond the cut (default 0).
     spare: Option<u32>,
-    /// Also give every piece: which roll, where on it, which strip.
+    /// For `stretch_ceiling`: widest film in one piece cm (default 320).
+    film_width: Option<f64>,
+    /// For `stretch_ceiling`: profile bar length cm (default 250).
+    bar_length: Option<f64>,
+    /// For `stretch_ceiling`: least drop below the slab cm (default 5; more
+    /// where recessed lights need it).
+    below_slab: Option<f64>,
+    /// Also give every piece: wallpaper by roll and strip, profile by bar.
     cuts: Option<bool>,
 }
 
@@ -51,17 +62,22 @@ pub(crate) struct QuantitiesParams {
 impl NewEraMcp {
     #[tool(
         name = "quantities",
-        description = "Material estimate: how much wallpaper to buy for rooms, and how to cut it: strips one roll wide from each corner, cut to the wall's height (sloping ceilings too) plus trim, short pieces above and below doors and windows, none behind built-in joinery or on the kitchen splashback, the pattern matched (repeat, straight or half-drop) and the short pieces cut from offcuts. Reply rolls, rolls_at_least (no waste), m² of wall and of paper, waste, faces [[room,wall,cm,m²,strips]], hidden [[wall,id,door|window|built_in,x0,x1,z0,z1 cm]], with cuts=true cuts [[roll,at,cm,wall,strip x,z0,z1,offcut]]. cut_list counts the joinery's boards."
+        description = "Material estimate: what to buy for rooms and how to cut it. wallpaper: strips one roll wide cut to each wall's height plus trim, short pieces above and below doors and windows from offcuts, none behind built-in joinery or on the splashback, the pattern matched (straight or half-drop); reply rolls, rolls_at_least, m² of wall and paper, waste, faces [[room,wall,cm,m²,strips]], hidden [[wall,id,kind,x0,x1,z0,z1]]. stretch_ceiling: film panels laid for the fewest seams, perimeter profile bars with offcuts, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need; reply ceilings [[room,m²,perimeter m,panels [[w,l]],film m²,seams m,drop,height cm]], platforms, bars. cuts=true lists every piece. cut_list counts the joinery's boards."
     )]
     pub(crate) fn quantities(
         &self,
         Parameters(p): Parameters<QuantitiesParams>,
     ) -> Result<String, ErrorData> {
         use newera_quantities::{Wallpaper, estimate};
-        match p.what.as_deref().unwrap_or("wallpaper") {
-            "wallpaper" => {}
-            other => return Err(invalid(format!("what `{other}`: wallpaper"))),
-        }
+        let ceiling = match p.what.as_deref().unwrap_or("wallpaper") {
+            "wallpaper" => false,
+            "stretch_ceiling" => true,
+            other => {
+                return Err(invalid(format!(
+                    "what `{other}`: wallpaper or stretch_ceiling"
+                )));
+            }
+        };
         let doc = self.document.read();
         let home = doc.home();
         let mut left_out: Vec<serde_json::Value> = Vec::new();
@@ -80,7 +96,12 @@ impl NewEraMcp {
                 .iter()
                 .filter(|r| home.resolve_level(r.level) == shown)
             {
-                if newera_quantities::usually_papered(r) {
+                let counted = if ceiling {
+                    newera_quantities::usually_ceiled(r)
+                } else {
+                    newera_quantities::usually_papered(r)
+                };
+                if counted {
                     ids.push(r.id);
                 } else {
                     left_out.push(serde_json::json!([r.id.to_string(), r.name]));
@@ -92,8 +113,11 @@ impl NewEraMcp {
             return Err(invalid(if left_out.is_empty() {
                 "no rooms on this storey: draw them with create"
             } else {
-                "no room here is usually papered (wet or outdoor rooms only): name them in rooms"
+                "no room here takes it (wet or outdoor rooms only): name them in rooms"
             }));
+        }
+        if ceiling {
+            return stretch_ceiling(home, &rooms, &p, left_out);
         }
         let walls: Vec<newera_core::WallId> = p
             .walls
@@ -201,6 +225,104 @@ impl NewEraMcp {
     }
 }
 
+/// The stretch-ceiling count, as the reply gives it.
+fn stretch_ceiling(
+    home: &newera_core::Home,
+    rooms: &[newera_core::RoomId],
+    p: &QuantitiesParams,
+    left_out: Vec<serde_json::Value>,
+) -> Result<String, ErrorData> {
+    use newera_quantities::{Platform, StretchCeiling, ceilings};
+    let base = StretchCeiling::default();
+    let spec = StretchCeiling {
+        film_width: p.film_width.unwrap_or(base.film_width),
+        bar_length: p.bar_length.unwrap_or(base.bar_length),
+        drop: p.below_slab.unwrap_or(base.drop),
+        ..base
+    };
+    let est = ceilings(home, rooms, &spec).map_err(|e| invalid(e.to_string()))?;
+    let rows: Vec<serde_json::Value> = est
+        .rooms
+        .iter()
+        .map(|r| {
+            let panels: Vec<[f64; 2]> = r.panels.iter().map(|x| [x.width, x.length]).collect();
+            let mut row = serde_json::json!([
+                r.room.to_string(),
+                r.area,
+                r.perimeter,
+                panels,
+                r.film,
+                r.seams,
+                r.drop,
+                r.height
+            ]);
+            if r.sloping
+                && let Some(list) = row.as_array_mut()
+            {
+                list.push("sloping".into());
+            }
+            row
+        })
+        .collect();
+    let mut platforms: Vec<serde_json::Value> = Vec::new();
+    for r in &est.rooms {
+        let mut kinds: Vec<(String, usize)> = Vec::new();
+        for f in &r.fixtures {
+            let kind = match &f.platform {
+                Platform::Round { diameter } => format!("round {diameter}"),
+                Platform::Square { width, depth } => format!("square {width}x{depth}"),
+                Platform::Hook => "hook".to_owned(),
+            };
+            match kinds.iter_mut().find(|k| k.0 == kind) {
+                Some(k) => k.1 += 1,
+                None => kinds.push((kind, 1)),
+            }
+        }
+        platforms.extend(
+            kinds
+                .into_iter()
+                .map(|(k, n)| serde_json::json!([r.room.to_string(), k, n])),
+        );
+    }
+    let pipes: Vec<serde_json::Value> = est
+        .rooms
+        .iter()
+        .flat_map(|r| {
+            r.pipes
+                .iter()
+                .map(move |id| serde_json::json!([r.room.to_string(), id.to_string()]))
+        })
+        .collect();
+    let mut reply = serde_json::json!({
+        "what": "stretch_ceiling",
+        "m2": est.area,
+        "film_m2": est.film,
+        "seams_m": est.seams,
+        "perimeter_m": est.perimeter,
+        "bars": est.bars,
+        "bars_at_least": est.bars_at_least,
+        "bar_cm": spec.bar_length,
+        "corners": [est.inside_corners, est.outside_corners],
+        "fasteners": est.fasteners,
+        "ceilings": rows,
+        "platforms": platforms,
+    });
+    if !pipes.is_empty() {
+        reply["pipes"] = pipes.into();
+    }
+    if !left_out.is_empty() {
+        reply["left_out"] = left_out.into();
+    }
+    if p.cuts == Some(true) {
+        reply["cuts"] = est
+            .pieces
+            .iter()
+            .map(|c| serde_json::json!([c.bar + 1, c.at, c.length, c.room.to_string()]))
+            .collect();
+    }
+    Ok(reply.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -264,6 +386,32 @@ mod tests {
         assert_eq!(cuts.len(), 11);
         assert!(cuts.iter().all(|c| c[2] == 260.0 && c[3] == "w2"));
         assert!(cuts.iter().all(|c| c[0].as_u64().unwrap() >= 1));
+    }
+
+    #[test]
+    fn the_stretch_ceilings_give_film_profile_and_platforms() {
+        let s = server();
+        let r = ask(
+            &s,
+            serde_json::json!({"what": "stretch_ceiling", "cuts": true}),
+        );
+        let rows = r["ceilings"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        // The living room, 434 × 580 inside: two panels of 3.2 m film.
+        let sala = rows.iter().find(|row| row[0] == "r6").unwrap();
+        assert_eq!(sala[3].as_array().unwrap().len(), 2);
+        assert!(r["bars"].as_u64().unwrap() >= r["bars_at_least"].as_u64().unwrap());
+        assert_eq!(r["corners"], serde_json::json!([8, 0]));
+        assert!(!r["cuts"].as_array().unwrap().is_empty());
+        let wide = ask(
+            &s,
+            serde_json::json!({"what": "stretch_ceiling", "rooms": ["r6"], "film_width": 500}),
+        );
+        assert_eq!(
+            wide["ceilings"][0][3].as_array().unwrap().len(),
+            1,
+            "seamless in 5 m film"
+        );
     }
 
     #[test]

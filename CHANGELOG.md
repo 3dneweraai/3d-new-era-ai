@@ -22,6 +22,17 @@ All notable changes to this project are documented here. The format follows
   paper, and with `cuts` every piece's roll and place; the editor saves the cutting plan as
   CSV. Bathrooms, laundries, balconies and outdoor rooms are left out unless named. The
   usual roll is 0.52 × 10 m in Brazil and 0.53 × 10.05 m elsewhere.
+- Stretch ceilings: `quantities` with `what=stretch_ceiling` and the "Teto tensionado" tab of
+  "Quantitativos…" count, for each room inside its walls, the film panels (laid along the
+  room's own walls the way that takes the fewest panels, then the least film, then the
+  shortest seams: seamless when the room is no wider than the film, 3.2 m by default), the
+  welded seams, the perimeter profile cut from bars with the short ends from the offcuts, the
+  masking insert, the fasteners, the inside and outside corners, a mounting platform for
+  every light on the ceiling (a ring for a spot, a frame for a panel, a hook plate for a
+  pendant or a ceiling light) and a bypass for every pipe through it. The film hangs 5 cm
+  below the slab, more where recessed spots (7 cm) or panels (6 cm) need it, and the reply
+  says the finished height; a sloping slab is measured on the slope. The editor saves the
+  shopping list as CSV.
 
 ### Changed
 

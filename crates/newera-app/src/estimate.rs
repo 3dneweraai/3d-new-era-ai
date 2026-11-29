@@ -1,5 +1,6 @@
 //! "Quantitativos": every count of what to buy, in one window. Each tab is
-//! one count read from the plan — the wallpaper the rooms take, the boards
+//! one count read from the plan — the wallpaper the rooms take, their
+//! stretch ceilings, the boards
 //! the joinery is cut from, the points and lines of the electrical and
 //! plumbing projects — so that what a home takes is found in one place,
 //! whichever count is asked for.
@@ -16,6 +17,8 @@ use crate::wallpaper::WallpaperTab;
 pub(crate) enum Tab {
     /// Rolls of wallpaper for the rooms.
     Wallpaper,
+    /// Film, profile and platforms of stretch ceilings.
+    Ceiling,
     /// The joinery's boards: the cut list.
     Joinery,
     /// Points and lines of the electrical and plumbing projects.
@@ -23,12 +26,18 @@ pub(crate) enum Tab {
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 3] = [Self::Wallpaper, Self::Joinery, Self::Installations];
+    pub(crate) const ALL: [Self; 4] = [
+        Self::Wallpaper,
+        Self::Ceiling,
+        Self::Joinery,
+        Self::Installations,
+    ];
 
     /// The tab's name, in the window's language.
     pub(crate) fn label(self) -> &'static str {
         match self {
             Self::Wallpaper => crate::i18n::tr("Papel de parede"),
+            Self::Ceiling => crate::i18n::tr("Teto tensionado"),
             Self::Joinery => crate::i18n::tr("Marcenaria"),
             Self::Installations => crate::i18n::tr("Instalações"),
         }
@@ -40,6 +49,7 @@ impl Tab {
 pub(crate) struct EstimateWindow {
     pub(crate) tab: Tab,
     pub(crate) wallpaper: WallpaperTab,
+    pub(crate) ceiling: crate::stretch::CeilingTab,
     pub(crate) cut_list: CutListWindow,
 }
 
@@ -53,6 +63,7 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
     app.estimate = Some(EstimateWindow {
         tab,
         wallpaper,
+        ceiling: crate::stretch::CeilingTab::default(),
         cut_list: CutListWindow::default(),
     });
 }
@@ -64,6 +75,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     };
     let mut open = true;
     let mut save_wallpaper = false;
+    let mut save_ceiling = false;
     let mut save_cut_list = None;
     egui::Window::new(format!(
         "{} {}",
@@ -89,12 +101,16 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
             Tab::Wallpaper => {
                 save_wallpaper = crate::wallpaper::body(app, ui, &mut window.wallpaper);
             }
+            Tab::Ceiling => save_ceiling = crate::stretch::body(app, ui, &mut window.ceiling),
             Tab::Joinery => save_cut_list = crate::cutlist::body(app, ui, &mut window.cut_list),
             Tab::Installations => installations(app, ui),
         }
     });
     if save_wallpaper {
         crate::wallpaper::export(app, &mut window.wallpaper);
+    }
+    if save_ceiling {
+        crate::stretch::export(app, &mut window.ceiling);
     }
     if let Some(format) = save_cut_list {
         crate::cutlist::export(app, &mut window.cut_list, format);

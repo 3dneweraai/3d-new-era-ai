@@ -822,7 +822,10 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
         "cut_list" => shape(&cut_list_fields(), &["rows", "hardware", "sources"]),
         "quantities" => shape(
             &[
-                ("what", text("What was counted: wallpaper")),
+                (
+                    "what",
+                    text("What was counted: wallpaper or stretch_ceiling"),
+                ),
                 ("roll", list("Roll [width, length] cm")),
                 ("rolls", int("Rolls to buy, the spare included")),
                 ("rolls_at_least", int("Rolls if no centimetre were lost")),
@@ -842,10 +845,40 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 ("skipped", list("Not measured: [room, wall, why]")),
                 (
                     "cuts",
-                    list("cuts=true: [roll, at cm, length cm, wall, strip x cm, z0, z1, offcut]"),
+                    list(
+                        "cuts=true: wallpaper [roll, at, cm, wall, strip x, z0, z1, offcut]; profile [bar, at, cm, room]",
+                    ),
+                ),
+                ("film_m2", num("stretch_ceiling: film, m²")),
+                ("seams_m", num("stretch_ceiling: welded seams, m")),
+                ("perimeter_m", num("stretch_ceiling: profile and insert, m")),
+                ("bars", int("stretch_ceiling: profile bars to buy")),
+                (
+                    "bars_at_least",
+                    int("stretch_ceiling: bars if nothing were lost"),
+                ),
+                ("bar_cm", num("stretch_ceiling: bar length, cm")),
+                (
+                    "corners",
+                    list("stretch_ceiling: [inside, outside] corners"),
+                ),
+                ("fasteners", int("stretch_ceiling: profile fasteners")),
+                (
+                    "ceilings",
+                    list(
+                        "stretch_ceiling: [room, m², perimeter m, panels [[w,l] cm], film m², seams m, drop cm, height cm, \"sloping\"?]",
+                    ),
+                ),
+                (
+                    "platforms",
+                    list("stretch_ceiling: [room, round Ø|square wxd|hook, count] for the lights"),
+                ),
+                (
+                    "pipes",
+                    list("stretch_ceiling: pipes through it, bypass each: [room, id]"),
                 ),
             ],
-            &["what", "roll", "rolls", "m2", "faces"],
+            &["what", "m2"],
         ),
         // A plan answers an `ok` line; a cut list, its rows as written.
         "export" => {

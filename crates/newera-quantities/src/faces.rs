@@ -8,7 +8,7 @@
 //! centerline). Stretches of an edge with no wall behind them, an opening
 //! between two rooms, are left out.
 
-use geo::{Area, BooleanOps, Contains, MultiPolygon};
+use geo::{Area, BooleanOps, Contains, MultiPolygon, Polygon};
 use newera_core::{
     CeilingTriangle, Furniture, FurnitureId, Home, OpeningKind, Point2, Room, RoomId, RunBlock,
     Wall, WallId, room_ceiling, to_polygon, wall_run,
@@ -254,11 +254,15 @@ pub fn room_faces(home: &Home, room: &Room) -> (Vec<Face>, Vec<Skipped>) {
     (faces, skipped)
 }
 
-/// The room's outline less the walls: the edges of what is left run along
-/// the wall faces the room sees, whether the room was drawn on the walls'
-/// centerlines or on their faces. Each edge comes with the unit direction
-/// pointing into the room. Collinear edges in a row are joined.
-fn inner_edges(room: &Room, outlines: &[Vec<Point2>]) -> Vec<(Point2, Point2, (f64, f64))> {
+/// The floor of a room inside its walls: the room's outline less the
+/// walls' outlines, slivers left outside the walls dropped. What a floor or a
+/// ceiling covers.
+pub fn inner_outline(home: &Home, room: &Room) -> Vec<Polygon<f64>> {
+    inner_shape(room, &home.level_view(room.level).wall_outlines())
+}
+
+/// [`inner_outline`] with the storey's wall outlines already at hand.
+fn inner_shape(room: &Room, outlines: &[Vec<Point2>]) -> Vec<Polygon<f64>> {
     if room.points.len() < 3 {
         return Vec::new();
     }
@@ -270,15 +274,24 @@ fn inner_edges(room: &Room, outlines: &[Vec<Point2>]) -> Vec<(Point2, Point2, (f
             .map(|o| to_polygon(o))
             .collect(),
     );
-    let inside = shape.difference(&walls);
     let total = shape.unsigned_area().max(1.0);
+    shape
+        .difference(&walls)
+        .into_iter()
+        .filter(|poly| {
+            let area = poly.unsigned_area();
+            area >= 2000.0 || area >= total * 0.05
+        })
+        .collect()
+}
+
+/// The room's outline less the walls: the edges of what is left run along
+/// the wall faces the room sees, whether the room was drawn on the walls'
+/// centerlines or on their faces. Each edge comes with the unit direction
+/// pointing into the room. Collinear edges in a row are joined.
+fn inner_edges(room: &Room, outlines: &[Vec<Point2>]) -> Vec<(Point2, Point2, (f64, f64))> {
     let mut out = Vec::new();
-    for poly in &inside {
-        // Slivers outside the walls when the room was drawn past them.
-        let area = poly.unsigned_area();
-        if area < 2000.0 && area < total * 0.05 {
-            continue;
-        }
+    for poly in &inner_shape(room, outlines) {
         for ring in std::iter::once(poly.exterior()).chain(poly.interiors()) {
             let mut pts: Vec<Point2> = ring.0.iter().map(|c| Point2::new(c.x, c.y)).collect();
             if pts.len() > 1 && pts[0].distance(pts[pts.len() - 1]) < 1e-6 {
@@ -309,7 +322,7 @@ fn inner_edges(room: &Room, outlines: &[Vec<Point2>]) -> Vec<(Point2, Point2, (f
 }
 
 /// Drops the vertices that sit on a straight line between their neighbours.
-fn join_collinear(mut pts: Vec<Point2>) -> Vec<Point2> {
+pub(crate) fn join_collinear(mut pts: Vec<Point2>) -> Vec<Point2> {
     let mut changed = true;
     while changed && pts.len() > 3 {
         changed = false;

@@ -29,6 +29,7 @@ mod render_job;
 pub mod render_web;
 #[cfg(test)]
 mod screens;
+mod stretch;
 mod tabs;
 mod theme;
 mod video;
