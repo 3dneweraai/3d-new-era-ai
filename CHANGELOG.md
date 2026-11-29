@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The editor speaks Russian: pick "Русский" in Ajuda › Idioma / Language, or let it follow a
+  `ru_*` system locale (`NEWERA_LANG=ru`). Every label and the catalog are translated, and counts
+  agree with their number as in Ukrainian: "1 стена", "3 стены", "5 стен".
+
 ## [3.4.1] - 2026-11-26
 
 ### Fixed

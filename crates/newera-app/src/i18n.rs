@@ -3,6 +3,7 @@
 //! written.
 
 mod de;
+mod ru;
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -18,11 +19,20 @@ pub(crate) enum Lang {
     Fr,
     De,
     Uk,
+    Ru,
 }
 
 impl Lang {
     /// Every language, in the order the menu lists them.
-    pub(crate) const ALL: [Self; 6] = [Self::Pt, Self::En, Self::Es, Self::Fr, Self::De, Self::Uk];
+    pub(crate) const ALL: [Self; 7] = [
+        Self::Pt,
+        Self::En,
+        Self::Es,
+        Self::Fr,
+        Self::De,
+        Self::Uk,
+        Self::Ru,
+    ];
 
     /// How the language names itself — the one name whoever looks for it
     /// reads without knowing any of the others.
@@ -34,6 +44,7 @@ impl Lang {
             Self::Fr => "Français",
             Self::De => "Deutsch",
             Self::Uk => "Українська",
+            Self::Ru => "Русский",
         }
     }
 
@@ -46,6 +57,7 @@ impl Lang {
             Self::Fr => "fr",
             Self::De => "de",
             Self::Uk => "uk",
+            Self::Ru => "ru",
         }
     }
 
@@ -59,7 +71,7 @@ impl Lang {
     /// of the row, not a side of it.
     const fn column(self) -> Option<usize> {
         match self {
-            Self::Pt | Self::De => None,
+            Self::Pt | Self::De | Self::Ru => None,
             Self::En => Some(0),
             Self::Es => Some(1),
             Self::Fr => Some(2),
@@ -75,6 +87,7 @@ impl Lang {
             Self::Fr => 3,
             Self::De => 4,
             Self::Uk => 5,
+            Self::Ru => 6,
         }
     }
 
@@ -85,6 +98,7 @@ impl Lang {
             3 => Self::Fr,
             4 => Self::De,
             5 => Self::Uk,
+            6 => Self::Ru,
             _ => Self::Pt,
         }
     }
@@ -126,10 +140,10 @@ pub(crate) fn lang() -> Lang {
 }
 
 pub(crate) fn language_menu_label() -> &'static str {
-    if lang() == Lang::De {
-        "Sprache"
-    } else {
-        "Idioma / Language"
+    match lang() {
+        Lang::De => "Sprache",
+        Lang::Ru => "Язык / Language",
+        _ => "Idioma / Language",
     }
 }
 
@@ -138,7 +152,7 @@ pub(crate) fn language_menu_label() -> &'static str {
 pub(crate) fn findings_language() -> newera_core::vocabulary::Language {
     match lang() {
         Lang::Pt => newera_core::vocabulary::Language::Portuguese,
-        Lang::En | Lang::Es | Lang::Fr | Lang::De | Lang::Uk => {
+        Lang::En | Lang::Es | Lang::Fr | Lang::De | Lang::Uk | Lang::Ru => {
             newera_core::vocabulary::Language::English
         }
     }
@@ -227,8 +241,10 @@ fn say(pt: &'static str, lang: Lang) -> &'static str {
 }
 
 fn translated(pt: &str, lang: Lang) -> Option<&'static str> {
-    if lang == Lang::De {
-        return de::translation(pt);
+    match lang {
+        Lang::De => return de::translation(pt),
+        Lang::Ru => return ru::translation(pt),
+        _ => {}
     }
     let column = lang.column()?;
     translations(pt).map(|row| row[column])
@@ -251,7 +267,7 @@ pub(crate) fn count_of(pt: &'static str, n: u64) -> String {
 fn count_of_in(pt: &'static str, lang: Lang, n: u64) -> String {
     let forms: Vec<&str> = say(pt, lang).split('|').collect();
     let form = match forms.as_slice() {
-        [one, few, many] if lang == Lang::Uk => match (n % 10, n % 100) {
+        [one, few, many] if matches!(lang, Lang::Uk | Lang::Ru) => match (n % 10, n % 100) {
             (1, tens) if tens != 11 => one,
             (2..=4, tens) if !(12..=14).contains(&tens) => few,
             _ => many,
@@ -293,9 +309,12 @@ pub(crate) fn count(n: u64, pt: &'static str) -> String {
 /// with the number — 1 стіна, 2 стіни, 5 стін — so it picks one of three
 /// forms; the others put the plural after any number, as they always have.
 fn count_in(n: u64, pt: &'static str, lang: Lang) -> String {
-    if lang == Lang::Uk
-        && let Some([one, few, many]) = ukrainian_forms(pt)
-    {
+    let forms = match lang {
+        Lang::Uk => ukrainian_forms(pt),
+        Lang::Ru => russian_forms(pt),
+        _ => None,
+    };
+    if let Some([one, few, many]) = forms {
         let word = match (n % 10, n % 100) {
             (1, tens) if tens != 11 => one,
             (2..=4, tens) if !(12..=14).contains(&tens) => few,
@@ -304,6 +323,21 @@ fn count_in(n: u64, pt: &'static str, lang: Lang) -> String {
         return format!("{n} {word}");
     }
     format!("{n} {}", say(pt, lang))
+}
+
+/// The three Russian forms of a word that follows a number, chosen as the
+/// Ukrainian ones are: 1 стена, 2 стены, 5 стен.
+fn russian_forms(pt: &str) -> Option<[&'static str; 3]> {
+    Some(match pt {
+        "paredes" => ["стена", "стены", "стен"],
+        "cômodos" => ["помещение", "помещения", "помещений"],
+        "móveis" => ["предмет мебели", "предмета мебели", "предметов мебели"],
+        "peças" => ["элемент", "элемента", "элементов"],
+        "quadros" => ["кадр", "кадра", "кадров"],
+        "lugares para dormir" => ["спальное место", "спальных места", "спальных мест"],
+        "banheiros" => ["санузел", "санузла", "санузлов"],
+        _ => return None,
+    })
 }
 
 /// The three Ukrainian forms of a word that follows a number: after 1 (and
@@ -3630,6 +3664,7 @@ mod tests {
             (Lang::Fr, "Enregistrer"),
             (Lang::De, "Speichern"),
             (Lang::Uk, "Зберегти"),
+            (Lang::Ru, "Сохранить"),
         ] {
             assert_eq!(say("Salvar", lang), saved);
             // A text nobody translated stays as written, in any language.
@@ -3656,6 +3691,18 @@ mod tests {
         ] {
             assert_eq!(count_in(n, "paredes", Lang::Uk), said);
         }
+        for (n, said) in [
+            (0, "0 стен"),
+            (1, "1 стена"),
+            (3, "3 стены"),
+            (5, "5 стен"),
+            (11, "11 стен"),
+            (21, "21 стена"),
+            (24, "24 стены"),
+            (112, "112 стен"),
+        ] {
+            assert_eq!(count_in(n, "paredes", Lang::Ru), said);
+        }
         assert_eq!(count_in(1, "paredes", Lang::En), "1 walls");
         assert_eq!(count_in(3, "paredes", Lang::Pt), "3 paredes");
     }
@@ -3674,6 +3721,7 @@ mod tests {
             "banheiros",
         ] {
             assert!(ukrainian_forms(pt).is_some(), "{pt}");
+            assert!(russian_forms(pt).is_some(), "{pt}");
             assert!(translations(pt).is_some(), "{pt}");
         }
     }
@@ -3738,6 +3786,7 @@ mod tests {
         assert_eq!(Lang::from_locale("uk_UA.UTF-8"), Some(Lang::Uk));
         assert_eq!(Lang::from_locale("de_DE.UTF-8"), Some(Lang::De));
         assert_eq!(Lang::from_locale("de-CH"), Some(Lang::De));
+        assert_eq!(Lang::from_locale("ru_RU.UTF-8"), Some(Lang::Ru));
         assert_eq!(Lang::from_locale("C"), None);
         assert_eq!(Lang::from_locale(""), None);
     }
@@ -3757,6 +3806,9 @@ mod tests {
         assert_eq!(count_of_in(key, Lang::Uk, 11), "11 деталей");
         assert_eq!(count_of_in(key, Lang::De, 1), "1 Teil");
         assert_eq!(count_of_in(key, Lang::De, 2), "2 Teile");
+        assert_eq!(count_of_in(key, Lang::Ru, 1), "1 деталь");
+        assert_eq!(count_of_in(key, Lang::Ru, 3), "3 детали");
+        assert_eq!(count_of_in(key, Lang::Ru, 11), "11 деталей");
     }
 
     #[test]
