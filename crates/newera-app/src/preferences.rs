@@ -23,28 +23,44 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
         icon::SLIDERS_HORIZONTAL,
         crate::i18n::tr("Preferências")
     ))
+    // The title follows the language; the id does not, so the window keeps
+    // its place when the language is changed from inside it.
+    .id(egui::Id::unique("preferences"))
     .open(&mut open)
-    .resizable(false)
+    .auto_sized()
+    .max_width(620.0)
     .collapsible(false)
+    // Opens in the middle of the screen.
+    .pivot(egui::Align2::CENTER_CENTER)
+    .default_pos(ctx.content_rect().center())
     .show(ctx, |ui| {
-        egui::Grid::new("preferences-grid")
-            .num_columns(2)
-            .spacing([16.0, 10.0])
-            .show(ui, |ui| {
-                language(app, ui);
-                theme(app, ui);
-                unit(app, ui);
-                furniture(app, ui);
-                #[cfg(not(target_arch = "wasm32"))]
-                reports(ui);
-            });
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            ui.separator();
-            folders(ui);
-        }
+        // As tall as it needs up to the screen itself; a shorter screen
+        // scrolls it to reach the folders at the bottom.
+        egui::ScrollArea::vertical()
+            .max_height(ctx.content_rect().height() - 120.0)
+            .show(ui, |ui| contents(app, ui));
     });
     app.preferences = open;
+}
+
+/// Everything the window holds, top to bottom.
+fn contents(app: &mut NewEraApp, ui: &mut egui::Ui) {
+    egui::Grid::new("preferences-grid")
+        .num_columns(2)
+        .spacing([16.0, 10.0])
+        .show(ui, |ui| {
+            language(app, ui);
+            theme(app, ui);
+            unit(app, ui);
+            furniture(app, ui);
+            #[cfg(not(target_arch = "wasm32"))]
+            reports(ui);
+        });
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        ui.separator();
+        folders(ui);
+    }
 }
 
 /// The language the window speaks.
@@ -55,13 +71,19 @@ fn language(app: &mut NewEraApp, ui: &mut egui::Ui) {
         crate::i18n::language_menu_label()
     ));
     let current = crate::i18n::lang();
-    ui.vertical(|ui| {
-        for lang in crate::i18n::Lang::ALL {
-            if ui.radio(lang == current, lang.label()).clicked() && lang != current {
-                app.set_lang(lang);
+    // Two rows of three: six names one under another made the window tall.
+    egui::Grid::new("preferences-langs")
+        .num_columns(3)
+        .show(ui, |ui| {
+            for (i, lang) in crate::i18n::Lang::ALL.into_iter().enumerate() {
+                if ui.radio(lang == current, lang.label()).clicked() && lang != current {
+                    app.set_lang(lang);
+                }
+                if i % 3 == 2 {
+                    ui.end_row();
+                }
             }
-        }
-    });
+        });
     ui.end_row();
 }
 
@@ -212,8 +234,10 @@ mod tests {
     fn the_unit_and_the_furniture_look_change_from_the_window() {
         let mut h = app();
         h.state_mut().preferences = true;
-        h.run_steps(3);
+        // The window settles where it stays once its scroll area is measured.
+        h.run_steps(6);
         h.get_by_label("mm").click();
+        h.run_steps(3);
         h.get_by_label("Símbolos arquitetônicos").click();
         h.run_steps(3);
         assert_eq!(h.state().settings.unit, LengthUnit::Millimeter);
