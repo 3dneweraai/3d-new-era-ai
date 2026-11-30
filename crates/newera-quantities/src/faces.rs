@@ -594,7 +594,9 @@ fn flush(home: &Home, w: &Wall, side: f64, found: &[RunObstacle]) -> Vec<RunObst
         {
             continue;
         }
-        let (mut from, mut to) = (f64::MAX, f64::MIN);
+        // Each solid part its own stretch, merged only where they touch:
+        // two panels with a gap between them leave the gap bare.
+        let mut spans: Vec<(f64, f64)> = Vec::new();
         for leaf in top.visible_leaves() {
             if leaf.opening.is_some() || leaf.height <= 2.0 {
                 continue;
@@ -607,19 +609,28 @@ fn flush(home: &Home, w: &Wall, side: f64, found: &[RunObstacle]) -> Vec<RunObst
                 (b0, b1) = (b0.min(b), b1.max(b));
             }
             if b0 <= face + AGAINST && b1 > face + 0.1 && a1 > 0.5 && a0 < wl - 0.5 {
-                from = from.min(a0.max(0.0));
-                to = to.max(a1.min(wl));
+                spans.push((a0.max(0.0), a1.min(wl)));
             }
         }
-        if to - from > 0.5 {
-            out.push(RunObstacle {
-                from,
-                to,
-                block: RunBlock::Piece {
-                    id: top.id,
-                    catalog: top.catalog.clone(),
-                },
-            });
+        spans.sort_by(|p, q| p.0.total_cmp(&q.0));
+        let mut merged: Vec<(f64, f64)> = Vec::new();
+        for (from, to) in spans {
+            match merged.last_mut() {
+                Some(last) if from <= last.1 + 0.5 => last.1 = last.1.max(to),
+                _ => merged.push((from, to)),
+            }
+        }
+        for (from, to) in merged {
+            if to - from > 0.5 {
+                out.push(RunObstacle {
+                    from,
+                    to,
+                    block: RunBlock::Piece {
+                        id: top.id,
+                        catalog: top.catalog.clone(),
+                    },
+                });
+            }
         }
     }
     out
