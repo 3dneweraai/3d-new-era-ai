@@ -327,7 +327,13 @@ pub fn tiles(home: &Home, rooms: &[RoomId], spec: &Tiles) -> Result<TileEstimate
     let mut floor_needs: Vec<Vec<Need>> = Vec::new();
     let mut wall_needs: Vec<Vec<Need>> = Vec::new();
     let mut waterproofing = 0.0;
+    let mut seen: Vec<RoomId> = Vec::new();
     for id in rooms {
+        // A room named twice is counted once.
+        if seen.contains(id) {
+            continue;
+        }
+        seen.push(*id);
         let room = home
             .rooms
             .iter()
@@ -416,7 +422,8 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
-/// The floor to tile: inside the walls, less what stands on it for good.
+/// The floor to tile: inside the walls, less what stands on it for good and
+/// the void of a stair climbing to it from the storey below.
 fn floor_region(
     home: &Home,
     room: &Room,
@@ -435,6 +442,9 @@ fn floor_region(
         if skip {
             out.push(newera_core::to_polygon(&top.footprint()));
         }
+    }
+    for void in newera_core::stair_holes(home, home.resolve_level(room.level)) {
+        out.push(newera_core::to_polygon(&void));
     }
     if !out.is_empty() {
         region = region.difference(&MultiPolygon::new(out));
@@ -856,6 +866,52 @@ mod tests {
         assert_eq!((est.adhesive_bags, est.grout_packs), (3, 1));
         assert!(est.walls.is_none());
         assert_eq!(est.waterproofing, 0.0, "a living room is not wet");
+    }
+
+    /// A room named twice counts once; a stair climbing to the room from the
+    /// storey below leaves its void untiled.
+    #[test]
+    fn a_room_twice_once_and_no_floor_over_a_stair_void() {
+        use newera_core::{Furniture, Level, LevelId};
+        let spec = floor_only(Start::Corner, Bond::Straight);
+        let mut home = room("Sala", 400.0, 300.0);
+        let once = tiles(&home, &[RoomId(10)], &spec).unwrap().floor.unwrap();
+        let twice = tiles(&home, &[RoomId(10), RoomId(10)], &spec)
+            .unwrap()
+            .floor
+            .unwrap();
+        assert_eq!(once, twice);
+        home.levels = vec![
+            Level {
+                id: LevelId(1),
+                elevation: 0.0,
+                height: 270.0,
+                ..Default::default()
+            },
+            Level {
+                id: LevelId(2),
+                elevation: 282.0,
+                height: 270.0,
+                ..Default::default()
+            },
+        ];
+        for wall in &mut home.walls {
+            wall.level = Some(LevelId(2));
+        }
+        home.rooms[0].level = Some(LevelId(2));
+        home.furniture.push(Furniture {
+            id: FurnitureId(30),
+            catalog: "stairs".into(),
+            name: "Escada".into(),
+            position: Point2::new(300.0, 157.5),
+            width: 100.0,
+            depth: 200.0,
+            height: 282.0,
+            level: Some(LevelId(1)),
+            ..Furniture::default()
+        });
+        let floor = tiles(&home, &[RoomId(10)], &spec).unwrap().floor.unwrap();
+        assert!((floor.area - 10.0).abs() < 0.01, "{}", floor.area);
     }
 
     /// Auto takes the cheaper start, and the diagonal costs more tiles.

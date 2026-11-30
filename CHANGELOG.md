@@ -58,8 +58,8 @@ All notable changes to this project are documented here. The format follows
   fills is a whole tile and every other one a piece, cut from what earlier cuts left when it
   fits (two diagonal edge triangles from one tile). Walls are tiled by what the room is: wet
   rooms floor to ceiling, kitchens on the splashback between counter and wall cabinets. No
-  floor tiles under a bathtub or fitted joinery, no wall tiles behind a bathtub below its rim,
-  unless asked. The count adds the reserve for breakage, boxes when their m² is given,
+  floor tiles under a bathtub or fitted joinery or over a stair's void, no wall tiles behind a
+  bathtub below its rim, unless asked. The count adds the reserve for breakage, boxes when their m² is given,
   adhesive by tile size, grout by the joints' volume, spacers, and the waterproofing of wet
   rooms: the floor, a skirt up the walls and the walls of the shower or bath up to 1.8 m. The
   editor saves the shopping list as CSV.

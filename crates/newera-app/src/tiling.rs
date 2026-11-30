@@ -17,9 +17,9 @@ pub(crate) struct TilesTab {
     /// Whether the floors are tiled; the floor's tile is kept while not.
     pub(crate) floor_on: bool,
     pub(crate) floor: Layout,
-    /// Rooms counted; `None` until the user picks, for the rooms usually
-    /// tiled.
-    pub(crate) rooms: Option<Vec<RoomId>>,
+    /// The rooms the user ticked or unticked, on any storey; a room never
+    /// touched is counted if it is usually tiled.
+    pub(crate) picked: Vec<(RoomId, bool)>,
     read: Option<Cached>,
 }
 
@@ -42,7 +42,7 @@ impl TilesTab {
             spec,
             floor_on: true,
             floor,
-            rooms: None,
+            picked: Vec::new(),
             read: None,
         }
     }
@@ -72,10 +72,11 @@ impl TilesTab {
             .iter()
             .filter(|r| home.resolve_level(r.level) == shown)
             .map(|r| {
-                let counted = match &self.rooms {
-                    Some(ids) => ids.contains(&r.id),
-                    None => newera_quantities::usually_tiled(r),
-                };
+                let counted = self
+                    .picked
+                    .iter()
+                    .find(|p| p.0 == r.id)
+                    .map_or_else(|| newera_quantities::usually_tiled(r), |p| p.1);
                 (r.id, r.name.clone(), counted)
             })
             .collect()
@@ -191,13 +192,11 @@ fn room_choices(ui: &mut egui::Ui, tab: &mut TilesTab, rooms: &[(RoomId, String,
                 name.clone()
             };
             if ui.checkbox(&mut on, label).changed() {
-                let mut chosen: Vec<RoomId> = rooms
-                    .iter()
-                    .filter(|r| if r.0 == *id { on } else { r.2 })
-                    .map(|r| r.0)
-                    .collect();
-                chosen.sort();
-                tab.rooms = Some(chosen);
+                if let Some(p) = tab.picked.iter_mut().find(|p| p.0 == *id) {
+                    p.1 = on;
+                } else {
+                    tab.picked.push((*id, on));
+                }
             }
         }
     });
@@ -541,5 +540,13 @@ mod tests {
         assert!(csv.starts_with("item,qty,unit\n"));
         assert!(csv.contains("\"Piso 60×60 cm\""), "{csv}");
         assert!(csv.contains("\"Impermeabilização\",\"14,8\",m²"), "{csv}");
+        // A pick on another storey's room leaves the bathroom counted; its
+        // own untick does not.
+        let bath = h.state().document.read().home().rooms[0].id;
+        let mut tab = TilesTab::new(h.state().document.read().home());
+        tab.picked = vec![(RoomId(999), false)];
+        assert!(tab.rooms_here(h.state())[0].2);
+        tab.picked.push((bath, false));
+        assert!(!tab.rooms_here(h.state())[0].2);
     }
 }
