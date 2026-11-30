@@ -153,7 +153,9 @@ pub fn paint(home: &Home, rooms: &[RoomId], spec: &Paint) -> Result<PaintEstimat
             .find(|r| r.id == *id)
             .ok_or(EstimateError::NoRoom(*id))?;
         // A bathroom's or a laundry's walls are tiled, not painted.
-        let tiled = !crate::wallpaper::usually_papered(room) && crate::tiles::usually_tiled(room);
+        // Walls tiled floor to ceiling by default (a bathroom, a laundry)
+        // take no paint; a garage that tiles only its floor does.
+        let tiled = crate::tiles::walls_for(room) == crate::tiles::Walls::Full;
         let (mut walls, mut reveals) = (0.0, 0.0);
         if spec.walls && !tiled {
             let (faces, _) = room_faces(home, room);
@@ -225,17 +227,25 @@ fn check(spec: &Paint) -> Result<(), EstimateError> {
             ));
         }
     }
-    if !(0.0..=30.0).contains(&spec.primer)
+    // Primer 0 is none; any other coverage as for paint.
+    if !(spec.primer == 0.0 || (1.0..=30.0).contains(&spec.primer))
         || !(0.0..=300.0).contains(&spec.from)
         || !(0.0..=50.0).contains(&spec.loss)
     {
         return Err(EstimateError::Spec(
-            "primer must be 0 to 30 m² a litre, from 0 to 300 cm and loss 0 to 50 %",
+            "primer must be 0 (none) or 1 to 30 m² a litre, from 0 to 300 cm and loss 0 to 50 %",
         ));
     }
-    if spec.cans.is_empty() || spec.cans.iter().any(|c| !(0.1..=50.0).contains(c)) {
+    // Cans are counted by the hundredth of a litre: a size must be one.
+    let whole_cl = |c: &f64| ((c * 100.0).round() - c * 100.0).abs() < 1e-6;
+    if spec.cans.is_empty()
+        || spec
+            .cans
+            .iter()
+            .any(|c| !(0.1..=50.0).contains(c) || !whole_cl(c))
+    {
         return Err(EstimateError::Spec(
-            "cans must list sizes of 0.1 to 50 litres",
+            "cans must list sizes of 0.1 to 50 litres, to the hundredth",
         ));
     }
     Ok(())
@@ -276,19 +286,22 @@ fn face_area(home: &Home, face: &crate::faces::Face, spec: &Paint) -> f64 {
     (gross - holes).max(0.0)
 }
 
-/// The cans for `litres`: as many of the largest as fit, then the mix
-/// that covers the rest with least left over (fewer cans on a tie).
+/// The cans for `litres`: the mix that covers it with least left over,
+/// fewer cans on a tie.
 fn buy(area: f64, litres: f64, sizes: &[f64]) -> Litres {
     let mut sizes = sizes.to_vec();
     sizes.sort_by(|a, b| b.total_cmp(a));
     let big = sizes[0];
-    let whole = (litres / big - 1e-9).floor().max(0.0) as usize;
+    // The whole mix is searched; only past a thousand litres are the
+    // largest cans set aside first, a thousand litres being far more than
+    // any mix could save.
+    let whole = ((litres - 1000.0) / big).floor().max(0.0) as usize;
     let rest = litres - whole as f64 * big;
-    // The mix for the rest with least left over, then fewest cans: the
-    // fewest cans that make each amount, by tenths of a litre.
-    let tenth = |l: f64| (l * 10.0).round() as usize;
-    let steps: Vec<usize> = sizes.iter().map(|s| tenth(*s).max(1)).collect();
-    let target = (rest * 10.0 - 1e-6).ceil().max(0.0) as usize;
+    // The mix with least left over, then fewest cans: the fewest cans that
+    // make each amount, by hundredths of a litre (sizes are whole ones).
+    let cl = |l: f64| (l * 100.0).round() as usize;
+    let steps: Vec<usize> = sizes.iter().map(|s| cl(*s).max(1)).collect();
+    let target = (rest * 100.0 - 1e-6).ceil().max(0.0) as usize;
     let top = target + steps.iter().copied().max().unwrap_or(1);
     // (cans, last size used) for each amount; usize::MAX where none makes it.
     let mut fewest = vec![(usize::MAX, usize::MAX); top + 1];
@@ -455,13 +468,37 @@ mod tests {
     }
 
     #[test]
+    fn the_whole_mix_is_searched_by_the_hundredth() {
+        let sizes = [10.0, 5.0, 2.5, 1.0];
+        // 11.5 l: 5 + 2.5 + 4 × 1 exactly, not 10 + 1 + 1.
+        assert_eq!(buy(1.0, 11.5, &sizes).cans, [(5.0, 1), (2.5, 1), (1.0, 4)]);
+        // 2.15 l from 5 l and 1.06 l cans: three of 1.06 (3.18 l), two
+        // would hold only 2.12.
+        assert_eq!(buy(1.0, 2.15, &[5.0, 1.06]).cans, [(1.06, 3)]);
+        // A garage tiles its floor only: its walls are painted.
+        let est = count(&room("Garagem"), &Paint::default());
+        assert_eq!(est.rooms[0].walls, 37.8);
+    }
+
+    #[test]
     fn nonsense_is_refused() {
         let home = room("Quarto");
-        let spec = Paint {
-            cans: vec![],
-            ..Paint::default()
-        };
-        assert!(paint(&home, &[RoomId(10)], &spec).is_err());
+        for spec in [
+            Paint {
+                cans: vec![],
+                ..Paint::default()
+            },
+            Paint {
+                cans: vec![1.005],
+                ..Paint::default()
+            },
+            Paint {
+                primer: 1e-300,
+                ..Paint::default()
+            },
+        ] {
+            assert!(paint(&home, &[RoomId(10)], &spec).is_err(), "{spec:?}");
+        }
         assert!(paint(&home, &[RoomId(9)], &Paint::default()).is_err());
     }
 }
