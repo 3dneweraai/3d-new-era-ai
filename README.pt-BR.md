@@ -219,8 +219,9 @@ fotos com path tracing. Todas as imagens saíram do próprio editor.
   hidráulica) calcula os rolos de papel de parede de cada cômodo: faixas na altura de cada
   parede, pedaços acima de portas e janelas tirados das sobras, encaixe da estampa (reto ou
   desencontrado), nada atrás da marcenaria, e o plano de corte rolo a rolo em CSV; e o teto
-  tensionado: panos de filme com menos emendas, barras de perfil, cantos, uma plataforma
-  para cada luminária e a altura final do teto; e pisos e azulejos: paginação reta,
+  tensionado: panos de filme numa direção por cômodo, a que pede menos panos, barras de
+  perfil, cantos, uma plataforma para cada luminária e a altura final do teto; e pisos e
+  azulejos: paginação reta,
   amarrada ou diagonal a partir do início que gasta menos, recortes das sobras, argamassa,
   rejunte, espaçadores e impermeabilização das áreas molhadas; e rodapé: barras em volta das
   paredes, parando nas guarnições das portas e nas peças fixas, contornando o requadro dos
