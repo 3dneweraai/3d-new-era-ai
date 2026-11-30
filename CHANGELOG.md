@@ -58,7 +58,8 @@ All notable changes to this project are documented here. The format follows
   straight, in a running bond or on the diagonal, squared to the room's longest wall and
   started from the centre or a corner, whichever takes fewer tiles; every cell the surface
   fills is a whole tile and every other one a piece, cut from what earlier cuts left when it
-  fits (two diagonal edge triangles from one tile, when each lies within half of it). Walls are tiled by what the room is: wet
+  fits (two diagonal edge triangles from one tile, when each lies within half of it clear of the
+  saw's cut). Walls are tiled by what the room is: wet
   rooms floor to ceiling, kitchens on the splashback between counter and wall cabinets (each
   stretch of counter up to the cabinet over it, 60 cm where there is none). No
   floor tiles under a bathtub or the parts of fitted joinery standing on the floor or over a
