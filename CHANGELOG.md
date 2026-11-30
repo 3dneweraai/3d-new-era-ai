@@ -12,6 +12,12 @@ All notable changes to this project are documented here. The format follows
   controls take the space they need and the tabs scroll in the remaining width. When the
   catalog leaves a narrow tab row, the plan controls move into their compact menu.
 
+### Added
+
+- GitHub Sponsors: a Sponsor button on the repository (`.github/FUNDING.yml`), sponsor badges
+  and a Sponsors section in both READMEs, and GitHub Sponsors next to Buy Me a Coffee on the
+  support page.
+
 ## [3.4.1] - 2026-11-26
 
 ### Fixed
