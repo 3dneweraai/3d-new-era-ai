@@ -359,7 +359,7 @@ crates/
 
 The app sends crash reports through Sentry, along with the notes agents leave with the MCP
 `feedback` tool. It is **on by default** and off with one click in
-**Help → Send error reports**, or `newera telemetry off`; `NEWERA_TELEMETRY=0` turns it off
+**Help → Send error reports** (also in **Edit → Preferences…**), or `newera telemetry off`; `NEWERA_TELEMETRY=0` turns it off
 for a single run. Nothing of the project is sent, nor the IP address or the machine's name,
 and the MCP token is removed from every report. Notes are always kept locally in the config
 folder (`notes.jsonl`).

@@ -1313,6 +1313,20 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Не встановлено жодного плагіна",
         ],
         "Pastas" => ["Folders", "Carpetas", "Dossiers", "Теки"],
+        "Preferências" => ["Preferences", "Preferencias", "Préférences", "Налаштування"],
+        "Preferências…" => [
+            "Preferences…",
+            "Preferencias…",
+            "Préférences…",
+            "Налаштування…",
+        ],
+        "Relatórios" => ["Reports", "Informes", "Rapports", "Звіти"],
+        "NEWERA_LIBRARY e NEWERA_PLUGINS, ao abrir o programa, trocam essas pastas." => [
+            "NEWERA_LIBRARY and NEWERA_PLUGINS, set when the program starts, change these folders.",
+            "NEWERA_LIBRARY y NEWERA_PLUGINS, al abrir el programa, cambian estas carpetas.",
+            "NEWERA_LIBRARY et NEWERA_PLUGINS, au lancement du programme, changent ces dossiers.",
+            "NEWERA_LIBRARY і NEWERA_PLUGINS під час запуску програми змінюють ці теки.",
+        ],
         "Rodando" => ["Running", "En ejecución", "En cours", "Працює"],
         "concluído" => ["done", "terminado", "terminé", "готово"],
         "Acompanha as paredes" => [
