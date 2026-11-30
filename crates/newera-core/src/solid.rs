@@ -71,8 +71,47 @@ impl Furniture {
             }
         }
         let center = self.elevation + self.height / 2.0;
-        (low <= high && low.is_finite() && high.is_finite())
-            .then_some((center + low, center + high))
+        if !(low <= high && low.is_finite() && high.is_finite()) {
+            return None;
+        }
+        // A tilted solid cut to an outline (a roof face) covers only that
+        // outline, not its whole box: look where the line crosses its middle.
+        if let Some(crate::SolidShape::Outline(points)) = &self.shape
+            && (self.pitch != 0.0 || self.roll != 0.0)
+            && points.len() >= 3
+        {
+            let t = f64::midpoint(low, high);
+            let across = sr * cp * t + cr * x + sr * sp * z;
+            let along = -sp * t + cp * z;
+            let (lo, hi) = points
+                .iter()
+                .fold(([f64::MAX; 2], [f64::MIN; 2]), |(lo, hi), q| {
+                    (
+                        [lo[0].min(q[0]), lo[1].min(q[1])],
+                        [hi[0].max(q[0]), hi[1].max(q[1])],
+                    )
+                });
+            let fit = |v: f64, k: usize, size: f64| {
+                let span = hi[k] - lo[k];
+                if span > 1e-9 {
+                    (v - lo[k]) / span * size - size / 2.0
+                } else {
+                    0.0
+                }
+            };
+            let ring: Vec<Point2> = points
+                .iter()
+                .map(|q| Point2::new(fit(q[0], 0, self.width), fit(q[1], 1, self.depth)))
+                .collect();
+            let inside = geo::Intersects::intersects(
+                &crate::geometry::to_polygon(&ring),
+                &geo::Point::new(across, along),
+            );
+            if !inside {
+                return None;
+            }
+        }
+        Some((center + low, center + high))
     }
 }
 
