@@ -960,6 +960,25 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Térreo único (0.00 m)" => "Eingeschossig (0.00 m)",
         "Posição, elevação e lente" => "Position, Höhe & Objektiv",
         "Pontos de vista salvos" => "Gespeicherte Blickpunkte",
+        "Altura do olho" => "Augenhöhe",
+        "Sentado" => "Sitzend",
+        "Alto" => "Hoch",
+        "Nivelar (0°)" => "Waagerecht (0°)",
+        "Avançar" => "Vorwärts",
+        "Recuar" => "Zurück",
+        "Subir {} cm" => "{} cm höher",
+        "Descer {} cm" => "{} cm tiefer",
+        "Atualizar o ponto de vista com a câmera atual" => {
+            "Blickpunkt mit der aktuellen Kamera aktualisieren"
+        }
+        "Excluir ponto de vista salvo" => "Gespeicherten Blickpunkt löschen",
+        "Atualizar {}" => "{} aktualisieren",
+        "Excluir {}" => "{} löschen",
+        "Nome do ponto de vista…" => "Name des Blickpunkts…",
+        "Passe para o modo visitante para salvar a câmera" => {
+            "In den Besuchermodus wechseln, um die Kamera zu speichern"
+        }
+        "Direção ({})" => "Richtung ({})",
         _ => return None,
     })
 }

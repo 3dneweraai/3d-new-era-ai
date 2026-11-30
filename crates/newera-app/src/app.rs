@@ -3014,8 +3014,10 @@ impl eframe::App for NewEraApp {
                 .resizable(true)
                 .default_size(270.0)
                 .show(ui, |ui| panels::left(self, ui));
-            crate::camera_control::show(self, ui);
         }
+        // Docked beside the 3D view when there is room for it, floating over
+        // the one pane on a phone: the menu's tick opens it either way.
+        crate::camera_control::show(self, ui, narrow);
 
         egui::CentralPanel::default()
             .frame(egui::Frame::NONE)
