@@ -4065,6 +4065,135 @@ mod variant_tests {
         h
     }
 
+    fn crowded_tabs() -> Harness<'static, NewEraApp> {
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1280.0, 800.0))
+            .with_step_dt(1.0 / 60.0)
+            .build_eframe(|cc| NewEraApp::new(cc, SharedDocument::default(), None));
+        {
+            let mut doc = h.state().document.write();
+            for name in [
+                "Design 2 — cinema and library",
+                "Design 3 — large television and cosy seating",
+                "Design 4 — sofa against the wall",
+            ] {
+                doc.add_variant(Some(name.into()), false);
+            }
+            newera_core::ops::add_level(&mut doc, Some("Upper floor".into()), None).unwrap();
+        }
+        h.run_steps(5);
+        h
+    }
+
+    fn assert_tab_controls_do_not_overlap(h: &Harness<'_, NewEraApp>, controls: &[egui::Rect]) {
+        for (i, a) in controls.iter().enumerate() {
+            assert!(
+                h.ctx.content_rect().contains_rect(*a),
+                "control outside window: {a:?}"
+            );
+            for b in &controls[i + 1..] {
+                assert!(!a.intersects(*b), "plan controls overlap: {a:?} and {b:?}");
+            }
+        }
+        // Widget bounds extend beyond a scroll viewport. Check the painted
+        // text with its clip rect, so an offscreen tab is allowed but a tab
+        // drawn underneath a control is not.
+        let mut visible_tabs = 0;
+        for shape in &h.output().shapes {
+            if let egui::epaint::Shape::Text(text) = &shape.shape
+                && text.galley.text().starts_with(icon::FILE_TEXT)
+            {
+                let visible = text.visual_bounding_rect().intersect(shape.clip_rect);
+                if visible.is_positive() {
+                    visible_tabs += 1;
+                    for control in controls {
+                        assert!(!visible.intersects(*control), "tab text overlaps a control");
+                    }
+                }
+            }
+        }
+        assert!(visible_tabs > 0, "at least one tab must remain visible");
+    }
+
+    #[test]
+    fn crowded_variant_tabs_do_not_overlap_plan_controls() {
+        let mut h = crowded_tabs();
+        for width in [1400.0, 1280.0, 1024.0] {
+            h.set_size(egui::vec2(width, 800.0));
+            h.run_steps(5);
+            let controls = [
+                h.get_by_label(icon::PLUS).rect(),
+                h.get_by_label(&format!("{} Comparar", icon::CHART_BAR))
+                    .rect(),
+                h.get_by_label(&format!("{} Camadas", icon::STACK)).rect(),
+                h.get_by_label(&format!("{} Andar", icon::PLUS)).rect(),
+                h.get_by(|node| {
+                    node.role() == egui::accesskit::Role::ComboBox
+                        && node.value().is_some_and(|v| v.contains("Arquitetura"))
+                })
+                .rect(),
+                h.get_by(|node| {
+                    node.role() == egui::accesskit::Role::ComboBox
+                        && node.value().is_some_and(|v| v.contains("Upper floor"))
+                })
+                .rect(),
+            ];
+            assert_tab_controls_do_not_overlap(&h, &controls);
+        }
+    }
+
+    #[test]
+    fn overflowing_tabs_can_be_scrolled_and_selected() {
+        let mut h = crowded_tabs();
+        let first = format!("{} Versão 1", icon::FILE_TEXT);
+        h.get_by_label(&first).click();
+        h.run_steps(3);
+        assert_eq!(h.state().document.read().active_variant(), 0);
+        h.get_by_label(&first).hover();
+        h.run_steps(1);
+        h.input_mut().events.push(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(-1000.0, 0.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+            modifiers: Modifiers::NONE,
+        });
+        h.run_steps(30);
+        h.get_by_label(&format!(
+            "{} Design 4 — sofa against the wall",
+            icon::FILE_TEXT
+        ))
+        .click();
+        h.run_steps(3);
+        assert_eq!(h.state().document.read().active_variant(), 3);
+        h.get_by_label(&format!("{} Comparar", icon::CHART_BAR))
+            .click();
+        h.run_steps(3);
+        assert!(matches!(h.state().dialog, Some(Dialog::Compare(_))));
+    }
+
+    #[test]
+    fn narrow_tab_rows_keep_the_controls_in_a_working_menu() {
+        let mut h = crowded_tabs();
+        // At 950 points the window is desktop-sized, but the catalog leaves
+        // too little room for the full row of plan controls.
+        for width in [950.0, 720.0, 390.0] {
+            h.set_size(egui::vec2(width, 800.0));
+            h.run_steps(5);
+            let controls = [
+                h.get_by_label(icon::PLUS).rect(),
+                h.get_by_label(icon::SLIDERS_HORIZONTAL).rect(),
+            ];
+            assert_tab_controls_do_not_overlap(&h, &controls);
+        }
+        h.get_by_label(icon::SLIDERS_HORIZONTAL).click();
+        h.run_steps(3);
+        h.get_by_label(&format!("{} Comparar as versões", icon::CHART_BAR))
+            .click();
+        h.run_steps(3);
+        assert!(matches!(h.state().dialog, Some(Dialog::Compare(_))));
+    }
+
     #[test]
     fn duplicate_edit_and_switch_tabs() {
         let mut h = app();
