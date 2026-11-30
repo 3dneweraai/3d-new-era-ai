@@ -269,7 +269,7 @@ fn mentions(room: &Room) -> newera_core::vocabulary::Mentions {
 }
 
 /// What `Walls::Auto` means for a room.
-fn walls_for(room: &Room) -> Walls {
+pub(crate) fn walls_for(room: &Room) -> Walls {
     use newera_core::vocabulary::Mention;
     let m = mentions(room);
     if m.any(&[Mention::Bathroom, Mention::Lavatory, Mention::Laundry]) {
