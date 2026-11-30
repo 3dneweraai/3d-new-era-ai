@@ -104,7 +104,7 @@ pub(crate) fn show(app: &mut NewEraApp, ui: &mut egui::Ui, narrow: bool) {
         let ctx = ui.ctx().clone();
         let room = ctx.content_rect();
         egui::Window::new(tr("Controle de câmera"))
-            .id(egui::Id::new("camera_control_window"))
+            .id(egui::Id::unique("camera_control_window"))
             .title_bar(false)
             .collapsible(false)
             .resizable(false)
