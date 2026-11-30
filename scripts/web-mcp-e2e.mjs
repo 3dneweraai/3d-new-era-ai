@@ -349,7 +349,8 @@ try {
     // Follow the actual web menu through to a downloaded AVI, catching a
     // disabled menu or a disconnected UI even when the worker itself works.
     // Keep enough viewport height for the menu to open below its button.
-    await send("Emulation.setDeviceMetricsOverride", {width:1440,height:900,deviceScaleFactor:1,mobile:false});
+    // The View menu grew a Camera Control toggle; 1000 px keeps it whole.
+    await send("Emulation.setDeviceMetricsOverride", {width:1440,height:1000,deviceScaleFactor:1,mobile:false});
     const downloads = mkdtempSync(join(tmpdir(), "newera-video-download-"));
     await send("Browser.setDownloadBehavior", {behavior:"allow",downloadPath:downloads});
     await rpc(mcpUrl, {jsonrpc:"2.0",id:36,method:"tools/call",

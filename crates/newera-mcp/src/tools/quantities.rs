@@ -62,7 +62,7 @@ pub(crate) struct QuantitiesParams {
 impl NewEraMcp {
     #[tool(
         name = "quantities",
-        description = "Material estimate: what to buy for rooms and how to cut it. wallpaper: strips one roll wide cut to each wall's height plus trim, short pieces above and below doors and windows from offcuts, none behind built-in joinery or on the splashback, the pattern matched (straight or half-drop); reply rolls, rolls_at_least, m² of wall and paper, waste, faces [[room,wall,cm,m²,strips]], hidden [[wall,id,kind,x0,x1,z0,z1]]. stretch_ceiling: film panels laid for the fewest seams, perimeter profile bars with offcuts, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need; reply ceilings [[room,m²,perimeter m,panels [[w,l]],film m²,seams m,drop,height cm]], platforms, bars. cuts=true lists every piece. cut_list counts the joinery's boards."
+        description = "Material estimate: what to buy for rooms and how to cut it. wallpaper: strips one roll wide cut to each wall's height (sloping ceilings too) plus trim, short pieces above and below doors and windows from offcuts, none behind built-in joinery or on the splashback, the pattern matched (straight or half-drop); reply rolls, rolls_at_least, m² of wall and paper, waste, faces [[room,wall,cm,m²,strips]], hidden [[wall,id,door|window|passage|built_in,x0,x1,z0,z1]]. stretch_ceiling: film panels laid for the fewest seams, perimeter profile bars with offcuts, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need; reply ceilings [[room,m²,perimeter m,panels [[w,l]],film m²,seams m,drop,height cm]], platforms, bars. cuts=true lists every piece (wallpaper [roll,at,cm,face,wall,strip x,z0,z1,offcut]). cut_list counts the joinery's boards."
     )]
     pub(crate) fn quantities(
         &self,
@@ -145,6 +145,8 @@ impl NewEraMcp {
         };
         let est = estimate(home, &rooms, &walls, &spec).map_err(|e| invalid(e.to_string()))?;
         let round = |v: f64| (v * 10.0).round() / 10.0 + 0.0;
+        // Built-ins papered behind are not hidden; doors and windows always are.
+        let behind = spec.behind_built_ins;
         let faces: Vec<serde_json::Value> = est
             .faces
             .iter()
@@ -162,22 +164,25 @@ impl NewEraMcp {
             .faces
             .iter()
             .flat_map(|f| {
-                f.holes.iter().map(move |h| {
-                    let kind = match h.kind {
-                        newera_quantities::HoleKind::Door { .. } => "door",
-                        newera_quantities::HoleKind::Window { .. } => "window",
-                        newera_quantities::HoleKind::BuiltIn { .. } => "built_in",
-                    };
-                    serde_json::json!([
-                        f.wall.to_string(),
-                        h.kind.id().to_string(),
-                        kind,
-                        round(h.x[0]),
-                        round(h.x[1]),
-                        round(h.z[0]),
-                        round(h.z[1])
-                    ])
-                })
+                f.holes
+                    .iter()
+                    .filter(move |h| h.kind.is_opening() || !behind)
+                    .map(move |h| {
+                        let kind = match h.kind {
+                            newera_quantities::HoleKind::Door { .. } => "door",
+                            newera_quantities::HoleKind::Window { .. } => "window",
+                            newera_quantities::HoleKind::BuiltIn { .. } => "built_in",
+                        };
+                        serde_json::json!([
+                            f.wall.to_string(),
+                            h.kind.id().to_string(),
+                            kind,
+                            round(h.x[0]),
+                            round(h.x[1]),
+                            round(h.z[0]),
+                            round(h.z[1])
+                        ])
+                    })
             })
             .collect();
         let mut reply = serde_json::json!({
@@ -212,6 +217,7 @@ impl NewEraMcp {
                         c.roll + 1,
                         c.at,
                         c.length,
+                        strip.face,
                         strip.wall.to_string(),
                         round(strip.x[0]),
                         c.z[0],
@@ -384,7 +390,10 @@ mod tests {
         let cuts = r["cuts"].as_array().unwrap();
         // 580 cm of wall: 11 strips of 250 + 10 cm.
         assert_eq!(cuts.len(), 11);
-        assert!(cuts.iter().all(|c| c[2] == 260.0 && c[3] == "w2"));
+        assert!(
+            cuts.iter()
+                .all(|c| c[2] == 260.0 && c[3] == 0 && c[4] == "w2")
+        );
         assert!(cuts.iter().all(|c| c[0].as_u64().unwrap() >= 1));
     }
 

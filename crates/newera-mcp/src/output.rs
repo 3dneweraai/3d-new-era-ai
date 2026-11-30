@@ -846,7 +846,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "cuts",
                     list(
-                        "cuts=true: wallpaper [roll, at, cm, wall, strip x, z0, z1, offcut]; profile [bar, at, cm, room]",
+                        "cuts=true: wallpaper [roll, at cm, length cm, face (index in faces), wall, strip x cm, z0, z1, offcut]; profile [bar, at, cm, room]",
                     ),
                 ),
                 ("film_m2", num("stretch_ceiling: film, m²")),
