@@ -1000,6 +1000,31 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Parede leste" => "Восточная стена",
         "Parede sul" => "Южная стена",
         "Parede oeste" => "Западная стена",
+        // The camera control panel.
+        "Alto" => "Высоко",
+        "Altura do olho" => "Высота глаз",
+        "Atualizar o ponto de vista com a câmera atual" => {
+            "Обновить точку обзора по текущей камере"
+        }
+        "Atualizar {}" => "Обновить {}",
+        "Avançar" => "Вперёд",
+        "Controle de câmera" => "Управление камерой",
+        "Descer {} cm" => "Вниз на {} см",
+        "Direção ({})" => "Направление ({})",
+        "Excluir ponto de vista salvo" => "Удалить сохранённую точку обзора",
+        "Excluir {}" => "Удалить {}",
+        "Nivelar (0°)" => "Выровнять (0°)",
+        "Nome do ponto de vista…" => "Название точки обзора…",
+        "Passe para o modo visitante para salvar a câmera" => {
+            "Перейдите в режим посетителя, чтобы сохранить камеру"
+        }
+        "Pavimento e altura do olho" => "Этаж и высота глаз",
+        "Pontos de vista salvos" => "Сохранённые точки обзора",
+        "Posição, elevação e lente" => "Положение, высота и объектив",
+        "Recuar" => "Назад",
+        "Sentado" => "Сидя",
+        "Subir {} cm" => "Вверх на {} см",
+        "Térreo único (0.00 m)" => "Один этаж (0.00 м)",
         "cooktop" => "варочная панель",
         _ => return None,
     })
