@@ -32,15 +32,15 @@ pub(crate) enum Pending {
 
 /// Preferences kept between runs.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default)]
-struct Settings {
-    unit: LengthUnit,
+pub(crate) struct Settings {
+    pub(crate) unit: LengthUnit,
     recent: Vec<PathBuf>,
     /// How furniture looks on the plan.
     #[serde(default)]
-    furniture_look: FurnitureLook,
+    pub(crate) furniture_look: FurnitureLook,
     /// Day, night, or whatever the system is set to.
     #[serde(default)]
-    theme: crate::theme::Mode,
+    pub(crate) theme: crate::theme::Mode,
     /// Interface language; missing means a settings file from before the
     /// window spoke more than two languages.
     #[serde(default)]
@@ -61,6 +61,20 @@ pub(crate) enum FurnitureLook {
     Symbols,
     /// Top views of every piece.
     TopViews,
+}
+
+impl FurnitureLook {
+    /// Every look, in the order the menus list them.
+    pub(crate) const ALL: [Self; 3] = [Self::Auto, Self::Symbols, Self::TopViews];
+
+    /// The name to show, in the language of the window.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Auto => crate::i18n::tr("Automático (símbolos e vista de cima dos modelos)"),
+            Self::Symbols => crate::i18n::tr("Símbolos arquitetônicos"),
+            Self::TopViews => crate::i18n::tr("Vista de cima de todos"),
+        }
+    }
 }
 
 const SETTINGS_KEY: &str = "newera-settings";
@@ -126,7 +140,7 @@ pub(crate) struct NewEraApp {
     palette: Palette,
     /// Which theme the plan is drawn for, to notice when the system flips it.
     dark: bool,
-    settings: Settings,
+    pub(crate) settings: Settings,
     pub(crate) dialog: Option<Dialog>,
     status: Option<(String, Instant)>,
     clipboard: Vec<Element>,
@@ -168,6 +182,8 @@ pub(crate) struct NewEraApp {
     pub(crate) cabinets: Option<crate::cabinets::CabinetsWindow>,
     /// The "Lista de corte" window, while open.
     pub(crate) cut_list: Option<crate::cutlist::CutListWindow>,
+    /// Whether the "Preferências" window is open.
+    pub(crate) preferences: bool,
     /// The boards the last cabinets were cut from, offered for the next wall.
     pub(crate) cabinet_boards: crate::cabinets::Boards,
     /// Top-view provider for the plan: `(look, asset dir, provider)`.
@@ -286,6 +302,7 @@ impl NewEraApp {
             ergonomics: None,
             cabinets: None,
             cut_list: None,
+            preferences: false,
             cabinet_boards: crate::cabinets::Boards::default(),
             top_views: None,
             top_view_generation: 0,
@@ -409,6 +426,19 @@ impl NewEraApp {
             self.palette = crate::theme::plan_palette(dark);
             self.plan.invalidate_scene();
         }
+    }
+
+    /// Speaks `lang` from now on, and in the next runs.
+    pub(crate) fn set_lang(&mut self, lang: crate::i18n::Lang) {
+        self.settings.lang = Some(lang);
+        crate::i18n::set(lang);
+        self.plan.invalidate_scene();
+    }
+
+    /// Draws the window in `mode` from now on, and in the next runs.
+    pub(crate) fn set_theme(&mut self, ctx: &egui::Context, mode: crate::theme::Mode) {
+        self.settings.theme = mode;
+        crate::theme::set_mode(ctx, mode);
     }
 
     pub(crate) fn set_tool(&mut self, tool: Tool) {
@@ -561,21 +591,8 @@ impl NewEraApp {
         ui.menu_button(
             format!("{} {}", icon::ARMCHAIR, crate::i18n::tr("Móveis na planta")),
             |ui| {
-                for (look, name) in [
-                    (
-                        FurnitureLook::Auto,
-                        crate::i18n::tr("Automático (símbolos e vista de cima dos modelos)"),
-                    ),
-                    (
-                        FurnitureLook::Symbols,
-                        crate::i18n::tr("Símbolos arquitetônicos"),
-                    ),
-                    (
-                        FurnitureLook::TopViews,
-                        crate::i18n::tr("Vista de cima de todos"),
-                    ),
-                ] {
-                    ui.radio_value(&mut self.settings.furniture_look, look, name);
+                for look in FurnitureLook::ALL {
+                    ui.radio_value(&mut self.settings.furniture_look, look, look.label());
                 }
             },
         );
@@ -1381,6 +1398,9 @@ impl NewEraApp {
         if pressed(cmd, Key::O) {
             self.request(Pending::Open(None));
         }
+        if pressed(cmd, Key::Comma) {
+            self.preferences = !self.preferences;
+        }
         if pressed(cmd_shift, Key::S) {
             self.save(true);
         } else if pressed(cmd, Key::S) {
@@ -1782,6 +1802,17 @@ impl NewEraApp {
                 ) {
                     self.open_modify(&self.selection.iter().copied().collect::<Vec<_>>());
                 }
+                ui.separator();
+                if menu_item(
+                    ui,
+                    icon::SLIDERS_HORIZONTAL,
+                    crate::i18n::tr("Preferências…"),
+                    "Ctrl+,",
+                    true,
+                ) {
+                    self.preferences = true;
+                    ui.close();
+                }
             });
             ui.menu_button(crate::i18n::tr("Planta"), |ui| {
                 for (tool, glyph, label, key) in TOOLS {
@@ -2085,8 +2116,7 @@ impl NewEraApp {
                         .radio(self.settings.theme == mode, mode.label())
                         .clicked()
                     {
-                        self.settings.theme = mode;
-                        crate::theme::set_mode(ui.ctx(), mode);
+                        self.set_theme(ui.ctx(), mode);
                     }
                 }
                 ui.separator();
@@ -2103,9 +2133,7 @@ impl NewEraApp {
                     let current = crate::i18n::lang();
                     for lang in crate::i18n::Lang::ALL {
                         if ui.radio(lang == current, lang.label()).clicked() {
-                            self.settings.lang = Some(lang);
-                            crate::i18n::set(lang);
-                            self.plan.invalidate_scene();
+                            self.set_lang(lang);
                         }
                     }
                 });
@@ -2939,6 +2967,7 @@ impl eframe::App for NewEraApp {
         crate::ergonomics::show(self, &ctx);
         crate::cabinets::show(self, &ctx);
         crate::cutlist::show(self, &ctx);
+        crate::preferences::show(self, &ctx);
 
         self.follow_theme(&ctx);
         self.shortcuts(&ctx);

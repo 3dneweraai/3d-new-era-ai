@@ -8,6 +8,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- "Preferências…" (Editar menu, Ctrl+,): one window with everything the editor keeps between
+  runs — language, theme, unit, how furniture is drawn on the plan, error reports — and the
+  folders it reads the model library and plugins from. The Ver and Ajuda menus keep setting
+  them one at a time. These are the window's own: MCP answers in cm whatever the unit shown.
 - GitHub Sponsors: a Sponsor button on the repository (`.github/FUNDING.yml`), sponsor badges
   and a Sponsors section in both READMEs, and GitHub Sponsors next to Buy Me a Coffee on the
   support page.

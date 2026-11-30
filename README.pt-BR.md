@@ -232,7 +232,7 @@ A lista completa de ferramentas MCP, os modos de linha de comando e como compila
 
 O app envia relatórios de erro pelo Sentry, junto com as notas que os agentes deixam pela
 ferramenta `feedback` do MCP. Vem **ligada por padrão** e desliga com um clique em
-**Ajuda → Enviar relatórios de erro** ou com `newera telemetry off`. Nada do projeto é
+**Ajuda → Enviar relatórios de erro** (também em **Editar → Preferências…**) ou com `newera telemetry off`. Nada do projeto é
 enviado, nem o IP nem o nome da máquina. Pela mesma chave, abrir o app conta um `app_open` —
 id sorteado da instalação, versão, sistema, arquitetura e modo —, o pedido de apoio conta um
 `support_prompt` quando aparece e qual botão o fechou, e os instaladores contam uma
