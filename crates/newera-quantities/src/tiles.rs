@@ -469,7 +469,7 @@ fn floor_region(
     }
     out.extend(stair_voids(home, room));
     if !out.is_empty() {
-        region = region.difference(&MultiPolygon::new(out));
+        region = region.difference(&union_all(out));
     }
     region
 }
@@ -494,19 +494,38 @@ fn wall_region(home: &Home, face: &Face, mode: Walls, spec: &Tiles) -> MultiPoly
         let built: Vec<&crate::faces::Hole> =
             face.holes.iter().filter(|h| !h.kind.is_opening()).collect();
         for base in built.iter().filter(|h| h.z[1] <= BASE_TOP) {
-            let upper = built
+            let uppers: Vec<&&crate::faces::Hole> = built
                 .iter()
                 .filter(|h| h.z[0] > base.z[1] && h.x[0] < base.x[1] && h.x[1] > base.x[0])
-                .map(|h| h.z[0])
-                .fold(f64::MAX, f64::min);
-            let hi = if upper < f64::MAX {
-                upper
-            } else {
-                base.z[1] + SPLASHBACK
-            };
-            keep.push(rect(base.x[0], base.z[1], base.x[1], hi));
+                .collect();
+            // Split the counter where wall cabinets start and end: each
+            // stretch up to the cabinet over it, or 60 cm where there is none.
+            let mut xs = vec![base.x[0], base.x[1]];
+            for u in &uppers {
+                xs.extend(
+                    u.x.iter()
+                        .copied()
+                        .filter(|x| *x > base.x[0] && *x < base.x[1]),
+                );
+            }
+            xs.sort_by(f64::total_cmp);
+            xs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+            for w in xs.windows(2) {
+                let mid = f64::midpoint(w[0], w[1]);
+                let upper = uppers
+                    .iter()
+                    .filter(|u| u.x[0] <= mid && mid <= u.x[1])
+                    .map(|u| u.z[0])
+                    .fold(f64::MAX, f64::min);
+                let hi = if upper < f64::MAX {
+                    upper
+                } else {
+                    base.z[1] + SPLASHBACK
+                };
+                keep.push(rect(w[0], base.z[1], w[1], hi));
+            }
         }
-        band = band.intersection(&MultiPolygon::new(keep));
+        band = band.intersection(&union_all(keep));
     }
     let mut holes: Vec<Polygon<f64>> = Vec::new();
     for h in &face.holes {
@@ -522,8 +541,16 @@ fn wall_region(home: &Home, face: &Face, mode: Walls, spec: &Tiles) -> MultiPoly
     if holes.is_empty() {
         band
     } else {
-        band.difference(&MultiPolygon::new(holes))
+        band.difference(&union_all(holes))
     }
+}
+
+/// The union of polygons that may overlap: as one `MultiPolygon` of
+/// overlapping members, the even-odd rule would leave their overlap out.
+fn union_all(polys: Vec<Polygon<f64>>) -> MultiPolygon<f64> {
+    polys
+        .into_iter()
+        .fold(MultiPolygon::new(Vec::new()), |all, p| all.union(&p))
 }
 
 /// An axis-aligned rectangle.
@@ -1236,6 +1263,46 @@ mod tests {
         assert!((walls.area - 0.72).abs() < 0.01, "{}", walls.area);
         // The floor under the base cabinet is left out.
         assert!((est.floor.unwrap().area - (6.0 - 0.72)).abs() < 0.01);
+    }
+
+    /// A wall cabinet over one end of a counter sets the splashback there
+    /// only; two overlapping cabinets on the floor take it away once.
+    #[test]
+    fn the_splashback_follows_each_wall_cabinet_and_overlaps_count_once() {
+        let mut home = room("Cozinha", 300.0, 200.0);
+        let cabinet = |id: u64, x: f64, w: f64, z: [f64; 2]| {
+            let mut f = Furniture {
+                id: FurnitureId(id),
+                catalog: "box".into(),
+                name: "Armário".into(),
+                position: Point2::new(7.5 + 10.0 + x + w / 2.0, 7.5 + 30.0),
+                width: w,
+                depth: 60.0,
+                elevation: z[0],
+                height: z[1] - z[0],
+                ..Furniture::default()
+            };
+            f.properties.insert("joinery:kind".into(), "cabinet".into());
+            f
+        };
+        // A 200 cm counter 10 cm off the corner; a 50 cm wall cabinet over
+        // its first 50 cm.
+        home.furniture.push(cabinet(31, 0.0, 200.0, [0.0, 90.0]));
+        home.furniture.push(cabinet(32, 0.0, 50.0, [150.0, 220.0]));
+        let est = tiles(&home, &[RoomId(10)], &Tiles::default()).unwrap();
+        // 50 × 60 under the cabinet, 150 × 60 (the fallback) beside it.
+        let walls = est.walls.unwrap();
+        assert!(
+            (walls.area - (0.5 * 0.6 + 1.5 * 0.6)).abs() < 0.01,
+            "{}",
+            walls.area
+        );
+        // A second counter overlapping the first by 50 cm: the floor loses
+        // their union, 250 × 60.
+        home.furniture.push(cabinet(33, 150.0, 100.0, [0.0, 90.0]));
+        let est = tiles(&home, &[RoomId(10)], &Tiles::default()).unwrap();
+        let floor = est.floor.unwrap();
+        assert!((floor.area - (6.0 - 1.5)).abs() < 0.01, "{}", floor.area);
     }
 
     /// Pieces that fit an offcut and diagonal halves share tiles.

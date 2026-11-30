@@ -217,10 +217,17 @@ pub fn room_faces(home: &Home, room: &Room) -> (Vec<Face>, Vec<Skipped>) {
         // Close corners and joints, split overlaps halfway; a gap with no
         // wall behind it is an opening and stays open.
         for k in 0..spans.len() {
-            if k == 0 && spans[0].0 <= JOINT {
+            // To the edge's end only where a wall meets it there: a wall
+            // stopping short of the corner leaves an open end.
+            let start = spans[0].0;
+            if k == 0 && start <= JOINT && (start <= 1.0 || walled(start / 2.0)) {
                 spans[0].0 = 0.0;
             }
-            if k + 1 == spans.len() && len - spans[k].1 <= JOINT {
+            let end = spans[k].1;
+            if k + 1 == spans.len()
+                && len - end <= JOINT
+                && (len - end <= 1.0 || walled(f64::midpoint(end, len)))
+            {
                 spans[k].1 = len;
             }
             if k + 1 < spans.len() {
@@ -551,22 +558,33 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
         }
         // A group covers the wall only where its solid parts do: a cove is as
         // high as the ceiling, its strips only under it.
+        // Parts one above another with wall between them are a hole each.
         let parts = if kind.is_opening() {
-            None
+            Vec::new()
         } else {
             covering(piece, w, side, o.from, o.to)
         };
-        let (lo, hi) = parts.unwrap_or_else(|| piece.height_range());
-        if out.iter().any(|h: &Hole| {
-            h.kind.id() == kind.id() && (h.x[0] - x0).abs() < 1e-6 && (h.x[1] - x1).abs() < 1e-6
-        }) {
-            continue;
+        let ranges = if parts.is_empty() {
+            vec![piece.height_range()]
+        } else {
+            parts
+        };
+        for (lo, hi) in ranges {
+            let z = [lo.max(0.0), hi];
+            if out.iter().any(|h: &Hole| {
+                h.kind.id() == kind.id()
+                    && (h.x[0] - x0).abs() < 1e-6
+                    && (h.x[1] - x1).abs() < 1e-6
+                    && (h.z[0] - z[0]).abs() < 1e-6
+            }) {
+                continue;
+            }
+            out.push(Hole {
+                x: [x0, x1],
+                z,
+                kind: kind.clone(),
+            });
         }
-        out.push(Hole {
-            x: [x0, x1],
-            z: [lo.max(0.0), hi],
-            kind,
-        });
     }
     out.sort_by(|a, b| a.x[0].total_cmp(&b.x[0]));
     out
@@ -586,14 +604,16 @@ fn flush(home: &Home, w: &Wall, side: f64, found: &[RunObstacle]) -> Vec<RunObst
     let face = w.thickness / 2.0;
     let mut out = Vec::new();
     for top in &home.level_view(w.level).furniture {
-        if top.opening.is_some()
-            || !is_built_in(top)
-            || found
-                .iter()
-                .any(|o| matches!(&o.block, RunBlock::Piece { id, .. } if *id == top.id))
-        {
+        if top.opening.is_some() || !is_built_in(top) {
             continue;
         }
+        // What `wall_run` found of this group already; its other parts may
+        // still be flat on the wall beyond.
+        let seen: Vec<(f64, f64)> = found
+            .iter()
+            .filter(|o| matches!(&o.block, RunBlock::Piece { id, .. } if *id == top.id))
+            .map(|o| (o.from, o.to))
+            .collect();
         // Each solid part its own stretch, merged only where they touch:
         // two panels with a gap between them leave the gap bare.
         let mut spans: Vec<(f64, f64)> = Vec::new();
@@ -620,7 +640,7 @@ fn flush(home: &Home, w: &Wall, side: f64, found: &[RunObstacle]) -> Vec<RunObst
                 _ => merged.push((from, to)),
             }
         }
-        for (from, to) in merged {
+        for (from, to) in merged.into_iter().flat_map(|span| less(span, &seen)) {
             if to - from > 0.5 {
                 out.push(RunObstacle {
                     from,
@@ -636,14 +656,37 @@ fn flush(home: &Home, w: &Wall, side: f64, found: &[RunObstacle]) -> Vec<RunObst
     out
 }
 
+/// `span` less every stretch of `cut`.
+fn less(span: (f64, f64), cut: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let mut out = vec![span];
+    for &(c0, c1) in cut {
+        out = out
+            .into_iter()
+            .flat_map(|(a, b)| {
+                if c1 <= a || c0 >= b {
+                    vec![(a, b)]
+                } else {
+                    [(a, c0), (c1, b)]
+                        .into_iter()
+                        .filter(|(x, y)| y - x > 0.5)
+                        .collect()
+                }
+            })
+            .collect();
+    }
+    out
+}
+
 /// Heights the solid parts of `piece` cover against the face `side` of `w`
-/// between `from` and `to` cm along the wall; `None` if none stands there.
-fn covering(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Option<(f64, f64)> {
+/// between `from` and `to` cm along the wall, merged only where they touch
+/// (a base and a wall cabinet leave the wall between them); none if no part
+/// stands there.
+fn covering(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Vec<(f64, f64)> {
     let wl = w.start.distance(w.end).max(1e-9);
     let u = ((w.end.x - w.start.x) / wl, (w.end.y - w.start.y) / wl);
     let n = (-u.1 * side, u.0 * side);
     let face = w.thickness / 2.0;
-    let mut range: Option<(f64, f64)> = None;
+    let mut ranges: Vec<(f64, f64)> = Vec::new();
     for leaf in piece.visible_leaves() {
         if leaf.opening.is_some() || leaf.height <= 2.0 {
             continue;
@@ -660,8 +703,15 @@ fn covering(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Optio
         if !(along && against) {
             continue;
         }
-        let (lo, hi) = leaf.height_range();
-        range = Some(range.map_or((lo, hi), |(l, h)| (l.min(lo), h.max(hi))));
+        ranges.push(leaf.height_range());
     }
-    range
+    ranges.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut merged: Vec<(f64, f64)> = Vec::new();
+    for (lo, hi) in ranges {
+        match merged.last_mut() {
+            Some(last) if lo <= last.1 + 1.0 => last.1 = last.1.max(hi),
+            _ => merged.push((lo, hi)),
+        }
+    }
+    merged
 }

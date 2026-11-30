@@ -4852,7 +4852,7 @@
       "readOnlyHint": true,
       "title": "Count wallpaper"
     },
-    "description": "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels with the fewest seams, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. curtains: rods, fabric, blinds per window. cuts=true lists every piece. cut_list counts the joinery's boards.",
+    "description": "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels in the direction taking fewest, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. curtains: rods, fabric, blinds per window. cuts=true lists every piece. cut_list counts the joinery's boards.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -5228,8 +5228,7 @@
         }
       },
       "required": [
-        "what",
-        "m2"
+        "what"
       ],
       "type": "object"
     },

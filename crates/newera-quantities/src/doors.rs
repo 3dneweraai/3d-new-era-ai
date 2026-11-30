@@ -153,21 +153,30 @@ pub fn door_trim(
                     HoleKind::Passage { id } if spec.passages => (id, true),
                     _ => continue,
                 };
-                match seen.iter_mut().find(|s| s.id == id) {
-                    Some(s) => {
-                        if !s.rooms.contains(&room.id) {
-                            s.rooms.push(room.id);
-                        }
+                if let Some(s) = seen.iter_mut().find(|s| s.id == id) {
+                    if !s.rooms.contains(&room.id) {
+                        s.rooms.push(room.id);
                     }
-                    None => seen.push(Seen {
+                    if !s.sides.contains(&face.side) {
+                        s.sides.push(face.side);
+                    }
+                } else {
+                    // The opening's own size: a face may see only part
+                    // of it, where a wall meets the room's edge.
+                    let (width, height) = find(home, id)
+                        .map_or((hole.x[1] - hole.x[0], hole.z[1] - hole.z[0]), |p| {
+                            (p.width, p.height)
+                        });
+                    seen.push(Seen {
                         id,
                         wall: face.wall,
                         rooms: vec![room.id],
-                        width: hole.x[1] - hole.x[0],
-                        height: hole.z[1] - hole.z[0],
+                        sides: vec![face.side],
+                        width,
+                        height,
                         thickness,
                         passage,
-                    }),
+                    });
                 }
             }
         }
@@ -230,6 +239,9 @@ struct Seen {
     id: FurnitureId,
     wall: WallId,
     rooms: Vec<RoomId>,
+    /// The faces of the wall it is seen from: a room wrapping round the end
+    /// of a partition sees both.
+    sides: Vec<f64>,
     width: f64,
     height: f64,
     thickness: f64,
@@ -269,8 +281,8 @@ fn check(spec: &DoorTrim) -> Result<(), EstimateError> {
 
 /// The casings and extensions of one door.
 fn door(home: &Home, s: Seen, spec: &DoorTrim) -> DoorCount {
-    let name = find_name(home, s.id);
-    let sides = s.rooms.len().clamp(1, 2);
+    let name = find(home, s.id).map(|p| p.name.clone()).unwrap_or_default();
+    let sides = s.sides.len().clamp(1, 2);
     let (w, h, c, r) = (s.width, s.height, spec.casing_width, spec.reveal);
     // Mitred, a leg runs to the top of the head; laid across, to its foot.
     let leg = if spec.mitred { h + r + c } else { h + r };
@@ -314,18 +326,18 @@ fn door(home: &Home, s: Seen, spec: &DoorTrim) -> DoorCount {
     }
 }
 
-/// The name of a piece anywhere in the home.
-fn find_name(home: &Home, id: FurnitureId) -> String {
-    fn walk(list: &[newera_core::Furniture], id: FurnitureId) -> Option<String> {
+/// A piece anywhere in the home, groups included.
+fn find(home: &Home, id: FurnitureId) -> Option<&newera_core::Furniture> {
+    fn walk(list: &[newera_core::Furniture], id: FurnitureId) -> Option<&newera_core::Furniture> {
         list.iter().find_map(|f| {
             if f.id == id {
-                Some(f.name.clone())
+                Some(f)
             } else {
                 walk(&f.children, id)
             }
         })
     }
-    walk(&home.furniture, id).unwrap_or_default()
+    walk(&home.furniture, id)
 }
 
 /// The lengths `pieces` are cut from; the ones too long go to `too_long`.
@@ -436,6 +448,47 @@ mod tests {
         // Two legs, less than 10 cm left of each: the head takes a third.
         assert_eq!(est.extensions[0].count, 3);
         assert!(est.too_long.is_empty());
+    }
+
+    #[test]
+    fn a_door_at_a_corner_is_sized_whole_and_a_room_round_a_partition_end_cases_both_sides() {
+        // An 80 cm door centered 30 cm along the partition: the room's face
+        // starts at 7.5, so it sees only 62.5 cm of it.
+        let mut home = flat(20.0);
+        home.furniture.push(door(
+            24,
+            OpeningKind::Door,
+            Point2::new(315.0, 30.0),
+            90.0,
+            80.0,
+        ));
+        let est = door_trim(&home, &[RoomId(10)], &DoorTrim::default()).unwrap();
+        assert_eq!((est.doors[0].width, est.doors[0].height), (80.0, 210.0));
+        // One room round a partition with a free end: both faces of the
+        // partition are its, and the door through it is cased both sides.
+        let mut home = Home::default();
+        home.wall_height = 270.0;
+        let p = Point2::new;
+        let outline = [p(0.0, 0.0), p(600.0, 0.0), p(600.0, 315.0), p(0.0, 315.0)];
+        for k in 0..4 {
+            let mut w = Wall::new(WallId(k as u64 + 1), outline[k], outline[(k + 1) % 4]);
+            w.thickness = 15.0;
+            home.walls.push(w);
+        }
+        let mut w = Wall::new(WallId(5), p(300.0, 0.0), p(300.0, 200.0));
+        w.thickness = 10.0;
+        home.walls.push(w);
+        home.rooms
+            .push(Room::new(RoomId(10), "Sala", outline.to_vec()));
+        home.furniture.push(door(
+            25,
+            OpeningKind::Door,
+            Point2::new(300.0, 100.0),
+            90.0,
+            80.0,
+        ));
+        let est = door_trim(&home, &[RoomId(10)], &DoorTrim::default()).unwrap();
+        assert_eq!(est.doors[0].sides, 2, "{:?}", est.doors[0]);
     }
 
     #[test]
