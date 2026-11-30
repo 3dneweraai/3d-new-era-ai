@@ -292,6 +292,12 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "No navegador, exporte em .glb." => "Im Browser als .glb exportieren.",
         "Nenhum plugin instalado" => "Keine Plugins installiert",
         "Pastas" => "Ordner",
+        "Preferências" => "Einstellungen",
+        "Preferências…" => "Einstellungen …",
+        "Relatórios" => "Berichte",
+        "NEWERA_LIBRARY e NEWERA_PLUGINS, ao abrir o programa, trocam essas pastas." => {
+            "NEWERA_LIBRARY und NEWERA_PLUGINS ändern diese Ordner beim Programmstart."
+        }
         "Rodando" => "Läuft",
         "concluído" => "abgeschlossen",
         "Acompanha as paredes" => "Folgt den Wänden",

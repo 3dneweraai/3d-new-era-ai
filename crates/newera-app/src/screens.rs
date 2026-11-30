@@ -77,6 +77,22 @@ fn variants() {
 
 #[test]
 #[ignore = "visual review; needs a GPU"]
+fn crowded_variants() {
+    render("variants-overflow", SharedDocument::default(), |app| {
+        let mut doc = app.document.write();
+        for name in [
+            "Design 2 — cinema and library",
+            "Design 3 — large television and cosy seating",
+            "Design 4 — sofa against the wall",
+        ] {
+            doc.add_variant(Some(name.into()), false);
+        }
+        newera_core::ops::add_level(&mut doc, Some("Upper floor".into()), None).unwrap();
+    });
+}
+
+#[test]
+#[ignore = "visual review; needs a GPU"]
 fn levels() {
     let mut doc = Document::default();
     house(&mut doc, 700.0);
@@ -493,4 +509,32 @@ fn progress_window() {
         );
     });
     hold.store(false, Ordering::Relaxed);
+}
+
+/// The Preferências window over a small house, in the day theme.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn preferences() {
+    let mut doc = Document::default();
+    house(&mut doc, 700.0);
+    render_in(
+        "preferences",
+        crate::theme::Mode::Day,
+        SharedDocument::new(doc),
+        |app| app.preferences = true,
+    );
+}
+
+/// The same window in the night theme.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn preferences_night() {
+    let mut doc = Document::default();
+    house(&mut doc, 700.0);
+    render_in(
+        "preferences-night",
+        crate::theme::Mode::Night,
+        SharedDocument::new(doc),
+        |app| app.preferences = true,
+    );
 }
