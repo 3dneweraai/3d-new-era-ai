@@ -133,6 +133,38 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Die Abhängung wächst bei Einbauspots (7 cm) oder Panels (6 cm). Die Bahnen laufen in der Richtung mit den wenigsten Nähten."
         }
         "Lista salva em {}" => "Liste gespeichert unter {}",
+        "Rodapé" => "Sockelleiste",
+        "Nenhum rodapé para calcular: marque os cômodos acima." => {
+            "Keine Sockelleiste zu berechnen: Räume oben ankreuzen."
+        }
+        "Sistema" => "System",
+        "Com peças de encaixe" => "Mit Formteilen",
+        "Cortado a 45° e colado" => "45° auf Gehrung, geklebt",
+        "Barra de rodapé" => "Leistenlänge",
+        "Altura e espessura" => "Höhe und Stärke",
+        "Guarnição da porta" => "Türbekleidung",
+        "Passar atrás da marcenaria" => "Hinter Einbaumöbeln führen",
+        "{} m de rodapé" => "{} m Sockelleiste",
+        "{} de {} cm (sem perda seriam {})." => "{} à {} cm (ohne Verschnitt {}).",
+        "Cantos internos: {}, externos: {}. Junções: {}, {} atrás de móveis." => {
+            "Innenecken: {}, Außenecken: {}. Stöße: {}, {} hinter Möbeln."
+        }
+        "Terminais: {} esquerdos e {} direitos. Fixações: {}." => {
+            "Endkappen: {} links und {} rechts. Befestigungen: {}."
+        }
+        "Tubos de cola: {}." => "Klebstoffkartuschen: {}.",
+        "Portas" => "Türen",
+        "Peças fixas" => "Feste Einbauten",
+        "Junções" => "Stöße",
+        "O rodapé para nas guarnições das portas e nas peças fixas no piso (marcenaria, lava-louças, banheira, escada) e passa atrás dos móveis soltos, onde ficam as junções. Em vãos sem porta, contorna o requadro." => {
+            "Die Sockelleiste endet an Türbekleidungen und an fest am Boden stehenden Teilen (Einbaumöbel, Geschirrspüler, Badewanne, Treppe) und läuft hinter freistehenden Möbeln, wo die Stöße liegen. In einer Öffnung ohne Tür umläuft sie die Laibung."
+        }
+        "Barras de rodapé de {} cm" => "Sockelleisten à {} cm",
+        "Conectores" => "Verbinder",
+        "Terminais esquerdos" => "Endkappen links",
+        "Terminais direitos" => "Endkappen rechts",
+        "Fixações" => "Befestigungen",
+        "Tubos de cola" => "Klebstoffkartuschen",
         "Pisos e azulejos" => "Fliesen",
         "Nada para revestir: marque os cômodos e o piso ou as paredes acima." => {
             "Nichts zu fliesen: Räume und Boden oder Wände oben ankreuzen."

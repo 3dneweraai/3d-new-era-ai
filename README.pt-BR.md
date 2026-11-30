@@ -222,7 +222,10 @@ fotos com path tracing. Todas as imagens saíram do próprio editor.
   tensionado: panos de filme com menos emendas, barras de perfil, cantos, uma plataforma
   para cada luminária e a altura final do teto; e pisos e azulejos: paginação reta,
   amarrada ou diagonal a partir do início que gasta menos, recortes das sobras, argamassa,
-  rejunte, espaçadores e impermeabilização das áreas molhadas.
+  rejunte, espaçadores e impermeabilização das áreas molhadas; e rodapé: barras em volta das
+  paredes, parando nas guarnições das portas e nas peças fixas, contornando o requadro dos
+  vãos sem porta, com as junções atrás dos móveis e os cantos, conectores e terminais do
+  sistema de encaixe ou os cortes a 45° e a cola do colado.
 - **Conferido para quem vai morar.** Revisão de ergonomia (circulação, camas e banheiros
   por pessoa, triângulo da cozinha, giro de cadeira de rodas) e lux por cômodo por
   fotometria, cada achado ligado à [norma de origem](docs/STANDARDS.md) e com a correção

@@ -824,7 +824,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
             &[
                 (
                     "what",
-                    text("What was counted: wallpaper, stretch_ceiling or tiles"),
+                    text("What was counted: wallpaper, stretch_ceiling, tiles or skirting"),
                 ),
                 ("roll", list("Roll [width, length] cm")),
                 ("rolls", int("Rolls to buy, the spare included")),
@@ -848,23 +848,54 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "cuts",
                     list(
-                        "cuts=true: wallpaper [roll, at cm, length cm, face (index in faces), wall, strip x cm, z0, z1, offcut]; profile [bar, at, cm, room]",
+                        "cuts=true: wallpaper [roll, at cm, length cm, face (index in faces), wall, strip x cm, z0, z1, offcut]; profile and skirting [bar, at, cm, room]",
                     ),
                 ),
                 ("film_m2", num("stretch_ceiling: film, m²")),
                 ("seams_m", num("stretch_ceiling: welded seams, m")),
                 ("perimeter_m", num("stretch_ceiling: profile and insert, m")),
-                ("bars", int("stretch_ceiling: profile bars to buy")),
+                (
+                    "bars",
+                    int("stretch_ceiling, skirting: bars or boards to buy"),
+                ),
                 (
                     "bars_at_least",
-                    int("stretch_ceiling: bars if nothing were lost"),
+                    int("stretch_ceiling, skirting: bars if nothing were lost"),
                 ),
-                ("bar_cm", num("stretch_ceiling: bar length, cm")),
+                ("bar_cm", num("stretch_ceiling, skirting: bar length, cm")),
                 (
                     "corners",
-                    list("stretch_ceiling: [inside, outside] corners"),
+                    list("stretch_ceiling, skirting: [inside, outside] corners"),
                 ),
-                ("fasteners", int("stretch_ceiling: profile fasteners")),
+                (
+                    "fasteners",
+                    int("stretch_ceiling, fitted skirting: fasteners"),
+                ),
+                ("system", text("skirting: fitted or mitred")),
+                ("m", num("skirting: length on the walls, m")),
+                (
+                    "joints",
+                    list(
+                        "skirting: [joints (a connector each if fitted), hidden behind furniture]",
+                    ),
+                ),
+                (
+                    "caps",
+                    list("fitted skirting: end caps [left, right] seen from the room"),
+                ),
+                ("tubes", int("mitred skirting: adhesive cartridges")),
+                (
+                    "rooms",
+                    list(
+                        "skirting: [room, m, inside corners, outside corners, door ends, fixed-unit ends, joints, hidden joints]",
+                    ),
+                ),
+                (
+                    "runs",
+                    list(
+                        "skirting, cuts=true: [room, wall|null, cm, board cm, left end, right end, joints [cm from left]]",
+                    ),
+                ),
                 (
                     "ceilings",
                     list(

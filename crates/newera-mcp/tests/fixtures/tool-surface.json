@@ -4852,12 +4852,12 @@
       "readOnlyHint": true,
       "title": "Count wallpaper"
     },
-    "description": "Material estimate: what to buy for rooms and how to cut it. wallpaper: strips one roll wide cut to each wall's height (sloping too) plus trim, short pieces above and below doors and windows from offcuts, none behind built-ins or on the splashback, the pattern matched; reply rolls, rolls_at_least, m² of wall and paper, waste, faces [[room,wall,cm,m²,strips]], hidden [[wall,id,kind,x0,x1,z0,z1]]. stretch_ceiling: film panels laid for the fewest seams, profile bars with offcuts, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need; reply ceilings [[room,m²,perimeter m,panels [[w,l]],film m²,seams m,drop,height cm]], platforms, bars. tiles: floor and wall tiles laid straight, running or diagonal from the start that saves most, cuts from offcuts, walls by room (wet rooms full height, kitchens the splashback), none under or behind a bath or built-ins, plus adhesive, grout, spacers and waterproofing; reply floor/walls {m2,whole,cut,tiles,buy}, surfaces, bags, packs. cuts=true lists every piece. cut_list counts the joinery's boards.",
+    "description": "Material estimate: what to buy for rooms and how to cut it; the reply's fields are in the output schema. wallpaper: rolls, strips cut to each wall's height plus trim, short pieces round doors and windows from offcuts, none behind built-ins or on the splashback, the pattern matched. stretch_ceiling: film panels for the fewest seams, profile bars, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need. tiles: floor and wall tiles laid straight, running or diagonal from the start that saves most, cuts from offcuts, walls by room, none under a bath or built-ins, plus adhesive, grout, spacers and waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, round doorway reveals, joints hidden; fitted (corners, connectors, end caps) or mitred. cuts=true lists every piece. cut_list counts the joinery's boards.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "bar_length": {
-          "description": "For `stretch_ceiling`: profile bar length cm (default 250)",
+          "description": "For `stretch_ceiling` and `skirting`: profile or board length cm (default 250)",
           "type": "number"
         },
         "behind_bath": {
@@ -4865,7 +4865,7 @@
           "type": "boolean"
         },
         "behind_built_ins": {
-          "description": "For `wallpaper` and `tiles`: cover behind and under built-in joinery too (default false)",
+          "description": "For `wallpaper`, `tiles` and `skirting`: cover behind and under built-in joinery too (default false)",
           "type": "boolean"
         },
         "below_ceiling": {
@@ -4876,6 +4876,15 @@
           "description": "For `stretch_ceiling`: least drop below the slab cm (default 5; more where recessed lights need it)",
           "type": "number"
         },
+        "board": {
+          "description": "For `skirting`: board [height, thickness] cm (default 8×2)",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
         "bond": {
           "description": "For `tiles`: straight (default), running (half-tile offset rows) or diagonal",
           "enum": [
@@ -4885,8 +4894,12 @@
           ],
           "type": "string"
         },
+        "casing": {
+          "description": "For `skirting`: door casing width cm (default 7; 0 to the jamb)",
+          "type": "number"
+        },
         "cuts": {
-          "description": "Also give every piece: wallpaper by roll and strip, profile by bar",
+          "description": "Also give every piece: wallpaper by roll and strip, profile and skirting by bar",
           "type": "boolean"
         },
         "drop": {
@@ -4955,6 +4968,14 @@
           ],
           "type": "string"
         },
+        "system": {
+          "description": "For `skirting`: fitted (default; corner, connector and end parts) or mitred (45° corners, glued)",
+          "enum": [
+            "fitted",
+            "mitred"
+          ],
+          "type": "string"
+        },
         "tile_walls": {
           "description": "For `tiles`: auto (default: wet rooms full height, kitchens the splashback), full, splashback or none",
           "enum": [
@@ -4994,11 +5015,12 @@
           "type": "array"
         },
         "what": {
-          "description": "`wallpaper` (default): rolls of paper. `stretch_ceiling`: film, perimeter profile and light platforms. `tiles`: floor and wall tiles, adhesive, grout, waterproofing",
+          "description": "`wallpaper` (default): rolls of paper. `stretch_ceiling`: film, perimeter profile and light platforms. `tiles`: floor and wall tiles, adhesive, grout, waterproofing. `skirting`: boards, corners, connectors, end caps",
           "enum": [
             "wallpaper",
             "stretch_ceiling",
-            "tiles"
+            "tiles",
+            "skirting"
           ],
           "type": "string"
         }
@@ -5022,6 +5044,9 @@
         },
         "bars_at_least": {
           "type": "integer"
+        },
+        "caps": {
+          "type": "array"
         },
         "ceilings": {
           "type": "array"
@@ -5053,8 +5078,14 @@
         "hidden": {
           "type": "array"
         },
+        "joints": {
+          "type": "array"
+        },
         "left_out": {
           "type": "array"
+        },
+        "m": {
+          "type": "number"
         },
         "m2": {
           "type": "number"
@@ -5080,6 +5111,12 @@
         "rolls_at_least": {
           "type": "integer"
         },
+        "rooms": {
+          "type": "array"
+        },
+        "runs": {
+          "type": "array"
+        },
         "seams_m": {
           "type": "number"
         },
@@ -5094,6 +5131,12 @@
         },
         "surfaces": {
           "type": "array"
+        },
+        "system": {
+          "type": "string"
+        },
+        "tubes": {
+          "type": "integer"
         },
         "walls": {
           "type": "object"

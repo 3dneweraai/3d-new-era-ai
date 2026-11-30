@@ -1077,6 +1077,39 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "{} caixa|{} caixas" => "{} коробка|{} коробки|{} коробок",
         "{} saco|{} sacos" => "{} мешок|{} мешка|{} мешков",
         "{} embalagem|{} embalagens" => "{} упаковка|{} упаковки|{} упаковок",
+        // The skirting tab.
+        "Rodapé" => "Плинтус",
+        "Nenhum rodapé para calcular: marque os cômodos acima." => {
+            "Нет плинтуса для расчёта: отметьте помещения выше."
+        }
+        "Sistema" => "Система",
+        "Com peças de encaixe" => "С фасонными элементами",
+        "Cortado a 45° e colado" => "Запил под 45° и клей",
+        "Barra de rodapé" => "Длина планки",
+        "Altura e espessura" => "Высота и толщина",
+        "Guarnição da porta" => "Наличник двери",
+        "Passar atrás da marcenaria" => "Вести за встроенной мебелью",
+        "{} m de rodapé" => "{} м плинтуса",
+        "{} de {} cm (sem perda seriam {})." => "{} по {} см (без отходов было бы {}).",
+        "Cantos internos: {}, externos: {}. Junções: {}, {} atrás de móveis." => {
+            "Внутренние углы: {}, внешние: {}. Стыки: {}, {} за мебелью."
+        }
+        "Terminais: {} esquerdos e {} direitos. Fixações: {}." => {
+            "Заглушки: {} левые и {} правые. Крепёж: {}."
+        }
+        "Tubos de cola: {}." => "Картриджи клея: {}.",
+        "Portas" => "Двери",
+        "Peças fixas" => "Встроенное",
+        "Junções" => "Стыки",
+        "O rodapé para nas guarnições das portas e nas peças fixas no piso (marcenaria, lava-louças, banheira, escada) e passa atrás dos móveis soltos, onde ficam as junções. Em vãos sem porta, contorna o requadro." => {
+            "Плинтус останавливается у наличников дверей и у неподвижных элементов на полу (встроенная мебель, посудомойка, ванна, лестница) и проходит за отдельно стоящей мебелью, где прячутся стыки. В проёме без двери он обходит откосы."
+        }
+        "Barras de rodapé de {} cm" => "Планки плинтуса по {} см",
+        "Conectores" => "Соединители",
+        "Terminais esquerdos" => "Левые заглушки",
+        "Terminais direitos" => "Правые заглушки",
+        "Fixações" => "Крепёж",
+        "Tubos de cola" => "Картриджи клея",
         // The camera control panel.
         "Alto" => "Высоко",
         "Altura do olho" => "Высота глаз",

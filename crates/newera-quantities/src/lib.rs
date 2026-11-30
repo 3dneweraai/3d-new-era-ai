@@ -15,6 +15,7 @@
 
 pub mod ceiling;
 pub mod faces;
+pub mod skirting;
 pub mod tiles;
 pub mod wallpaper;
 
@@ -23,6 +24,9 @@ pub use ceiling::{
     usually_ceiled,
 };
 pub use faces::{Face, Hole, HoleKind, Skipped, bearing, inner_outline, is_built_in, room_faces};
+pub use skirting::{
+    End, Joint, RoomSkirting, Run, Skirting, SkirtingEstimate, System, skirting, usually_skirted,
+};
 pub use tiles::{
     Bond, Laid, Layout, Start, Surface, TileEstimate, Tiles, Totals, Walls, tiles, usually_tiled,
 };

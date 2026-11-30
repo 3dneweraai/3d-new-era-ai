@@ -1,6 +1,6 @@
 //! "Quantitativos": every count of what to buy, in one window. Each tab is
 //! one count read from the plan — the wallpaper the rooms take, their
-//! stretch ceilings and tiles, the boards
+//! stretch ceilings, tiles and skirting, the boards
 //! the joinery is cut from, the points and lines of the electrical and
 //! plumbing projects — so that what a home takes is found in one place,
 //! whichever count is asked for.
@@ -21,6 +21,8 @@ pub(crate) enum Tab {
     Ceiling,
     /// Floor and wall tiles, adhesive, grout and waterproofing.
     Tiles,
+    /// Skirting boards, corners, joints and their parts.
+    Skirting,
     /// The joinery's boards: the cut list.
     Joinery,
     /// Points and lines of the electrical and plumbing projects.
@@ -28,10 +30,11 @@ pub(crate) enum Tab {
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::Wallpaper,
         Self::Ceiling,
         Self::Tiles,
+        Self::Skirting,
         Self::Joinery,
         Self::Installations,
     ];
@@ -42,6 +45,7 @@ impl Tab {
             Self::Wallpaper => crate::i18n::tr("Papel de parede"),
             Self::Ceiling => crate::i18n::tr("Teto tensionado"),
             Self::Tiles => crate::i18n::tr("Pisos e azulejos"),
+            Self::Skirting => crate::i18n::tr("Rodapé"),
             Self::Joinery => crate::i18n::tr("Marcenaria"),
             Self::Installations => crate::i18n::tr("Instalações"),
         }
@@ -55,6 +59,7 @@ pub(crate) struct EstimateWindow {
     pub(crate) wallpaper: WallpaperTab,
     pub(crate) ceiling: crate::stretch::CeilingTab,
     pub(crate) tiles: crate::tiling::TilesTab,
+    pub(crate) skirting: crate::skirting::SkirtingTab,
     pub(crate) cut_list: CutListWindow,
 }
 
@@ -71,6 +76,7 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
         wallpaper,
         ceiling: crate::stretch::CeilingTab::default(),
         tiles,
+        skirting: crate::skirting::SkirtingTab::default(),
         cut_list: CutListWindow::default(),
     });
 }
@@ -84,6 +90,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     let mut save_wallpaper = false;
     let mut save_ceiling = false;
     let mut save_tiles = false;
+    let mut save_skirting = false;
     let mut save_cut_list = None;
     egui::Window::new(format!(
         "{} {}",
@@ -111,6 +118,9 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
             }
             Tab::Ceiling => save_ceiling = crate::stretch::body(app, ui, &mut window.ceiling),
             Tab::Tiles => save_tiles = crate::tiling::body(app, ui, &mut window.tiles),
+            Tab::Skirting => {
+                save_skirting = crate::skirting::body(app, ui, &mut window.skirting);
+            }
             Tab::Joinery => save_cut_list = crate::cutlist::body(app, ui, &mut window.cut_list),
             Tab::Installations => installations(app, ui),
         }
@@ -123,6 +133,9 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     }
     if save_tiles {
         crate::tiling::export(app, &mut window.tiles);
+    }
+    if save_skirting {
+        crate::skirting::export(app, &mut window.skirting);
     }
     if let Some(format) = save_cut_list {
         crate::cutlist::export(app, &mut window.cut_list, format);

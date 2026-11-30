@@ -63,6 +63,16 @@ All notable changes to this project are documented here. The format follows
   adhesive by tile size, grout by the joints' volume, spacers, and the waterproofing of wet
   rooms: the floor, a skirt up the walls and the walls of the shower or bath up to 1.8 m. The
   editor saves the shopping list as CSV.
+- Skirting: `quantities` with `what=skirting` and the "Rodapé" tab of "Quantitativos…" count
+  the skirting of the rooms along their walls. It stops at a door's casing (or at the jamb
+  when there is none), at built-in joinery and kitchen units down to the floor, a built-in
+  dishwasher or oven, a bathtub, a shower tray or a stair; it runs on behind loose furniture —
+  sofas, beds, wardrobes, chests —, and the joints of a run longer than a board go behind
+  them whenever that costs no extra joint. A doorway with no door gets skirting round its
+  reveal, counted once for the two rooms. Boards of any length are cut with the offcuts of one
+  room serving another. Fitted systems get their inside and outside corners, connectors,
+  left and right end caps and clips; mitred ones the extra stock of every outside corner cut
+  at 45° and cartridges of adhesive. The editor saves the shopping list as CSV.
 
 ### Changed
 

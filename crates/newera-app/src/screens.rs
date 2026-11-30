@@ -631,6 +631,22 @@ fn stretch_ceiling() {
     });
 }
 
+/// The skirting of the apartment with a sofa against the living room's
+/// wall: the joints go behind it, the doors stop it, the wardrobe too.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn skirting() {
+    let mut home = apartment();
+    let item = newera_catalog::find("sofa-3").expect("catalog id");
+    let mut sofa = item.instantiate(home.new_furniture_id(), Point2::new(0.0, 0.0));
+    newera_core::align_to_wall(&mut sofa, &home.walls[3], 300.0);
+    home.furniture.push(sofa);
+    let document = SharedDocument::new(Document::new(home));
+    render("skirting", document, |app| {
+        crate::estimate::open(app, crate::estimate::Tab::Skirting);
+    });
+}
+
 /// The tiles of a bathroom with a bath and a kitchen with cabinets: floors,
 /// walls by room, materials and waterproofing.
 #[test]

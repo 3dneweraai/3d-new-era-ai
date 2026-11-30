@@ -852,6 +852,123 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Liste enregistrée dans {}",
             "Список збережено в {}",
         ],
+        // The skirting tab.
+        "Rodapé" => ["Skirting", "Zócalo", "Plinthes", "Плінтус"],
+        "Nenhum rodapé para calcular: marque os cômodos acima." => [
+            "No skirting to count: tick the rooms above.",
+            "No hay zócalo que calcular: marque las habitaciones arriba.",
+            "Aucune plinthe à calculer : cochez les pièces ci-dessus.",
+            "Немає плінтуса для розрахунку: позначте приміщення вище.",
+        ],
+        "Sistema" => ["System", "Sistema", "Système", "Система"],
+        "Com peças de encaixe" => [
+            "With fitted parts",
+            "Con piezas de encaje",
+            "Avec pièces d'assemblage",
+            "З фасонними елементами",
+        ],
+        "Cortado a 45° e colado" => [
+            "Mitred at 45° and glued",
+            "Cortado a 45° y pegado",
+            "Coupé à 45° et collé",
+            "Запил під 45° і клей",
+        ],
+        "Barra de rodapé" => [
+            "Board length",
+            "Largo de la barra",
+            "Longueur de barre",
+            "Довжина планки",
+        ],
+        "Altura e espessura" => [
+            "Height and thickness",
+            "Altura y espesor",
+            "Hauteur et épaisseur",
+            "Висота й товщина",
+        ],
+        "Guarnição da porta" => [
+            "Door casing",
+            "Tapajuntas de la puerta",
+            "Chambranle de porte",
+            "Лиштва дверей",
+        ],
+        "Passar atrás da marcenaria" => [
+            "Run behind built-in joinery",
+            "Pasar detrás de los muebles empotrados",
+            "Passer derrière les meubles intégrés",
+            "Вести за вбудованими меблями",
+        ],
+        "{} m de rodapé" => [
+            "{} m of skirting",
+            "{} m de zócalo",
+            "{} m de plinthes",
+            "{} м плінтуса",
+        ],
+        "{} de {} cm (sem perda seriam {})." => [
+            "{} of {} cm ({} if nothing were lost).",
+            "{} de {} cm (sin pérdida serían {}).",
+            "{} de {} cm ({} sans perte).",
+            "{} по {} см (без відходів було б {}).",
+        ],
+        "Cantos internos: {}, externos: {}. Junções: {}, {} atrás de móveis." => [
+            "Inside corners: {}, outside: {}. Joints: {}, {} behind furniture.",
+            "Esquinas interiores: {}, exteriores: {}. Uniones: {}, {} detrás de muebles.",
+            "Angles intérieurs : {}, extérieurs : {}. Raccords : {}, dont {} derrière des meubles.",
+            "Внутрішні кути: {}, зовнішні: {}. Стики: {}, {} за меблями.",
+        ],
+        "Terminais: {} esquerdos e {} direitos. Fixações: {}." => [
+            "End caps: {} left and {} right. Fasteners: {}.",
+            "Terminales: {} izquierdos y {} derechos. Fijaciones: {}.",
+            "Embouts : {} gauches et {} droits. Fixations : {}.",
+            "Заглушки: {} ліві й {} праві. Кріплення: {}.",
+        ],
+        "Tubos de cola: {}." => [
+            "Adhesive cartridges: {}.",
+            "Cartuchos de adhesivo: {}.",
+            "Cartouches de colle : {}.",
+            "Картриджі клею: {}.",
+        ],
+        "Portas" => ["Doors", "Puertas", "Portes", "Двері"],
+        "Peças fixas" => [
+            "Fixed units",
+            "Piezas fijas",
+            "Éléments fixes",
+            "Нерухомі елементи",
+        ],
+        "Junções" => ["Joints", "Uniones", "Raccords", "Стики"],
+        "O rodapé para nas guarnições das portas e nas peças fixas no piso (marcenaria, lava-louças, banheira, escada) e passa atrás dos móveis soltos, onde ficam as junções. Em vãos sem porta, contorna o requadro." => {
+            [
+                "The skirting stops at door casings and at units fixed to the floor (joinery, dishwasher, bathtub, stairs) and runs behind loose furniture, where the joints go. In a doorway with no door it goes round the reveal.",
+                "El zócalo se detiene en los tapajuntas de las puertas y en las piezas fijas al suelo (muebles empotrados, lavavajillas, bañera, escalera) y pasa detrás de los muebles sueltos, donde van las uniones. En un vano sin puerta rodea el derrame.",
+                "La plinthe s'arrête aux chambranles des portes et aux éléments fixés au sol (meubles intégrés, lave-vaisselle, baignoire, escalier) et passe derrière les meubles libres, où vont les raccords. Dans une baie sans porte, elle fait le tour de l'embrasure.",
+                "Плінтус зупиняється біля лиштв дверей і нерухомих елементів на підлозі (вбудовані меблі, посудомийна машина, ванна, сходи) і проходить за окремими меблями, де розміщуються стики. У прорізі без дверей він огинає укоси.",
+            ]
+        }
+        "Barras de rodapé de {} cm" => [
+            "Skirting boards of {} cm",
+            "Barras de zócalo de {} cm",
+            "Barres de plinthe de {} cm",
+            "Планки плінтуса по {} см",
+        ],
+        "Conectores" => ["Connectors", "Conectores", "Raccords droits", "З'єднувачі"],
+        "Terminais esquerdos" => [
+            "Left end caps",
+            "Terminales izquierdos",
+            "Embouts gauches",
+            "Ліві заглушки",
+        ],
+        "Terminais direitos" => [
+            "Right end caps",
+            "Terminales derechos",
+            "Embouts droits",
+            "Праві заглушки",
+        ],
+        "Fixações" => ["Fasteners", "Fijaciones", "Fixations", "Кріплення"],
+        "Tubos de cola" => [
+            "Adhesive cartridges",
+            "Cartuchos de adhesivo",
+            "Cartouches de colle",
+            "Картриджі клею",
+        ],
         "Pisos e azulejos" => ["Tiles", "Baldosas", "Carrelage", "Плитка"],
         "Nada para revestir: marque os cômodos e o piso ou as paredes acima." => [
             "Nothing to tile: tick the rooms and the floor or the walls above.",
