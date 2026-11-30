@@ -87,6 +87,18 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
     });
 }
 
+/// Forgets the rooms picked in every tab and the counts made: another
+/// project has replaced the one they belong to, and its rooms may have the
+/// same ids. The choices of paper, film and the rest stay.
+pub(crate) fn forget_rooms(app: &mut NewEraApp) {
+    if let Some(window) = &mut app.estimate {
+        window.wallpaper.forget();
+        window.ceiling.forget();
+        window.tiles.forget();
+        window.skirting.forget();
+    }
+}
+
 /// Draws the window while it is open, then writes the file a tab asked for.
 pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     let Some(mut window) = app.estimate.take() else {

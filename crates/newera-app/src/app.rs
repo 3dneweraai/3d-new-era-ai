@@ -766,6 +766,7 @@ impl NewEraApp {
     }
 
     fn after_load(&mut self) {
+        crate::estimate::forget_rooms(self);
         self.selection.clear();
         self.plan.cancel();
         self.plan.request_fit();
