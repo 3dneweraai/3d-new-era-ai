@@ -4852,7 +4852,7 @@
       "readOnlyHint": true,
       "title": "Count wallpaper"
     },
-    "description": "Material estimate: what to buy for rooms and how to cut it; the reply's fields are in the output schema. wallpaper: rolls, strips cut to each wall's height plus trim, short pieces round doors and windows from offcuts, none behind built-ins or on the splashback, the pattern matched. stretch_ceiling: film panels for the fewest seams, profile bars, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need. tiles: floor and wall tiles laid straight, running or diagonal from the start that saves most, cuts from offcuts, walls by room, none under a bath or built-ins, plus adhesive, grout, spacers and waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, round doorway reveals, joints hidden; fitted (corners, connectors, end caps) or mitred. cuts=true lists every piece. cut_list counts the joinery's boards.",
+    "description": "Material estimate: what to buy for rooms and how to cut it; the reply's fields are in the output schema. wallpaper: rolls, strips cut to each wall's height plus trim, short pieces round doors and windows from offcuts, none behind built-ins or on the splashback, the pattern matched. stretch_ceiling: film panels in the direction taking fewest, profile bars, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need. tiles: floor and wall tiles laid straight, running or diagonal from the start that saves most, cuts from offcuts, walls by room, none under a bath or built-ins, plus adhesive, grout, spacers and waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, round doorway reveals, joints hidden; fitted (corners, connectors, end caps) or mitred. cuts=true lists every piece. cut_list counts the joinery's boards.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -5152,8 +5152,7 @@
         }
       },
       "required": [
-        "what",
-        "m2"
+        "what"
       ],
       "type": "object"
     },
