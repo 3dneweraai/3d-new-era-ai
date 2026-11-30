@@ -14,6 +14,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The editor speaks Russian: pick "Русский" in Ajuda › Idioma / Language, or let it follow a
+  `ru_*` system locale (`NEWERA_LANG=ru`). Every label and the catalog are translated, and counts
+  agree with their number as in Ukrainian: "1 стена", "3 стены", "5 стен".
 - "Preferências…" (Editar menu, Ctrl+,): one window with everything the editor keeps between
   runs — language, theme, unit, how furniture is drawn on the plan, error reports — and the
   folders it reads the model library and plugins from. The Ver and Ajuda menus keep setting
