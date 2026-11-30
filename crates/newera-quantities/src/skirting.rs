@@ -752,7 +752,10 @@ fn run(
     let (before, after) = (allow(ends[0]), allow(ends[1]));
     let need = length + before + after;
     let shifted: Vec<(f64, f64)> = hide.iter().map(|h| (h.0 + before, h.1 + before)).collect();
-    let joints = joints(need, spec.bar_length, &shifted)
+    // A joint goes on the wall, not in a mitre's allowance: every board
+    // covers some of it.
+    let wall_span = (before + 1.0, before + length - 1.0);
+    let joints = joints(need, spec.bar_length, &shifted, wall_span)
         .into_iter()
         .map(|(at, hidden)| Joint {
             at: (at - before).clamp(0.0, length),
@@ -773,10 +776,11 @@ fn run(
 }
 
 /// Where to join the boards of a run `need` cm long: as few joints as
-/// boards of `bar` cm allow, each as far along as it can go, inside a
-/// `hide` stretch when one is in reach without adding a joint. Gives each
+/// boards of `bar` cm allow, each as far along as it can go `within` the
+/// wall, inside a `hide` stretch when one is in reach without adding a
+/// joint. Gives each
 /// joint's place and whether it is hidden.
-fn joints(need: f64, bar: f64, hide: &[(f64, f64)]) -> Vec<(f64, bool)> {
+fn joints(need: f64, bar: f64, hide: &[(f64, f64)], within: (f64, f64)) -> Vec<(f64, bool)> {
     let more = |x: f64| ((x / bar - 1e-9).ceil().max(1.0) as usize) - 1;
     let total = more(need);
     let mut out = Vec::new();
@@ -785,8 +789,8 @@ fn joints(need: f64, bar: f64, hide: &[(f64, f64)]) -> Vec<(f64, bool)> {
         // Joints still to place after this one, and how far back this one
         // may go without needing another.
         let after = (total - out.len() - 1) as f64;
-        let lo = (need - (after + 1.0) * bar).max(s + 1.0);
-        let hi = s + bar;
+        let lo = (need - (after + 1.0) * bar).max(s + 1.0).max(within.0);
+        let hi = (s + bar).min(within.1).max(lo);
         let hidden = hide
             .iter()
             .filter_map(|&(a, b)| {
@@ -1061,6 +1065,16 @@ mod tests {
         high.elevation = 150.0;
         home.furniture.push(high);
         assert_eq!(count(&home, &Skirting::default()).length, 14.0);
+    }
+
+    #[test]
+    fn a_joint_stays_on_the_wall_not_in_a_mitre() {
+        // 249 cm of wall and a 2 cm mitre: 251 cm of board from 250 cm
+        // boards. The joint at 248 cm leaves 248 and 3 cm, both on the wall,
+        // not 249 and a 2 cm piece of mitre alone.
+        let j = joints(251.0, 250.0, &[], (1.0, 248.0));
+        assert_eq!(j, [(248.0, false)]);
+        assert!(joints(240.0, 250.0, &[], (1.0, 239.0)).is_empty());
     }
 
     #[test]
