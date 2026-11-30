@@ -33,6 +33,12 @@ struct Cached {
 }
 
 impl DoorTrimTab {
+    /// Drops the rooms picked and the count made, for another project.
+    pub(crate) fn forget(&mut self) {
+        self.picked.clear();
+        self.read = None;
+    }
+
     /// The rooms of the storey on screen, `(id, name, counted)`.
     fn rooms_here(&self, app: &NewEraApp) -> Vec<(RoomId, String, bool)> {
         let doc = app.document.read();

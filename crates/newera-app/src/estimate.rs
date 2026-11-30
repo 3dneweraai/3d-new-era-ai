@@ -96,6 +96,7 @@ pub(crate) fn forget_rooms(app: &mut NewEraApp) {
         window.ceiling.forget();
         window.tiles.forget();
         window.skirting.forget();
+        window.door_trim.forget();
     }
 }
 
