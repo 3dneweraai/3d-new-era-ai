@@ -149,11 +149,13 @@ fn header(ui: &mut egui::Ui) -> bool {
         ui.label(RichText::new(icon::CAMERA).size(15.0).color(t.accent));
         ui.heading(tr("Controle de câmera"));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            if ui
+            let close_resp = ui
                 .add(egui::Button::new(RichText::new(icon::X).size(12.0)).frame(false))
-                .on_hover_text(tr("Fechar"))
-                .clicked()
-            {
+                .on_hover_text(tr("Fechar"));
+            // The glyph alone names nothing to a screen reader.
+            close_resp
+                .widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, tr("Fechar")));
+            if close_resp.clicked() {
                 close = true;
             }
         });
@@ -281,7 +283,9 @@ fn storey_section(app: &mut NewEraApp, ui: &mut egui::Ui, levels: &[Level], obse
 /// offset — so consecutive offset edits keep their storey, and walking or
 /// jumping the camera elsewhere picks the storey it reached.
 fn storey_base(panel: &CameraControlPanel, levels: &[Level], z: f64) -> f64 {
+    // A storey deleted or moved since it was picked no longer counts.
     if let Some(picked) = panel.storey
+        && levels.iter().any(|lv| (lv.elevation - picked).abs() < 0.5)
         && (z - (picked + panel.eye_offset).max(0.0)).abs() < 1.0
     {
         return picked;
@@ -533,9 +537,8 @@ fn saved_section(app: &mut NewEraApp, ui: &mut egui::Ui, cameras: &newera_core::
     {
         let mut next = cameras.clone();
         next.stored.remove(i);
-        if app.camera_control.selected_stored == Some(i) {
-            app.camera_control.selected_stored = None;
-        }
+        app.camera_control.selected_stored =
+            selection_after_delete(app.camera_control.selected_stored, i);
         app.run(|doc| doc.execute(Command::SetCameras { cameras: next }));
     } else if save_new && let Some(live_cam) = live.as_ref() {
         let mut cam = live_cam.clone();
@@ -556,6 +559,17 @@ fn saved_section(app: &mut NewEraApp, ui: &mut egui::Ui, cameras: &newera_core::
     }
 }
 
+/// Which saved viewpoint stays selected once the one at `deleted` is gone:
+/// the deleted one leaves none, a later one moves up by one, an earlier one
+/// is untouched.
+fn selection_after_delete(selected: Option<usize>, deleted: usize) -> Option<usize> {
+    match selected {
+        Some(s) if s == deleted => None,
+        Some(s) if s > deleted => Some(s - 1),
+        other => other,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use egui_kittest::Harness;
@@ -563,6 +577,23 @@ mod tests {
     use newera_core::{Camera, Document, SharedDocument};
 
     use super::*;
+
+    #[test]
+    fn deleting_a_viewpoint_keeps_the_selected_one() {
+        // [A, B, C] with B selected.
+        assert_eq!(
+            selection_after_delete(Some(1), 0),
+            Some(0),
+            "A gone: B moves up"
+        );
+        assert_eq!(selection_after_delete(Some(1), 1), None, "B itself gone");
+        assert_eq!(
+            selection_after_delete(Some(1), 2),
+            Some(1),
+            "C gone: B stays"
+        );
+        assert_eq!(selection_after_delete(None, 0), None);
+    }
 
     #[test]
     fn walk_step_moves_along_heading_and_clamps_elevation() {
