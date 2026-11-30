@@ -889,7 +889,7 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Любой, у кого есть этот адрес, может редактировать проект: храните его как пароль."
         }
         "Nenhuma marcenaria neste pavimento: crie armários (Planta → Armários na parede…) ou desenhe um grupo com chapas." => {
-            "На этом этаже нет корпусной мебели: создайте шкафы (План → Шкафы вдоль стены…) или нарисуйте группу из плит."
+            "На этом этаже нет корпусной мебели: создайте шкафы (План → Шкафы у стены…) или нарисуйте группу из плит."
         }
         "CSV: a tabela para a planilha ou o serviço de corte. DXF e SVG: as peças dispostas nas chapas, para a seccionadora ou o CNC." => {
             "CSV — таблица для электронной таблицы или сервиса раскроя. DXF и SVG — детали, разложенные по листам, для форматно-раскроечного станка или ЧПУ."
