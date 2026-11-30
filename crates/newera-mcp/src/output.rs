@@ -824,7 +824,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
             &[
                 (
                     "what",
-                    text("What was counted: wallpaper or stretch_ceiling"),
+                    text("What was counted: wallpaper, stretch_ceiling or tiles"),
                 ),
                 ("roll", list("Roll [width, length] cm")),
                 ("rolls", int("Rolls to buy, the spare included")),
@@ -877,6 +877,26 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                     "pipes",
                     list("stretch_ceiling: pipes through it, bypass each: [room, id]"),
                 ),
+                (
+                    "floor",
+                    object(
+                        "tiles: {m2, whole, cut, tiles, buy (with reserve), adhesive_kg, grout_kg}",
+                    ),
+                ),
+                ("walls", object("tiles: the walls, as floor")),
+                (
+                    "surfaces",
+                    list("tiles: [room, floor|wall, m², whole, cut, start]"),
+                ),
+                (
+                    "waterproofing_m2",
+                    num("tiles: wet-room floors, skirts and shower walls, m²"),
+                ),
+                ("adhesive_bags", int("tiles: adhesive bags")),
+                ("bag_kg", num("tiles: adhesive bag, kg")),
+                ("grout_packs", int("tiles: grout packs")),
+                ("grout_pack_kg", num("tiles: grout pack, kg")),
+                ("spacers", int("tiles: about one spacer per tile")),
             ],
             &["what", "m2"],
         ),

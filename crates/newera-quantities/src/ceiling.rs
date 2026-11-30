@@ -257,6 +257,7 @@ pub fn ceilings(
     })
 }
 
+/// Rounded to the hundredth.
 fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
@@ -602,10 +603,12 @@ mod tests {
         home
     }
 
+    /// The count for the test room with the default film and profile.
     fn count(home: &Home) -> CeilingEstimate {
         ceilings(home, &[RoomId(10)], &StretchCeiling::default()).unwrap()
     }
 
+    /// A room narrower than the film takes one seamless panel.
     #[test]
     fn a_room_narrower_than_the_film_is_one_seamless_panel() {
         let est = count(&room(400.0, 300.0));
@@ -625,6 +628,7 @@ mod tests {
         assert_eq!(r.height, 265.0);
     }
 
+    /// The profile is cut from bars, the short ends from offcuts.
     #[test]
     fn the_profile_is_cut_from_bars_and_the_ends_from_offcuts() {
         // 400 → 250 + 150, 300 → 250 + 50: four whole bars, and the ends
@@ -638,6 +642,7 @@ mod tests {
         assert_eq!(est.fasteners, 2 * (28 + 21));
     }
 
+    /// A room wider than the film is welded along the shorter seam.
     #[test]
     fn a_wide_room_is_welded_with_the_shortest_seam() {
         // 600 × 450: two panels either way; across the 600 the seam is 450
@@ -650,6 +655,7 @@ mod tests {
         assert_eq!(r.film, 27.0);
     }
 
+    /// Lights get platforms, pipes bypasses, and spots lower the ceiling.
     #[test]
     fn lights_need_platforms_and_spots_a_deeper_drop() {
         let mut home = room(400.0, 300.0);
@@ -688,6 +694,7 @@ mod tests {
         assert_eq!(r.height, 263.0);
     }
 
+    /// An L-shaped room has five inside corners and one outside.
     #[test]
     fn an_l_shaped_room_has_an_outside_corner() {
         let mut home = Home::default();
@@ -722,6 +729,7 @@ mod tests {
         );
     }
 
+    /// Outdoor rooms get no ceiling by default; a film too narrow is refused.
     #[test]
     fn outdoor_rooms_get_none_and_nonsense_is_refused() {
         assert!(!usually_ceiled(&Room::new(RoomId(1), "Quintal", vec![])));

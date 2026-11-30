@@ -382,7 +382,7 @@ fn result(
 
 /// The wall a room sees on that side, by the compass: the north wall is
 /// the one standing north of the room.
-fn wall_name(bearing: f64) -> String {
+pub(crate) fn wall_name(bearing: f64) -> String {
     let b = (bearing + 45.0).rem_euclid(360.0);
     let name = if b < 90.0 {
         "Parede norte"

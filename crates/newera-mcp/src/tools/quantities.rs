@@ -14,8 +14,9 @@ use super::reply::invalid;
 #[serde(deny_unknown_fields)]
 pub(crate) struct QuantitiesParams {
     /// `wallpaper` (default): rolls of paper. `stretch_ceiling`: film,
-    /// perimeter profile and light platforms.
-    #[schemars(extend("enum" = ["wallpaper", "stretch_ceiling"]))]
+    /// perimeter profile and light platforms. `tiles`: floor and wall tiles,
+    /// adhesive, grout, waterproofing.
+    #[schemars(extend("enum" = ["wallpaper", "stretch_ceiling", "tiles"]))]
     what: Option<String>,
     /// Room ids, counted together so offcuts serve every room (default: the
     /// current storey's rooms but wet and outdoor ones for wallpaper, outdoor
@@ -41,7 +42,8 @@ pub(crate) struct QuantitiesParams {
     /// For `wallpaper`: left bare under the ceiling cm: cornice,
     /// stretch-ceiling profile.
     below_ceiling: Option<f64>,
-    /// For `wallpaper`: paper behind built-in joinery too (default false).
+    /// For `wallpaper` and `tiles`: cover behind and under built-in joinery
+    /// too (default false).
     behind_built_ins: Option<bool>,
     /// For `wallpaper`: paper the kitchen splashback too (default false).
     splashback: Option<bool>,
@@ -54,6 +56,29 @@ pub(crate) struct QuantitiesParams {
     /// For `stretch_ceiling`: least drop below the slab cm (default 5; more
     /// where recessed lights need it).
     below_slab: Option<f64>,
+    /// For `tiles`: floor tile [w, h] cm (default 60×60; [0, 0] for no floor).
+    floor_tile: Option<[f64; 2]>,
+    /// For `tiles`: wall tile [w, h] cm (default 60×30, laid lengthwise).
+    wall_tile: Option<[f64; 2]>,
+    /// For `tiles`: joint mm (default 2).
+    joint: Option<f64>,
+    /// For `tiles`: straight (default), running (half-tile offset rows) or
+    /// diagonal.
+    #[schemars(extend("enum" = ["straight", "running", "diagonal"]))]
+    bond: Option<String>,
+    /// For `tiles`: auto (default, fewest tiles), center or corner.
+    #[schemars(extend("enum" = ["auto", "center", "corner"]))]
+    start: Option<String>,
+    /// For `tiles`: auto (default: wet rooms full height, kitchens the
+    /// splashback), full, splashback or none.
+    #[schemars(extend("enum" = ["auto", "full", "splashback", "none"]))]
+    tile_walls: Option<String>,
+    /// For `tiles`: walls tiled up to this height cm (default the ceiling).
+    wall_to: Option<f64>,
+    /// For `tiles`: tiles bought for breakage % (default 5).
+    reserve: Option<f64>,
+    /// For `tiles`: tile under a bathtub and behind it below the rim too.
+    behind_bath: Option<bool>,
     /// Also give every piece: wallpaper by roll and strip, profile by bar.
     cuts: Option<bool>,
 }
@@ -62,22 +87,20 @@ pub(crate) struct QuantitiesParams {
 impl NewEraMcp {
     #[tool(
         name = "quantities",
-        description = "Material estimate: what to buy for rooms and how to cut it. wallpaper: strips one roll wide cut to each wall's height plus trim, short pieces above and below doors and windows from offcuts, none behind built-in joinery or on the splashback, the pattern matched (straight or half-drop); reply rolls, rolls_at_least, m² of wall and paper, waste, faces [[room,wall,cm,m²,strips]], hidden [[wall,id,kind,x0,x1,z0,z1]]. stretch_ceiling: film panels laid for the fewest seams, perimeter profile bars with offcuts, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need; reply ceilings [[room,m²,perimeter m,panels [[w,l]],film m²,seams m,drop,height cm]], platforms, bars. cuts=true lists every piece. cut_list counts the joinery's boards."
+        description = "Material estimate: what to buy for rooms and how to cut it. wallpaper: strips one roll wide cut to each wall's height plus trim, short pieces above and below doors and windows from offcuts, none behind built-in joinery or on the splashback, the pattern matched (straight or half-drop); reply rolls, rolls_at_least, m² of wall and paper, waste, faces [[room,wall,cm,m²,strips]], hidden [[wall,id,kind,x0,x1,z0,z1]]. stretch_ceiling: film panels laid for the fewest seams, perimeter profile bars with offcuts, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need; reply ceilings [[room,m²,perimeter m,panels [[w,l]],film m²,seams m,drop,height cm]], platforms, bars. tiles: floor and wall tiles laid straight, running or diagonal from the start that saves most, cuts from offcuts, walls by room (wet rooms full height, kitchens the splashback), none under or behind a bath or built-ins, plus adhesive, grout, spacers and waterproofing; reply floor/walls {m2,whole,cut,tiles,buy}, surfaces, bags, packs. cuts=true lists every piece. cut_list counts the joinery's boards."
     )]
     pub(crate) fn quantities(
         &self,
         Parameters(p): Parameters<QuantitiesParams>,
     ) -> Result<String, ErrorData> {
         use newera_quantities::{Wallpaper, estimate};
-        let ceiling = match p.what.as_deref().unwrap_or("wallpaper") {
-            "wallpaper" => false,
-            "stretch_ceiling" => true,
-            other => {
-                return Err(invalid(format!(
-                    "what `{other}`: wallpaper or stretch_ceiling"
-                )));
-            }
-        };
+        let what = p.what.as_deref().unwrap_or("wallpaper");
+        if !matches!(what, "wallpaper" | "stretch_ceiling" | "tiles") {
+            return Err(invalid(format!(
+                "what `{what}`: wallpaper, stretch_ceiling or tiles"
+            )));
+        }
+        let ceiling = what == "stretch_ceiling";
         let doc = self.document.read();
         let home = doc.home();
         let mut left_out: Vec<serde_json::Value> = Vec::new();
@@ -96,10 +119,10 @@ impl NewEraMcp {
                 .iter()
                 .filter(|r| home.resolve_level(r.level) == shown)
             {
-                let counted = if ceiling {
-                    newera_quantities::usually_ceiled(r)
-                } else {
-                    newera_quantities::usually_papered(r)
+                let counted = match what {
+                    "stretch_ceiling" => newera_quantities::usually_ceiled(r),
+                    "tiles" => newera_quantities::usually_tiled(r),
+                    _ => newera_quantities::usually_papered(r),
                 };
                 if counted {
                     ids.push(r.id);
@@ -118,6 +141,9 @@ impl NewEraMcp {
         }
         if ceiling {
             return stretch_ceiling(home, &rooms, &p, left_out);
+        }
+        if what == "tiles" {
+            return tiles(home, &rooms, &p, left_out);
         }
         let walls: Vec<newera_core::WallId> = p
             .walls
@@ -323,6 +349,117 @@ fn stretch_ceiling(
     Ok(reply.to_string())
 }
 
+/// The tile count, as the reply gives it.
+fn tiles(
+    home: &newera_core::Home,
+    rooms: &[newera_core::RoomId],
+    p: &QuantitiesParams,
+    left_out: Vec<serde_json::Value>,
+) -> Result<String, ErrorData> {
+    use newera_quantities::{Bond, Layout, Start, Surface, Tiles, Walls};
+    let base = Tiles::local(home);
+    let bond = match p.bond.as_deref().unwrap_or("straight") {
+        "straight" => Bond::Straight,
+        "running" => Bond::Running,
+        "diagonal" => Bond::Diagonal,
+        other => {
+            return Err(invalid(format!(
+                "bond `{other}`: straight, running or diagonal"
+            )));
+        }
+    };
+    let start = match p.start.as_deref().unwrap_or("auto") {
+        "auto" => Start::Auto,
+        "center" => Start::Center,
+        "corner" => Start::Corner,
+        other => return Err(invalid(format!("start `{other}`: auto, center or corner"))),
+    };
+    let walls = match p.tile_walls.as_deref().unwrap_or("auto") {
+        "auto" => Walls::Auto,
+        "full" => Walls::Full,
+        "splashback" => Walls::Splashback,
+        "none" => Walls::None,
+        other => {
+            return Err(invalid(format!(
+                "tile_walls `{other}`: auto, full, splashback or none"
+            )));
+        }
+    };
+    let joint = p.joint.unwrap_or(2.0);
+    let layout = |tile: [f64; 2]| Layout {
+        tile,
+        joint,
+        bond,
+        start,
+        box_m2: 0.0,
+    };
+    let floor_tile = p.floor_tile.unwrap_or([60.0, 60.0]);
+    let spec = Tiles {
+        floor: (floor_tile != [0.0, 0.0]).then(|| layout(floor_tile)),
+        wall: layout(p.wall_tile.unwrap_or(base.wall.tile)),
+        walls,
+        wall_to: p.wall_to,
+        reserve: p.reserve.unwrap_or(base.reserve),
+        under_built_ins: p.behind_built_ins.unwrap_or(false),
+        behind_bath: p.behind_bath.unwrap_or(false),
+        ..base
+    };
+    let est = newera_quantities::tiles(home, rooms, &spec).map_err(|e| invalid(e.to_string()))?;
+    let total = |t: &newera_quantities::Totals| {
+        serde_json::json!({
+            "m2": t.area,
+            "whole": t.whole,
+            "cut": t.cut,
+            "tiles": t.tiles,
+            "buy": t.buy,
+            "adhesive_kg": t.adhesive,
+            "grout_kg": t.grout,
+        })
+    };
+    let surfaces: Vec<serde_json::Value> = est
+        .laid
+        .iter()
+        .map(|l| {
+            let on = match l.surface {
+                Surface::Floor => "floor".to_owned(),
+                Surface::Wall { wall, .. } => wall.to_string(),
+            };
+            let start = match l.start {
+                Start::Center => "center",
+                Start::Corner => "corner",
+                Start::Auto => "auto",
+            };
+            serde_json::json!([l.room.to_string(), on, l.area, l.whole, l.cut, start])
+        })
+        .collect();
+    let mut reply = serde_json::json!({
+        "what": "tiles",
+        "m2": round2(est.floor.as_ref().map_or(0.0, |t| t.area) + est.walls.as_ref().map_or(0.0, |t| t.area)),
+        "surfaces": surfaces,
+        "waterproofing_m2": est.waterproofing,
+        "adhesive_bags": est.adhesive_bags,
+        "bag_kg": spec.bag_kg,
+        "grout_packs": est.grout_packs,
+        "grout_pack_kg": spec.grout_kg,
+        "spacers": est.spacers,
+    });
+    if let Some(t) = &est.floor {
+        reply["floor"] = total(t);
+    }
+    if let Some(t) = &est.walls {
+        reply["walls"] = total(t);
+    }
+    if !left_out.is_empty() {
+        reply["left_out"] = left_out.into();
+    }
+    Ok(reply.to_string())
+}
+
+/// Rounded to the hundredth.
+fn round2(v: f64) -> f64 {
+    (v * 100.0).round() / 100.0
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,6 +500,7 @@ mod tests {
         serde_json::from_str(&server.quantities(Parameters(p)).unwrap()).unwrap()
     }
 
+    /// With no rooms named every room is counted, with the usual roll.
     #[test]
     fn every_room_is_counted_with_one_paper() {
         let s = server();
@@ -374,6 +512,7 @@ mod tests {
         assert!(one.get("cuts").is_none());
     }
 
+    /// With cuts, every piece names its roll and wall.
     #[test]
     fn the_cuts_say_which_roll_and_where() {
         let s = server();
@@ -388,6 +527,7 @@ mod tests {
         assert!(cuts.iter().all(|c| c[0].as_u64().unwrap() >= 1));
     }
 
+    /// The ceilings answer panels, bars, corners and cuts; wide film makes a room seamless.
     #[test]
     fn the_stretch_ceilings_give_film_profile_and_platforms() {
         let s = server();
@@ -414,18 +554,51 @@ mod tests {
         );
     }
 
+    /// A bathroom answers floor, walls and waterproofing; a bond that does not exist is refused.
+    #[test]
+    fn the_tiles_of_a_bathroom_give_floor_walls_and_waterproofing() {
+        let s = server();
+        {
+            let mut doc = s.document.write();
+            let mut home = doc.home().clone();
+            home.rooms[1].name = "Banheiro".into();
+            *doc = newera_core::Document::new(home);
+        }
+        let r = ask(&s, serde_json::json!({"what": "tiles"}));
+        assert_eq!(
+            r["left_out"].as_array().unwrap().len(),
+            1,
+            "the living room"
+        );
+        assert!(r["floor"]["tiles"].as_u64().unwrap() > 0);
+        assert!(
+            r["walls"]["m2"].as_f64().unwrap() > 40.0,
+            "floor to ceiling"
+        );
+        assert!(r["waterproofing_m2"].as_f64().unwrap() > 19.0);
+        let p: QuantitiesParams =
+            serde_json::from_value(serde_json::json!({"what": "tiles", "bond": "zigzag"})).unwrap();
+        assert!(
+            s.quantities(Parameters(p))
+                .unwrap_err()
+                .message
+                .contains("diagonal")
+        );
+    }
+
+    /// An unknown count and a wrong room id are refused with what to give instead.
     #[test]
     fn what_it_cannot_count_is_said() {
         let s = server();
         let p = QuantitiesParams {
-            what: Some("tiles".into()),
+            what: Some("bricks".into()),
             ..QuantitiesParams::default()
         };
         assert!(
             s.quantities(Parameters(p))
                 .unwrap_err()
                 .message
-                .contains("wallpaper")
+                .contains("wallpaper, stretch_ceiling or tiles")
         );
         let p = QuantitiesParams {
             rooms: Some(vec!["w1".into()]),

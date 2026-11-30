@@ -234,6 +234,7 @@ pub enum EstimateError {
 }
 
 impl std::fmt::Display for EstimateError {
+    /// The error in words, for a reply.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NoRoom(id) => write!(f, "no room {id}"),
@@ -367,10 +368,12 @@ pub fn estimate_faces(
     })
 }
 
+/// Rounded to the hundredth.
 fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+/// Refuses a roll, repeat or allowance that makes no sense.
 fn check(spec: &Wallpaper) -> Result<(), EstimateError> {
     if !(spec.roll_width >= 10.0 && spec.roll_width <= 500.0) {
         return Err(EstimateError::Spec("roll_width must be 10 to 500 cm"));
@@ -486,6 +489,7 @@ fn needed(holes: &[([f64; 2], [f64; 2])], x: [f64; 2], band: [f64; 2]) -> Vec<[f
     out
 }
 
+/// Overlapping intervals merged, sorted.
 fn union(mut v: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
     v.sort_by(|a, b| a[0].total_cmp(&b[0]));
     let mut out: Vec<[f64; 2]> = Vec::new();
@@ -498,6 +502,7 @@ fn union(mut v: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
     out
 }
 
+/// What two sets of intervals share.
 fn intersect(a: &[[f64; 2]], b: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for x in a {
@@ -626,6 +631,7 @@ fn cut(
     Ok(placed.into_iter().flatten().collect())
 }
 
+/// Rounded to the tenth.
 fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
@@ -695,6 +701,7 @@ mod tests {
         estimate(home, &[RoomId(10)], &[], spec).unwrap()
     }
 
+    /// Each face is measured between the room's inside corners, with its ceiling and its compass side.
     #[test]
     fn the_faces_are_the_inside_lengths_corner_to_corner() {
         let home = room();
@@ -724,6 +731,7 @@ mod tests {
         );
     }
 
+    /// With no pattern, a roll gives three 280 cm strips.
     #[test]
     fn a_plain_paper_takes_three_strips_a_roll() {
         // 8 + 6 + 8 + 6 strips of 270 + 2 × 5 cm; three come out of 10.05 m.
@@ -735,6 +743,7 @@ mod tests {
         assert!((est.area - 14.0 * 2.7).abs() < 0.01, "{}", est.area);
     }
 
+    /// A strip wholly over a window becomes the pieces below and above it, cut from offcuts.
     #[test]
     fn a_strip_over_a_window_becomes_pieces_cut_from_offcuts() {
         let mut home = room();
@@ -776,6 +785,7 @@ mod tests {
         );
     }
 
+    /// Only a strip wholly over a door is shortened to the piece above it.
     #[test]
     fn a_door_hides_the_strips_it_spans_and_no_more() {
         let mut home = room();
@@ -788,6 +798,7 @@ mod tests {
         assert_eq!(over[0].z, [210.0, 270.0]);
     }
 
+    /// Every piece starts on the roll at its pattern phase, shifted every other strip for a half-drop.
     #[test]
     fn a_pattern_is_cut_at_its_phase() {
         let spec = Wallpaper {
@@ -820,6 +831,7 @@ mod tests {
         );
     }
 
+    /// A long repeat leaves room for fewer strips per roll.
     #[test]
     fn a_large_repeat_costs_rolls() {
         // A 120 cm repeat: 280 cm pieces start every 360 cm, so a roll
@@ -833,6 +845,7 @@ mod tests {
         assert!(est.waste > 0.3);
     }
 
+    /// Built-in cabinets hide the wall and the splashback, unless asked otherwise.
     #[test]
     fn built_ins_save_the_wall_behind_and_the_splashback() {
         let mut home = room();
@@ -891,6 +904,7 @@ mod tests {
         );
     }
 
+    /// A band above a dado and a bare strip under the ceiling shorten every strip.
     #[test]
     fn a_band_and_a_cornice_shorten_every_strip() {
         let spec = Wallpaper {
@@ -904,6 +918,7 @@ mod tests {
         assert_eq!(est.rolls, 6);
     }
 
+    /// One wall can be counted alone, and a spare roll is added.
     #[test]
     fn one_wall_alone_and_a_spare() {
         let spec = Wallpaper {
@@ -915,6 +930,7 @@ mod tests {
         assert_eq!(est.rolls, 3 + 1);
     }
 
+    /// A room drawn on the walls' centerlines is measured inside them.
     #[test]
     fn a_room_drawn_on_the_centerlines_is_measured_inside_the_walls() {
         let mut home = room();
@@ -931,6 +947,7 @@ mod tests {
         assert_eq!(count(&home, &Wallpaper::default()).rolls, 10);
     }
 
+    /// Under a sloping ceiling each strip has its own height.
     #[test]
     fn a_sloping_ceiling_cuts_each_strip_to_its_own_height() {
         let mut home = room();
@@ -954,6 +971,7 @@ mod tests {
         );
     }
 
+    /// Wet rooms are left out by default, and the CSV lists the pieces roll by roll.
     #[test]
     fn wet_rooms_are_not_papered_and_the_plan_is_written_roll_by_roll() {
         let mut bath = Room::new(RoomId(1), "Banheiro social", vec![]);
@@ -969,6 +987,7 @@ mod tests {
         assert!(lines[1].starts_with("1,0,280,r10,w"), "{}", lines[1]);
     }
 
+    /// A roll of no width and an unknown room are refused.
     #[test]
     fn nonsense_is_refused() {
         let spec = Wallpaper {

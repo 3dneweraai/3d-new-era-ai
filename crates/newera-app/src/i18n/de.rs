@@ -133,6 +133,48 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Die Abhängung wächst bei Einbauspots (7 cm) oder Panels (6 cm). Die Bahnen laufen in der Richtung mit den wenigsten Nähten."
         }
         "Lista salva em {}" => "Liste gespeichert unter {}",
+        "Pisos e azulejos" => "Fliesen",
+        "Nada para revestir: marque os cômodos e o piso ou as paredes acima." => {
+            "Nichts zu fliesen: Räume und Boden oder Wände oben ankreuzen."
+        }
+        "m² por caixa" => "m² pro Karton",
+        "Azulejo" => "Wandfliese",
+        "Junta" => "Fuge",
+        "Paginação" => "Verlegemuster",
+        "Reserva para quebras" => "Reserve für Bruch",
+        "Revestir sob e atrás da marcenaria" => "Unter und hinter Einbaumöbeln fliesen",
+        "Revestir sob e atrás da banheira" => "Unter und hinter der Badewanne fliesen",
+        "Impermeabilizar as áreas molhadas" => "Nassbereiche abdichten",
+        "{}: {} m², {} inteiras e {} recortes: {} peças, {} com a reserva" => {
+            "{}: {} m², {} ganze und {} geschnittene: {} Fliesen, {} mit Reserve"
+        }
+        "{} caixa|{} caixas" => "{} Karton|{} Kartons",
+        "Argamassa: {} ({} kg). Rejunte: {} ({} kg). Espaçadores: cerca de {}." => {
+            "Kleber: {} ({} kg). Fugenmörtel: {} ({} kg). Fugenkreuze: etwa {}."
+        }
+        "{} saco|{} sacos" => "{} Sack|{} Säcke",
+        "{} embalagem|{} embalagens" => "{} Packung|{} Packungen",
+        "Impermeabilização: {} m²." => "Abdichtung: {} m².",
+        "Superfície" => "Fläche",
+        "Recortes" => "Geschnitten",
+        "Recortes saem das sobras de outras peças quando cabem. Sem piso sob a banheira e a marcenaria, sem azulejo atrás da banheira abaixo da borda: lá vai só a impermeabilização." => {
+            "Zuschnitte kommen aus Resten anderer Fliesen, wenn sie passen. Keine Bodenfliesen unter Wanne und Möbeln, keine Wandfliesen hinter der Wanne unter dem Rand: dort nur die Abdichtung."
+        }
+        "Caixas de {} m²" => "Kartons à {} m²",
+        "Argamassa, sacos de {} kg" => "Fliesenkleber, Säcke à {} kg",
+        "Rejunte, embalagens de {} kg" => "Fugenmörtel, Packungen à {} kg",
+        "Espaçadores" => "Fugenkreuze",
+        "Impermeabilização" => "Abdichtung",
+        "Conforme o cômodo" => "Je nach Raum",
+        "Até o teto" => "Bis zur Decke",
+        "Só entre os armários" => "Nur Küchenrückwand",
+        "Nenhuma" => "Keine",
+        "Reta" => "Gerade",
+        "Amarrada" => "Versetzt",
+        "Diagonal" => "Diagonal",
+        "O que gastar menos" => "Am sparsamsten",
+        "Canto" => "Ecke",
+        "Peças inteiras" => "Ganze",
         "{} peça|{} peças" => "{} Teil|{} Teile",
         "{} chapa|{} chapas" => "{} Platte|{} Platten",
         "Maior que a chapa, prever emenda ou chapa maior: {}" => {

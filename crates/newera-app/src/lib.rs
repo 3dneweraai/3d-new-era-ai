@@ -32,6 +32,7 @@ mod screens;
 mod stretch;
 mod tabs;
 mod theme;
+mod tiling;
 mod video;
 mod view;
 mod wallpaper;

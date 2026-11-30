@@ -33,6 +33,18 @@ All notable changes to this project are documented here. The format follows
   below the slab, more where recessed spots (7 cm) or panels (6 cm) need it, and the reply
   says the finished height; a sloping slab is measured on the slope. The editor saves the
   shopping list as CSV.
+- Tiles: `quantities` with `what=tiles` and the "Pisos e azulejos" tab of "Quantitativos…"
+  count the floor and wall tiles of the rooms. Each surface is laid as a grid with its joints,
+  straight, in a running bond or on the diagonal, squared to the room's longest wall and
+  started from the centre or a corner, whichever takes fewer tiles; every cell the surface
+  fills is a whole tile and every other one a piece, cut from what earlier cuts left when it
+  fits (two diagonal edge triangles from one tile). Walls are tiled by what the room is: wet
+  rooms floor to ceiling, kitchens on the splashback between counter and wall cabinets. No
+  floor tiles under a bathtub or fitted joinery, no wall tiles behind a bathtub below its rim,
+  unless asked. The count adds the reserve for breakage, boxes when their m² is given,
+  adhesive by tile size, grout by the joints' volume, spacers, and the waterproofing of wet
+  rooms: the floor, a skirt up the walls and the walls of the shower or bath up to 1.8 m. The
+  editor saves the shopping list as CSV.
 
 ### Changed
 

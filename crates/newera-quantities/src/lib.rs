@@ -15,6 +15,7 @@
 
 pub mod ceiling;
 pub mod faces;
+pub mod tiles;
 pub mod wallpaper;
 
 pub use ceiling::{
@@ -22,6 +23,9 @@ pub use ceiling::{
     usually_ceiled,
 };
 pub use faces::{Face, Hole, HoleKind, Skipped, bearing, inner_outline, is_built_in, room_faces};
+pub use tiles::{
+    Bond, Laid, Layout, Start, Surface, TileEstimate, Tiles, Totals, Walls, tiles, usually_tiled,
+};
 pub use wallpaper::{
     Estimate, EstimateError, Piece, Strip, Wallpaper, cut_plan_csv, estimate, estimate_faces,
     usually_papered,

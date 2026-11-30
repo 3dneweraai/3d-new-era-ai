@@ -614,3 +614,35 @@ fn stretch_ceiling() {
         crate::estimate::open(app, crate::estimate::Tab::Ceiling);
     });
 }
+
+/// The tiles of a bathroom with a bath and a kitchen with cabinets: floors,
+/// walls by room, materials and waterproofing.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn tiles() {
+    let mut home = apartment();
+    // The bathroom gets walls and a bath; the bedroom becomes a kitchen.
+    let p = Point2::new;
+    let corners = [
+        p(820.0, 0.0),
+        p(1000.0, 0.0),
+        p(1000.0, 200.0),
+        p(820.0, 200.0),
+    ];
+    for k in 0..4 {
+        let id = home.new_wall_id();
+        home.walls.push(Wall {
+            thickness: 10.0,
+            ..Wall::new(id, corners[k], corners[(k + 1) % 4])
+        });
+    }
+    let item = newera_catalog::find("bathtub").expect("catalog id");
+    let mut bath = item.instantiate(home.new_furniture_id(), p(910.0, 42.5));
+    bath.width = 150.0;
+    home.furniture.push(bath);
+    home.rooms[1].name = "Cozinha".into();
+    let document = SharedDocument::new(Document::new(home));
+    render("tiles", document, |app| {
+        crate::estimate::open(app, crate::estimate::Tab::Tiles);
+    });
+}

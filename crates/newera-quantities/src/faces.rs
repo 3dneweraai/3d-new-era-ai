@@ -426,6 +426,7 @@ pub fn is_built_in(piece: &Furniture) -> bool {
 
 /// A piece anywhere in the home, groups included.
 fn find(home: &Home, id: FurnitureId) -> Option<&Furniture> {
+    /// Depth-first search for `id` among `list` and its groups.
     fn walk(list: &[Furniture], id: FurnitureId) -> Option<&Furniture> {
         list.iter().find_map(|f| {
             if f.id == id {
@@ -436,6 +437,43 @@ fn find(home: &Home, id: FurnitureId) -> Option<&Furniture> {
         })
     }
     walk(&home.furniture, id)
+}
+
+/// Top-level pieces standing against `face` that `keep` picks, as the
+/// stretch `[x0, x1]` of the face they cover and the piece.
+pub fn pieces_against<'a>(
+    home: &'a Home,
+    face: &Face,
+    keep: &dyn Fn(&Furniture) -> bool,
+) -> Vec<([f64; 2], &'a Furniture)> {
+    let Some(w) = home.walls.iter().find(|w| w.id == face.wall) else {
+        return Vec::new();
+    };
+    let Some(run) = wall_run(home, w.id, face.side, AGAINST, (0.0, 100_000.0), &|f| {
+        f.opening.is_some() || !keep(f)
+    }) else {
+        return Vec::new();
+    };
+    let wl = w.start.distance(w.end).max(1e-9);
+    let u = ((w.end.x - w.start.x) / wl, (w.end.y - w.start.y) / wl);
+    let along = u.0 * face.dir.0 + u.1 * face.dir.1;
+    let a0 = (face.start.x - w.start.x) * u.0 + (face.start.y - w.start.y) * u.1;
+    let to_x = |a: f64| (a - a0) * along;
+    let mut out: Vec<([f64; 2], &Furniture)> = Vec::new();
+    for o in &run.obstacles {
+        let RunBlock::Piece { id, .. } = &o.block else {
+            continue;
+        };
+        let Some(piece) = home.furniture.iter().find(|f| f.id == *id) else {
+            continue;
+        };
+        let (a, b) = (to_x(o.from), to_x(o.to));
+        let x = [a.min(b).max(0.0), a.max(b).min(face.length)];
+        if x[1] - x[0] >= 0.5 && !out.iter().any(|(_, p)| p.id == piece.id) {
+            out.push((x, piece));
+        }
+    }
+    out
 }
 
 /// Doors, windows and built-ins on the face, in its frame.
