@@ -224,8 +224,9 @@ image below came out of the editor. **[See how it was built →](docs/SHOWCASE.m
   the wallpaper rolls a room takes: strips cut to each wall's height, short pieces over
   doors and windows taken from the offcuts, the pattern repeat matched (straight or
   half-drop), nothing behind built-in joinery, and the cutting plan roll by roll as CSV;
-  stretch ceilings: film panels with the fewest seams, profile bars, corners, a platform for
-  every light and the height the ceiling ends at; and tiles: floors and walls laid straight,
+  stretch ceilings: film panels in one direction a room, the one that takes the fewest
+  panels, profile bars, corners, a platform for every light and the height the ceiling ends
+  at; and tiles: floors and walls laid straight,
   running or diagonal from the start that saves most, cuts from offcuts, adhesive, grout,
   spacers and the waterproofing of wet rooms.
 - **Checked against the people who live there.** An ergonomics review (circulation, beds

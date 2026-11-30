@@ -48,10 +48,11 @@ All notable changes to this project are documented here. The format follows
   pendant or a ceiling light) and a bypass for every pipe through it. The film hangs 5 cm
   below the slab, more where recessed spots (7 cm) or panels (6 cm) need it, and the reply
   says the finished height; on a sloping slab the panels, the seams, the area and the profile
-  are measured on the slope, and a light counts as on the ceiling by the slab right above it. A stair's
+  are measured on the slope, each band of film as wide as the steepest plane under it allows, and a light counts as on the ceiling by the slab right above it. A stair's
   void to the storey above takes no film and gets profile round it; a pipe gets a bypass only
   if it goes through the film. Parts of a room a band of film crosses apart, like the arms of
-  a U, are panels of their own. The editor saves the shopping list as CSV.
+  a U, are panels of their own; a last band too narrow to weld shares the width with the one
+  before it, and film goes only where the slab is known. The editor saves the shopping list as CSV.
 - Tiles: `quantities` with `what=tiles` and the "Pisos e azulejos" tab of "Quantitativos…"
   count the floor and wall tiles of the rooms. Each surface is laid as a grid with its joints,
   straight, in a running bond or on the diagonal, squared to the room's longest wall and
