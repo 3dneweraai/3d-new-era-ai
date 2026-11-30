@@ -836,7 +836,9 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 ("faces", list("[room, wall, cm, m², strips]")),
                 (
                     "hidden",
-                    list("Not papered: [wall, id, door|window|built_in, x0, x1, z0, z1 cm]"),
+                    list(
+                        "Not papered: [wall, id, door|window|passage|built_in, x0, x1, z0, z1 cm]",
+                    ),
                 ),
                 (
                     "left_out",

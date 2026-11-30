@@ -47,8 +47,10 @@ All notable changes to this project are documented here. The format follows
   every light on the ceiling (a ring for a spot, a frame for a panel, a hook plate for a
   pendant or a ceiling light) and a bypass for every pipe through it. The film hangs 5 cm
   below the slab, more where recessed spots (7 cm) or panels (6 cm) need it, and the reply
-  says the finished height; a sloping slab is measured on the slope. The editor saves the
-  shopping list as CSV.
+  says the finished height; on a sloping slab the panels, the seams and the area are measured
+  on the slope, and a light counts as on the ceiling by the slab right above it. A stair's
+  void to the storey above takes no film and gets profile round it; a pipe gets a bypass only
+  if it goes through the film. The editor saves the shopping list as CSV.
 
 ### Changed
 

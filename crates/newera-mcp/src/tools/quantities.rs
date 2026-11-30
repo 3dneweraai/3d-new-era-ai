@@ -171,6 +171,7 @@ impl NewEraMcp {
                         let kind = match h.kind {
                             newera_quantities::HoleKind::Door { .. } => "door",
                             newera_quantities::HoleKind::Window { .. } => "window",
+                            newera_quantities::HoleKind::Passage { .. } => "passage",
                             newera_quantities::HoleKind::BuiltIn { .. } => "built_in",
                         };
                         serde_json::json!([
@@ -251,7 +252,13 @@ fn stretch_ceiling(
         .rooms
         .iter()
         .map(|r| {
-            let panels: Vec<[f64; 2]> = r.panels.iter().map(|x| [x.width, x.length]).collect();
+            // Shown to the millimetre; the count keeps them as measured.
+            let mm = |v: f64| (v * 10.0).round() / 10.0;
+            let panels: Vec<[f64; 2]> = r
+                .panels
+                .iter()
+                .map(|x| [mm(x.width), mm(x.length)])
+                .collect();
             let mut row = serde_json::json!([
                 r.room.to_string(),
                 r.area,

@@ -696,6 +696,7 @@ fn round1(v: f64) -> f64 {
 #[allow(clippy::float_cmp)] // the figures compared are exact by construction
 mod tests {
     use super::*;
+    use crate::faces::HoleKind;
     use newera_core::{Furniture, FurnitureId, Opening, OpeningKind, Point2, Wall};
 
     /// A wall 15 cm thick and 270 cm high between two centerline points.
@@ -784,6 +785,51 @@ mod tests {
                 .iter()
                 .all(|f| (f.ceiling_at(10.0) - 270.0).abs() < 1e-6)
         );
+    }
+
+    #[test]
+    fn an_open_passage_is_a_passage_not_a_window() {
+        let mut home = room();
+        home.furniture
+            .push(opening(22, OpeningKind::Passage, 200.0, 90.0, [0.0, 210.0]));
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        assert_eq!(
+            north.holes.iter().map(|h| &h.kind).collect::<Vec<_>>(),
+            [&HoleKind::Passage {
+                id: FurnitureId(22)
+            }]
+        );
+        assert!(north.holes[0].kind.is_opening());
+    }
+
+    #[test]
+    fn a_thin_panel_flat_on_the_wall_covers_it() {
+        // A 1 cm panel, 100 cm wide and full height, on the north face
+        // (y = 7.5).
+        let mut home = room();
+        home.furniture.push(Furniture {
+            id: FurnitureId(23),
+            catalog: "panel".into(),
+            name: "Painel".into(),
+            position: Point2::new(207.5, 8.0),
+            width: 100.0,
+            depth: 1.0,
+            height: 270.0,
+            ..Furniture::default()
+        });
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        assert_eq!(north.holes.len(), 1, "{:?}", north.holes);
+        let hole = &north.holes[0];
+        assert_eq!(hole.kind.id(), FurnitureId(23));
+        assert!((hole.x[1] - hole.x[0] - 100.0).abs() < 0.5, "{hole:?}");
+        assert!((hole.z[1] - 270.0).abs() < 1e-6, "{hole:?}");
+        // Furniture standing off the wall still does not count.
+        home.furniture[0].position.y = 30.0;
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        assert!(north.holes.is_empty(), "{:?}", north.holes);
     }
 
     #[test]

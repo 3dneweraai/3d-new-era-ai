@@ -1002,9 +1002,7 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Parede oeste" => "Западная стена",
         // The stretch-ceiling tab.
         "Teto tensionado" => "Натяжной потолок",
-        "Base com gancho para pendente ou plafon" => {
-            "Закладная с крюком под люстру или светильник"
-        }
+        "Base com gancho para pendente ou plafon" => "Закладная с крюком под люстру или светильник",
         "Filme" => "Полотно",
         "Inserto de acabamento" => "Маскировочная вставка",
         "Fixações do perfil" => "Крепёж профиля",
