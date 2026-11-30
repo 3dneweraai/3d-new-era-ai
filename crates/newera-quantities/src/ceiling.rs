@@ -205,6 +205,9 @@ pub fn ceilings(
                     .chain(p.interiors().iter().map(|r| (ring(r), true)))
             })
             .collect();
+        let tris = room_ceiling(home, room);
+        let (slope, low, sloping) = slab(home, room, &tris);
+        let at = |p: Point2| slab_at(&tris, p).unwrap_or(low);
         let (mut inside_corners, mut outside_corners) = (0, 0);
         let mut perimeter = 0.0;
         for (pts, hole) in &rings {
@@ -212,7 +215,7 @@ pub fn ceilings(
             inside_corners += i;
             outside_corners += o;
             for k in 0..pts.len() {
-                let len = pts[k].distance(pts[(k + 1) % pts.len()]);
+                let len = on_slab(pts[k], pts[(k + 1) % pts.len()], &at);
                 if len >= 1.0 {
                     perimeter += len;
                     sides.push((room.id, len));
@@ -221,11 +224,8 @@ pub fn ceilings(
             }
         }
         let plan: f64 = shapes.iter().map(Area::unsigned_area).sum();
-        let tris = room_ceiling(home, room);
-        let (slope, low, sloping) = slab(home, room, &tris);
         let (angle, panels, seams) = layout(&shapes, spec.film_width, &gradients(&tris));
         let film: f64 = panels.iter().map(|p| p.width * p.length).sum();
-        let at = |p: Point2| slab_at(&tris, p).unwrap_or(low);
         let (fixtures, pipes, deepest) = on_ceiling(home, room, &shapes, &at);
         let (drop, drop_for) = if deepest > spec.drop {
             (deepest, "recessed light")
@@ -340,6 +340,24 @@ fn stretch(gradients: &[(f64, f64, f64)], angle: f64) -> f64 {
             )
         });
     if weight > 0.0 { sum / weight } else { 1.0 }
+}
+
+/// Length from `a` to `b` along the slab, whose height `slab` gives: the
+/// profile on a rising side is longer than its plan. Measured in steps of
+/// at most 10 cm, so a side crossing a ridge follows both pitches.
+fn on_slab(a: Point2, b: Point2, slab: &dyn Fn(Point2) -> f64) -> f64 {
+    let plan = a.distance(b);
+    let steps = (plan / 10.0).ceil().max(1.0) as usize;
+    let point = |k: usize| {
+        let t = k as f64 / steps as f64;
+        Point2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+    };
+    (0..steps)
+        .map(|k| {
+            let (p, q) = (point(k), point(k + 1));
+            p.distance(q).hypot(slab(q) - slab(p))
+        })
+        .sum()
 }
 
 /// Height of the slab above `p`, cm, from the triangle under it.
@@ -487,36 +505,42 @@ fn panels_along(shapes: &[Polygon<f64>], angle: f64, film_width: f64) -> (Vec<Pa
                 vec![],
             )
         };
-        // Length along the panels of what of the room lies in a band.
-        let length_in = |lo: f64, hi: f64| -> f64 {
+        // What of the room lies in a band: each separate piece's length
+        // along the panels and width across them. Two arms of a U are two
+        // pieces, each its own panel.
+        let pieces_in = |lo: f64, hi: f64| -> Vec<(f64, f64)> {
             poly.intersection(&band(lo, hi))
                 .iter()
                 .filter_map(|piece| {
-                    let ext: Vec<f64> = piece
+                    piece.bounding_rect()?;
+                    let ext: Vec<(f64, f64)> = piece
                         .exterior()
                         .0
                         .iter()
-                        .map(|p| to_frame(p.x, p.y).0)
+                        .map(|p| to_frame(p.x, p.y))
                         .collect();
-                    piece.bounding_rect()?;
-                    let lo = ext.iter().copied().fold(f64::MAX, f64::min);
-                    let hi = ext.iter().copied().fold(f64::MIN, f64::max);
-                    Some(hi - lo)
+                    let span = |f: fn(&(f64, f64)) -> f64| {
+                        let lo = ext.iter().map(f).fold(f64::MAX, f64::min);
+                        let hi = ext.iter().map(f).fold(f64::MIN, f64::max);
+                        hi - lo
+                    };
+                    Some((span(|p| p.0), span(|p| p.1)))
                 })
-                .sum()
+                .collect()
         };
         let mut b = b0;
         while b < b1 - 0.5 {
             let top = (b + film_width).min(b1);
-            let length = length_in(b, top);
-            if length > 0.5 {
-                panels.push(Panel {
-                    width: top - b,
-                    length,
-                });
+            for (length, width) in pieces_in(b, top) {
+                if length > 0.5 && width > 0.5 {
+                    panels.push(Panel { width, length });
+                }
             }
             if top < b1 - 0.5 {
-                seams += length_in(top - 0.5, top + 0.5);
+                seams += pieces_in(top - 0.5, top + 0.5)
+                    .iter()
+                    .map(|p| p.0)
+                    .sum::<f64>();
             }
             b = top;
         }
@@ -906,6 +930,46 @@ mod tests {
         assert!(r.film + 1e-9 >= r.area, "{} < {}", r.film, r.area);
         // Flat, the same room is one seamless panel.
         assert_eq!(count(&room(400.0, 300.0)).rooms[0].panels.len(), 1);
+    }
+
+    #[test]
+    fn the_arms_of_a_u_are_panels_of_their_own() {
+        // Arms 100 cm wide and 400 long either side of a 300 cm gap, joined
+        // by a 100 cm base: the first 320 cm band crosses both arms apart.
+        let p = |x: f64, y: f64| geo::Coord { x, y };
+        let u = Polygon::new(
+            LineString::from(vec![
+                p(0.0, 0.0),
+                p(100.0, 0.0),
+                p(100.0, 400.0),
+                p(400.0, 400.0),
+                p(400.0, 0.0),
+                p(500.0, 0.0),
+                p(500.0, 500.0),
+                p(0.0, 500.0),
+                p(0.0, 0.0),
+            ]),
+            vec![],
+        );
+        // Panels along x: the band 0..320 across y crosses both arms apart,
+        // two panels 100 long; the band 320..500 is one, the arms' ends and
+        // the base.
+        let (panels, _) = panels_along(std::slice::from_ref(&u), 0.0, 320.0);
+        let arms = panels
+            .iter()
+            .filter(|q| (q.length - 100.0).abs() < 1e-6 && (q.width - 320.0).abs() < 1e-6)
+            .count();
+        assert_eq!(arms, 2, "{panels:?}");
+        assert_eq!(panels.len(), 3, "{panels:?}");
+    }
+
+    #[test]
+    fn the_profile_is_measured_on_the_slope() {
+        // Two flat 400 cm sides; two rising 300 cm sides, 214 cm higher at
+        // the far end: about 369 cm each on the slab.
+        let r = count(&sloping(400.0, 300.0, 225.0)).rooms.remove(0);
+        assert!((r.perimeter - 15.37).abs() < 0.05, "{}", r.perimeter);
+        assert_eq!(count(&room(400.0, 300.0)).rooms[0].perimeter, 14.0);
     }
 
     #[test]

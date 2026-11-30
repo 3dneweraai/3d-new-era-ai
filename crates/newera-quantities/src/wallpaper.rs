@@ -833,6 +833,44 @@ mod tests {
     }
 
     #[test]
+    fn two_thin_panels_of_a_group_leave_the_wall_between_them_bare() {
+        // A slatted group: two 53 cm panels 1 cm thick on the north face,
+        // 53 cm apart.
+        let mut home = room();
+        let panel = |id: u64, x: f64| Furniture {
+            id: FurnitureId(id),
+            catalog: "panel".into(),
+            position: Point2::new(x, 8.0),
+            width: 53.0,
+            depth: 1.0,
+            height: 270.0,
+            ..Furniture::default()
+        };
+        let mut group = Furniture {
+            id: FurnitureId(30),
+            name: "Ripado".into(),
+            position: Point2::new(137.0, 8.0),
+            width: 159.0,
+            depth: 1.0,
+            height: 270.0,
+            children: vec![panel(31, 84.0), panel(32, 190.0)],
+            ..Furniture::default()
+        };
+        group
+            .properties
+            .insert("joinery:kind".into(), "slats".into());
+        home.furniture.push(group);
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        let widths: Vec<f64> = north
+            .holes
+            .iter()
+            .map(|h| (h.x[1] - h.x[0]).round())
+            .collect();
+        assert_eq!(widths, [53.0, 53.0], "{:?}", north.holes);
+    }
+
+    #[test]
     fn a_plain_paper_takes_three_strips_a_roll() {
         // 8 + 6 + 8 + 6 strips of 270 + 2 × 5 cm; three come out of 10.05 m.
         let est = count(&room(), &Wallpaper::default());
