@@ -225,7 +225,9 @@ fotos com path tracing. Todas as imagens saíram do próprio editor.
   rejunte, espaçadores e impermeabilização das áreas molhadas; e rodapé: barras em volta das
   paredes, parando nas guarnições das portas e nas peças fixas, contornando o requadro dos
   vãos sem porta, com as junções atrás dos móveis e os cantos, conectores e terminais do
-  sistema de encaixe ou os cortes a 45° e a cola do colado.
+  sistema de encaixe ou os cortes a 45° e a cola do colado; e guarnições e batentes: as
+  guarnições de cada lado de cada porta e os aumentos de batente onde a parede é mais funda
+  que o batente.
 - **Conferido para quem vai morar.** Revisão de ergonomia (circulação, camas e banheiros
   por pessoa, triângulo da cozinha, giro de cadeira de rodas) e lux por cômodo por
   fotometria, cada achado ligado à [norma de origem](docs/STANDARDS.md) e com a correção

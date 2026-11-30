@@ -14,8 +14,10 @@
 )]
 
 pub mod ceiling;
+pub mod doors;
 pub mod faces;
 pub mod skirting;
+mod stock;
 pub mod tiles;
 pub mod wallpaper;
 
@@ -23,6 +25,7 @@ pub use ceiling::{
     BarPiece, CeilingEstimate, Fixture, Panel, Platform, RoomCeiling, StretchCeiling, ceilings,
     usually_ceiled,
 };
+pub use doors::{DoorCount, DoorTrim, Extension, Stock, TrimEstimate, TrimPiece, door_trim};
 pub use faces::{Face, Hole, HoleKind, Skipped, bearing, inner_outline, is_built_in, room_faces};
 pub use skirting::{
     End, Joint, RoomSkirting, Run, Skirting, SkirtingEstimate, System, skirting, usually_skirted,

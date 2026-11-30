@@ -824,7 +824,9 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
             &[
                 (
                     "what",
-                    text("What was counted: wallpaper, stretch_ceiling, tiles or skirting"),
+                    text(
+                        "What was counted: wallpaper, stretch_ceiling, tiles, skirting or door_trim",
+                    ),
                 ),
                 ("roll", list("Roll [width, length] cm")),
                 ("rolls", int("Rolls to buy, the spare included")),
@@ -848,7 +850,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "cuts",
                     list(
-                        "cuts=true: wallpaper [roll, at cm, length cm, face (index in faces), wall, strip x cm, z0, z1, offcut]; profile and skirting [bar, at, cm, room]",
+                        "cuts=true: wallpaper [roll, at cm, length cm, face (index in faces), wall, strip x cm, z0, z1, offcut]; profile and skirting [bar, at, cm, room]; door_trim [casing|extension, board width, length, at, cm, door]",
                     ),
                 ),
                 ("film_m2", num("stretch_ceiling: film, m²")),
@@ -889,6 +891,21 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                     list(
                         "skirting: [room, m, inside corners, outside corners, door ends, fixed-unit ends, joints, hidden joints]",
                     ),
+                ),
+                (
+                    "doors",
+                    list(
+                        "door_trim: [door, wall, rooms, [w, h] cm, wall cm, casing sides, extension [need cm, board cm, boards across]|null]",
+                    ),
+                ),
+                ("casings", list("door_trim: [lengths to buy, length cm]")),
+                (
+                    "extensions",
+                    list("door_trim: [[board width cm, lengths to buy, length cm]]"),
+                ),
+                (
+                    "too_long",
+                    list("door_trim: pieces longer than the length sold: [door, cm]"),
                 ),
                 (
                     "runs",

@@ -1077,6 +1077,30 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "{} caixa|{} caixas" => "{} коробка|{} коробки|{} коробок",
         "{} saco|{} sacos" => "{} мешок|{} мешка|{} мешков",
         "{} embalagem|{} embalagens" => "{} упаковка|{} упаковки|{} упаковок",
+        // The door trim tab.
+        "Guarnições e batentes" => "Наличники и доборы",
+        "Nenhuma porta nos cômodos marcados." => "В отмеченных помещениях нет дверей.",
+        "Canto da guarnição" => "Углы наличника",
+        "Cortado a 45°" => "Запил под 45°",
+        "Travessa sobre os montantes" => "Верхняя планка на стойках",
+        "Recuo da guarnição" => "Отступ наличника",
+        "Profundidade do batente" => "Глубина коробки",
+        "Aumentos de batente" => "Доборы",
+        "Incluir vãos sem porta" => "Также проёмы без двери",
+        "{} porta|{} portas" => "{} дверь|{} двери|{} дверей",
+        "Guarnições: {} de {} cm." => "Наличники: {} по {} см.",
+        "Aumentos de batente de {} cm: {} de {} cm." => "Доборы {} см: {} по {} см.",
+        "Peça de {} cm maior que a barra: compre barras mais longas." => {
+            "Деталь {} см длиннее планки: купите планки длиннее."
+        }
+        "Vão" => "Проём",
+        "Lados" => "Стороны",
+        "Aumento" => "Добор",
+        "Cada lado da parede com um cômodo desenhado leva guarnição; o aumento de batente cobre o que a parede tem além do batente." => {
+            "Каждая сторона стены с нарисованным помещением получает наличник; добор закрывает то, на что стена толще коробки."
+        }
+        "Guarnições de {} cm" => "Наличники по {} см",
+        "Aumentos de batente de {} × {} cm" => "Доборы {} × {} см",
         // The skirting tab.
         "Rodapé" => "Плинтус",
         "Nenhum rodapé para calcular: marque os cômodos acima." => {

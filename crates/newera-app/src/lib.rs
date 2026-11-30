@@ -11,6 +11,7 @@ mod cabinets;
 mod camera_control;
 mod cutlist;
 mod dialogs;
+mod doortrim;
 mod ergonomics;
 mod estimate;
 mod files;

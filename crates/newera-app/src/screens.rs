@@ -647,6 +647,17 @@ fn skirting() {
     });
 }
 
+/// The door trim of the apartment: the front door cased inside only, the
+/// partition door both sides, each with the extension its wall needs.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn door_trim() {
+    let document = SharedDocument::new(Document::new(apartment()));
+    render("door-trim", document, |app| {
+        crate::estimate::open(app, crate::estimate::Tab::DoorTrim);
+    });
+}
+
 /// The tiles of a bathroom with a bath and a kitchen with cabinets: floors,
 /// walls by room, materials and waterproofing.
 #[test]

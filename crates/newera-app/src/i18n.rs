@@ -852,6 +852,108 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Liste enregistrée dans {}",
             "Список збережено в {}",
         ],
+        // The door trim tab.
+        "Guarnições e batentes" => [
+            "Door trim",
+            "Molduras de puertas",
+            "Habillage des portes",
+            "Лиштви й добори",
+        ],
+        "Nenhuma porta nos cômodos marcados." => [
+            "No doors in the rooms ticked.",
+            "No hay puertas en las habitaciones marcadas.",
+            "Aucune porte dans les pièces cochées.",
+            "У позначених приміщеннях немає дверей.",
+        ],
+        "Canto da guarnição" => [
+            "Casing corners",
+            "Esquinas del tapajuntas",
+            "Coins du chambranle",
+            "Кути лиштви",
+        ],
+        "Cortado a 45°" => [
+            "Mitred at 45°",
+            "Cortado a 45°",
+            "Coupé à 45°",
+            "Запил під 45°",
+        ],
+        "Travessa sobre os montantes" => [
+            "Head across the legs",
+            "Travesaño sobre los montantes",
+            "Traverse sur les montants",
+            "Верхня планка на стійках",
+        ],
+        "Recuo da guarnição" => [
+            "Casing reveal",
+            "Retranqueo del tapajuntas",
+            "Retrait du chambranle",
+            "Відступ лиштви",
+        ],
+        "Profundidade do batente" => [
+            "Frame depth",
+            "Profundidad del marco",
+            "Profondeur du bâti",
+            "Глибина коробки",
+        ],
+        "Aumentos de batente" => [
+            "Jamb extensions",
+            "Tapetas de ampliación",
+            "Fourrures d'ébrasement",
+            "Добори",
+        ],
+        "Incluir vãos sem porta" => [
+            "Doorways with no door too",
+            "Incluir vanos sin puerta",
+            "Inclure les baies sans porte",
+            "Також прорізи без дверей",
+        ],
+        "{} porta|{} portas" => [
+            "{} door|{} doors",
+            "{} puerta|{} puertas",
+            "{} porte|{} portes",
+            "{} двері|{} двері|{} дверей",
+        ],
+        "Guarnições: {} de {} cm." => [
+            "Casings: {} of {} cm.",
+            "Tapajuntas: {} de {} cm.",
+            "Chambranles : {} de {} cm.",
+            "Лиштви: {} по {} см.",
+        ],
+        "Aumentos de batente de {} cm: {} de {} cm." => [
+            "Jamb extensions {} cm wide: {} of {} cm.",
+            "Tapetas de {} cm: {} de {} cm.",
+            "Fourrures de {} cm : {} de {} cm.",
+            "Добори {} см: {} по {} см.",
+        ],
+        "Peça de {} cm maior que a barra: compre barras mais longas." => [
+            "A {} cm piece is longer than the length sold: buy longer lengths.",
+            "Pieza de {} cm más larga que la barra: compre barras más largas.",
+            "Pièce de {} cm plus longue que la barre : achetez des barres plus longues.",
+            "Деталь {} см довша за планку: купіть довші планки.",
+        ],
+        "Vão" => ["Opening", "Vano", "Baie", "Проріз"],
+        "Lados" => ["Sides", "Lados", "Côtés", "Сторони"],
+        "Aumento" => ["Extension", "Tapeta", "Fourrure", "Добір"],
+        "Cada lado da parede com um cômodo desenhado leva guarnição; o aumento de batente cobre o que a parede tem além do batente." => {
+            [
+                "Each side of the wall with a room drawn on it gets a casing; the jamb extension covers the wall beyond the frame.",
+                "Cada lado de la pared con una habitación dibujada lleva tapajuntas; la tapeta cubre lo que la pared tiene más allá del marco.",
+                "Chaque côté du mur où une pièce est dessinée reçoit un chambranle ; la fourrure couvre ce que le mur a au-delà du bâti.",
+                "Кожен бік стіни з намальованим приміщенням отримує лиштву; добір закриває частину стіни за коробкою.",
+            ]
+        }
+        "Guarnições de {} cm" => [
+            "Casings, {} cm lengths",
+            "Tapajuntas de {} cm",
+            "Chambranles de {} cm",
+            "Лиштви по {} см",
+        ],
+        "Aumentos de batente de {} × {} cm" => [
+            "Jamb extensions {} × {} cm",
+            "Tapetas de {} × {} cm",
+            "Fourrures de {} × {} cm",
+            "Добори {} × {} см",
+        ],
         // The skirting tab.
         "Rodapé" => ["Skirting", "Zócalo", "Plinthes", "Плінтус"],
         "Nenhum rodapé para calcular: marque os cômodos acima." => [

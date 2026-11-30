@@ -73,6 +73,16 @@ All notable changes to this project are documented here. The format follows
   room serving another. Fitted systems get their inside and outside corners, connectors,
   left and right end caps and clips; mitred ones the extra stock of every outside corner cut
   at 45° and cartridges of adhesive. The editor saves the shopping list as CSV.
+- Door trim: `quantities` with `what=door_trim` and the "Guarnições e batentes" tab of
+  "Quantitativos…" count, for every door of the rooms (each once), a casing on each side of
+  the wall that has a room drawn on it — two legs and a head, mitred or with the head across
+  the legs, standing a small reveal off the frame — and, where the wall is deeper than the
+  door frame (7 cm by default), jamb extensions ripped to the width it lacks from the
+  narrowest board that covers it (10, 15 or 20 cm by default; boards side by side past the
+  widest). Casings and extensions are cut from their lengths (2.2 m by default) with the
+  heads from the legs' offcuts where they fit, and a piece longer than the length sold is
+  said. Doorways with no door are trimmed too when asked. The editor saves the shopping list
+  as CSV.
 
 ### Changed
 

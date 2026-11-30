@@ -133,6 +133,29 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Die Abhängung wächst bei Einbauspots (7 cm) oder Panels (6 cm). Die Bahnen laufen in der Richtung mit den wenigsten Nähten."
         }
         "Lista salva em {}" => "Liste gespeichert unter {}",
+        "Guarnições e batentes" => "Türverkleidung und Futter",
+        "Nenhuma porta nos cômodos marcados." => "Keine Türen in den angekreuzten Räumen.",
+        "Canto da guarnição" => "Ecken der Bekleidung",
+        "Cortado a 45°" => "Auf Gehrung (45°)",
+        "Travessa sobre os montantes" => "Querstück auf den Seitenteilen",
+        "Recuo da guarnição" => "Rücksprung der Bekleidung",
+        "Profundidade do batente" => "Zargentiefe",
+        "Aumentos de batente" => "Futterverbreiterungen",
+        "Incluir vãos sem porta" => "Auch Öffnungen ohne Tür",
+        "{} porta|{} portas" => "{} Tür|{} Türen",
+        "Guarnições: {} de {} cm." => "Bekleidungen: {} à {} cm.",
+        "Aumentos de batente de {} cm: {} de {} cm." => "Futterbretter {} cm: {} à {} cm.",
+        "Peça de {} cm maior que a barra: compre barras mais longas." => {
+            "Teil von {} cm länger als die Stange: längere Stangen kaufen."
+        }
+        "Vão" => "Öffnung",
+        "Lados" => "Seiten",
+        "Aumento" => "Futter",
+        "Cada lado da parede com um cômodo desenhado leva guarnição; o aumento de batente cobre o que a parede tem além do batente." => {
+            "Jede Wandseite mit gezeichnetem Raum bekommt eine Bekleidung; das Futter deckt die Wand jenseits der Zarge."
+        }
+        "Guarnições de {} cm" => "Bekleidungen à {} cm",
+        "Aumentos de batente de {} × {} cm" => "Futterbretter {} × {} cm",
         "Rodapé" => "Sockelleiste",
         "Nenhum rodapé para calcular: marque os cômodos acima." => {
             "Keine Sockelleiste zu berechnen: Räume oben ankreuzen."

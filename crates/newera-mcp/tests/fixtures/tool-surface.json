@@ -4852,12 +4852,12 @@
       "readOnlyHint": true,
       "title": "Count wallpaper"
     },
-    "description": "Material estimate: what to buy for rooms and how to cut it; the reply's fields are in the output schema. wallpaper: rolls, strips cut to each wall's height plus trim, short pieces round doors and windows from offcuts, none behind built-ins or on the splashback, the pattern matched. stretch_ceiling: film panels for the fewest seams, profile bars, corners, fasteners, a platform per ceiling light, pipe bypasses, the drop recessed lights need. tiles: floor and wall tiles laid straight, running or diagonal from the start that saves most, cuts from offcuts, walls by room, none under a bath or built-ins, plus adhesive, grout, spacers and waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, round doorway reveals, joints hidden; fitted (corners, connectors, end caps) or mitred. cuts=true lists every piece. cut_list counts the joinery's boards.",
+    "description": "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels with the fewest seams, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. cuts=true lists every piece. cut_list counts the joinery's boards.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "bar_length": {
-          "description": "For `stretch_ceiling` and `skirting`: profile or board length cm (default 250)",
+          "description": "For `stretch_ceiling`, `skirting` and `door_trim`: length sold cm (default 250; 220 for door trim)",
           "type": "number"
         },
         "behind_bath": {
@@ -4895,7 +4895,7 @@
           "type": "string"
         },
         "casing": {
-          "description": "For `skirting`: door casing width cm (default 7; 0 to the jamb)",
+          "description": "For `skirting` and `door_trim`: door casing width cm (default 7; for skirting 0 runs it to the jamb)",
           "type": "number"
         },
         "cuts": {
@@ -4905,6 +4905,13 @@
         "drop": {
           "description": "For `wallpaper`: pattern shift from one strip to the next cm: 0 straight, half the repeat for a half-drop",
           "type": "number"
+        },
+        "extension_widths": {
+          "description": "For `door_trim`: extension board widths cm (default 10, 15, 20)",
+          "items": {
+            "type": "number"
+          },
+          "type": "array"
         },
         "film_width": {
           "description": "For `stretch_ceiling`: widest film in one piece cm (default 320)",
@@ -4919,6 +4926,10 @@
           "minItems": 2,
           "type": "array"
         },
+        "frame_depth": {
+          "description": "For `door_trim`: door frame depth cm (default 7)",
+          "type": "number"
+        },
         "from": {
           "description": "For `wallpaper`: paper from this height up cm, above a dado",
           "type": "number"
@@ -4926,6 +4937,10 @@
         "joint": {
           "description": "For `tiles`: joint mm (default 2)",
           "type": "number"
+        },
+        "passages": {
+          "description": "For `door_trim`: doorways with no door too (default false)",
+          "type": "boolean"
         },
         "repeat": {
           "description": "For `wallpaper`: pattern repeat cm; 0 or none for no pattern to match",
@@ -5015,12 +5030,13 @@
           "type": "array"
         },
         "what": {
-          "description": "`wallpaper` (default): rolls of paper. `stretch_ceiling`: film, perimeter profile and light platforms. `tiles`: floor and wall tiles, adhesive, grout, waterproofing. `skirting`: boards, corners, connectors, end caps",
+          "description": "`wallpaper` (default), `stretch_ceiling`, `tiles`, `skirting` or `door_trim`",
           "enum": [
             "wallpaper",
             "stretch_ceiling",
             "tiles",
-            "skirting"
+            "skirting",
+            "door_trim"
           ],
           "type": "string"
         }
@@ -5048,6 +5064,9 @@
         "caps": {
           "type": "array"
         },
+        "casings": {
+          "type": "array"
+        },
         "ceilings": {
           "type": "array"
         },
@@ -5055,6 +5074,12 @@
           "type": "array"
         },
         "cuts": {
+          "type": "array"
+        },
+        "doors": {
+          "type": "array"
+        },
+        "extensions": {
           "type": "array"
         },
         "faces": {
@@ -5134,6 +5159,9 @@
         },
         "system": {
           "type": "string"
+        },
+        "too_long": {
+          "type": "array"
         },
         "tubes": {
           "type": "integer"

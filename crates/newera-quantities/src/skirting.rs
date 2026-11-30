@@ -28,8 +28,6 @@ use crate::faces::{
 };
 use crate::wallpaper::EstimateError;
 
-/// Offcuts shorter than this are thrown away, cm.
-const KEEP: f64 = 10.0;
 /// A joint goes at least this far inside what hides it, cm: a connector is
 /// a few centimetres wide.
 const MARGIN: f64 = 3.0;
@@ -313,7 +311,16 @@ pub fn skirting(
             from = cut;
         }
     }
-    let (pieces, bars) = cut_bars(&pieces_needed, spec.bar_length, spec.kerf);
+    let (cuts, bars) = crate::stock::cut(&pieces_needed, spec.bar_length, spec.kerf);
+    let pieces = cuts
+        .into_iter()
+        .map(|c| BarPiece {
+            room: c.owner,
+            bar: c.bar,
+            at: c.at,
+            length: c.length,
+        })
+        .collect();
     let total: f64 = runs.iter().map(|r| r.length).sum();
     let need: f64 = runs.iter().map(|r| r.need).sum();
     let mut caps = [0, 0];
@@ -801,55 +808,6 @@ fn joints(need: f64, bar: f64, hide: &[(f64, f64)]) -> Vec<(f64, bool)> {
         s = at;
     }
     out
-}
-
-/// Cuts the pieces from boards, longest first, each from the offcut that
-/// fits it best and a new board only when none does. Gives the pieces and
-/// the boards used.
-fn cut_bars(pieces: &[(RoomId, f64)], bar: f64, kerf: f64) -> (Vec<BarPiece>, usize) {
-    let mut order: Vec<&(RoomId, f64)> = pieces.iter().filter(|p| p.1 > 1e-3).collect();
-    order.sort_by(|a, b| b.1.total_cmp(&a.1));
-    // (board, where what is left on it starts)
-    let mut free: Vec<(usize, f64)> = Vec::new();
-    let mut out = Vec::new();
-    let mut bars = 0;
-    for &&(room, len) in &order {
-        // A whole board needs no cut.
-        let takes = |at: f64| {
-            if at < 1e-9 && len >= bar - 1e-6 {
-                len
-            } else {
-                len + kerf
-            }
-        };
-        let fit = free
-            .iter()
-            .enumerate()
-            .filter(|(_, f)| bar - f.1 >= takes(f.1) - 1e-6)
-            .min_by(|a, b| (bar - a.1.1).total_cmp(&(bar - b.1.1)))
-            .map(|(k, _)| k);
-        let k = if let Some(k) = fit {
-            k
-        } else {
-            free.push((bars, 0.0));
-            bars += 1;
-            free.len() - 1
-        };
-        let (index, at) = free[k];
-        out.push(BarPiece {
-            room,
-            bar: index,
-            at: (at * 10.0).round() / 10.0,
-            length: (len * 10.0).round() / 10.0,
-        });
-        let used = at + takes(at);
-        if bar - used >= KEEP {
-            free[k].1 = used;
-        } else {
-            free.remove(k);
-        }
-    }
-    (out, bars)
 }
 
 #[cfg(test)]

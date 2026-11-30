@@ -80,6 +80,7 @@
     ["stretch ceiling film and profile for a room", "quantities"],
     ["how many floor tiles and grout for the bathroom", "quantities"],
     ["how many skirting boards and corners for the bedroom", "quantities"],
+    ["door casings and jamb extensions", "quantities"],
     ["measure distance", "measure"],
     ["free space around a piece", "measure"],
     ["accept finding as correct", "accept"],
