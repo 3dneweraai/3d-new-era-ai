@@ -81,6 +81,7 @@
     ["how many floor tiles and grout for the bathroom", "quantities"],
     ["how many skirting boards and corners for the bedroom", "quantities"],
     ["door casings and jamb extensions", "quantities"],
+    ["curtain rods and fabric for the windows", "quantities"],
     ["measure distance", "measure"],
     ["free space around a piece", "measure"],
     ["accept finding as correct", "accept"],

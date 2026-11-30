@@ -658,6 +658,17 @@ fn door_trim() {
     });
 }
 
+/// The curtains of the apartment's windows, with blinds too.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn curtains() {
+    let document = SharedDocument::new(Document::new(apartment()));
+    render("curtains", document, |app| {
+        crate::estimate::open(app, crate::estimate::Tab::Curtains);
+        app.estimate.as_mut().unwrap().curtains.spec.blinds = true;
+    });
+}
+
 /// The tiles of a bathroom with a bath and a kitchen with cabinets: floors,
 /// walls by room, materials and waterproofing.
 #[test]

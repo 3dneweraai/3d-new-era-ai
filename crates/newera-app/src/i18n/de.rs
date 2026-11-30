@@ -156,6 +156,38 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         }
         "Guarnições de {} cm" => "Bekleidungen à {} cm",
         "Aumentos de batente de {} × {} cm" => "Futterbretter {} × {} cm",
+        "Cortinas e persianas" => "Vorhänge und Rollos",
+        "Nenhuma janela nos cômodos marcados." => "Keine Fenster in den angekreuzten Räumen.",
+        "Varão de {} cm" => "Gardinenstange {} cm",
+        "Suportes do varão" => "Stangenhalter",
+        "Tecido da cortina" => "Vorhangstoff",
+        "Voal" => "Gardine",
+        "Fita franzidora" => "Faltenband",
+        "Ganchos" => "Haken",
+        "Persiana {} × {} cm" => "Rollo {} × {} cm",
+        "franzido" => "Raffung",
+        "Cortinas" => "Vorhänge",
+        "Persianas" => "Rollos",
+        "Varão" => "Stange",
+        "No teto" => "An der Decke",
+        "Acima da janela" => "Über dem Fenster",
+        "passa" => "Überstand",
+        "Cortina até" => "Vorhänge bis",
+        "O piso" => "Zum Boden",
+        "Abaixo do peitoril" => "Unter die Fensterbank",
+        "Persiana sobre o vão" => "Rollo über die Öffnung",
+        "{} janela|{} janelas" => "{} Fenster|{} Fenster",
+        "Varões: {}; {} suportes." => "Stangen: {}; {} Halter.",
+        "Tecido: {} m de cortina, {} m de voal. Fita: {} m, {} ganchos." => {
+            "Stoff: {} m Vorhang, {} m Gardine. Band: {} m, {} Haken."
+        }
+        "Persianas: {}." => "Rollos: {}.",
+        "Queda" => "Fallhöhe",
+        "Cortina" => "Vorhang",
+        "Persiana" => "Rollo",
+        "O varão passa da janela dos dois lados, sem passar da parede. Tecido mais largo que a queda é cortado no comprimento, como o voal; o mais estreito, em panos da altura, com barra e bainha." => {
+            "Die Stange reicht auf beiden Seiten über das Fenster, aber nicht über die Wand. Stoff, der breiter als die Fallhöhe ist, wird längs geschnitten wie Gardinen; schmalerer in Bahnen der Höhe, mit Kopf und Saum."
+        }
         "Rodapé" => "Sockelleiste",
         "Nenhum rodapé para calcular: marque os cômodos acima." => {
             "Keine Sockelleiste zu berechnen: Räume oben ankreuzen."

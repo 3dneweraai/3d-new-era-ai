@@ -12,6 +12,7 @@ mod camera_control;
 mod cutlist;
 mod dialogs;
 mod doortrim;
+mod drapes;
 mod ergonomics;
 mod estimate;
 mod files;

@@ -1,6 +1,6 @@
 //! "Quantitativos": every count of what to buy, in one window. Each tab is
 //! one count read from the plan — the wallpaper the rooms take, their
-//! stretch ceilings, tiles, skirting and door trim, the boards
+//! stretch ceilings, tiles, skirting, door trim, curtains and blinds, the boards
 //! the joinery is cut from, the points and lines of the electrical and
 //! plumbing projects — so that what a home takes is found in one place,
 //! whichever count is asked for.
@@ -25,6 +25,8 @@ pub(crate) enum Tab {
     Skirting,
     /// Door casings and jamb extensions.
     DoorTrim,
+    /// Rods, curtains, sheers and blinds for the windows.
+    Curtains,
     /// The joinery's boards: the cut list.
     Joinery,
     /// Points and lines of the electrical and plumbing projects.
@@ -32,12 +34,13 @@ pub(crate) enum Tab {
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Wallpaper,
         Self::Ceiling,
         Self::Tiles,
         Self::Skirting,
         Self::DoorTrim,
+        Self::Curtains,
         Self::Joinery,
         Self::Installations,
     ];
@@ -50,6 +53,7 @@ impl Tab {
             Self::Tiles => crate::i18n::tr("Pisos e azulejos"),
             Self::Skirting => crate::i18n::tr("Rodapé"),
             Self::DoorTrim => crate::i18n::tr("Guarnições e batentes"),
+            Self::Curtains => crate::i18n::tr("Cortinas e persianas"),
             Self::Joinery => crate::i18n::tr("Marcenaria"),
             Self::Installations => crate::i18n::tr("Instalações"),
         }
@@ -65,6 +69,7 @@ pub(crate) struct EstimateWindow {
     pub(crate) tiles: crate::tiling::TilesTab,
     pub(crate) skirting: crate::skirting::SkirtingTab,
     pub(crate) door_trim: crate::doortrim::DoorTrimTab,
+    pub(crate) curtains: crate::drapes::CurtainsTab,
     pub(crate) cut_list: CutListWindow,
 }
 
@@ -83,6 +88,7 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
         tiles,
         skirting: crate::skirting::SkirtingTab::default(),
         door_trim: crate::doortrim::DoorTrimTab::default(),
+        curtains: crate::drapes::CurtainsTab::default(),
         cut_list: CutListWindow::default(),
     });
 }
@@ -97,6 +103,7 @@ pub(crate) fn forget_rooms(app: &mut NewEraApp) {
         window.tiles.forget();
         window.skirting.forget();
         window.door_trim.forget();
+        window.curtains.forget();
     }
 }
 
@@ -111,6 +118,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     let mut save_tiles = false;
     let mut save_skirting = false;
     let mut save_door_trim = false;
+    let mut save_curtains = false;
     let mut save_cut_list = None;
     egui::Window::new(format!(
         "{} {}",
@@ -144,6 +152,9 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
             Tab::DoorTrim => {
                 save_door_trim = crate::doortrim::body(app, ui, &mut window.door_trim);
             }
+            Tab::Curtains => {
+                save_curtains = crate::drapes::body(app, ui, &mut window.curtains);
+            }
             Tab::Joinery => save_cut_list = crate::cutlist::body(app, ui, &mut window.cut_list),
             Tab::Installations => installations(app, ui),
         }
@@ -162,6 +173,9 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     }
     if save_door_trim {
         crate::doortrim::export(app, &mut window.door_trim);
+    }
+    if save_curtains {
+        crate::drapes::export(app, &mut window.curtains);
     }
     if let Some(format) = save_cut_list {
         crate::cutlist::export(app, &mut window.cut_list, format);

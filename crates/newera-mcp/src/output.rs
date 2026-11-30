@@ -825,7 +825,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "what",
                     text(
-                        "What was counted: wallpaper, stretch_ceiling, tiles, skirting or door_trim",
+                        "What was counted: wallpaper, stretch_ceiling, tiles, skirting, door_trim or curtains",
                     ),
                 ),
                 ("roll", list("Roll [width, length] cm")),
@@ -906,6 +906,22 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "too_long",
                     list("door_trim: pieces longer than the length sold: [door, cm]"),
+                ),
+                (
+                    "windows",
+                    list(
+                        "curtains: [window, room, wall, [w, sill, top] cm, [rod, rod bought] cm, drop cm, curtain [panels, panel cm]|null, blind [w, h]|null]",
+                    ),
+                ),
+                ("rods", list("curtains: rods by length [cm, count]")),
+                ("curtain_m", num("curtains: curtain fabric, m")),
+                ("sheer_m", num("curtains: sheer fabric, m")),
+                ("tape_m", num("curtains: heading tape, m")),
+                ("hooks", int("curtains: hooks")),
+                ("brackets", int("curtains: rod brackets")),
+                (
+                    "blinds",
+                    list("curtains: blinds by size [[w, h] cm, count]"),
                 ),
                 (
                     "runs",

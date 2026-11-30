@@ -227,7 +227,9 @@ fotos com path tracing. Todas as imagens saíram do próprio editor.
   vãos sem porta, com as junções atrás dos móveis e os cantos, conectores e terminais do
   sistema de encaixe ou os cortes a 45° e a cola do colado; e guarnições e batentes: as
   guarnições de cada lado de cada porta e os aumentos de batente onde a parede é mais funda
-  que o batente.
+  que o batente; e cortinas e persianas: o varão passando da janela (nunca da parede), o
+  tecido da cortina e do voal pelo franzido e pela largura do tecido, fita franzidora,
+  ganchos e a persiana na medida do vão.
 - **Conferido para quem vai morar.** Revisão de ergonomia (circulação, camas e banheiros
   por pessoa, triângulo da cozinha, giro de cadeira de rodas) e lux por cômodo por
   fotometria, cada achado ligado à [norma de origem](docs/STANDARDS.md) e com a correção

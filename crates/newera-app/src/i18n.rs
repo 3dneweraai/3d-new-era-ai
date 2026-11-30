@@ -852,6 +852,117 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Liste enregistrée dans {}",
             "Список збережено в {}",
         ],
+        // The curtains tab.
+        "Cortinas e persianas" => [
+            "Curtains and blinds",
+            "Cortinas y persianas",
+            "Rideaux et stores",
+            "Штори й жалюзі",
+        ],
+        "Nenhuma janela nos cômodos marcados." => [
+            "No windows in the rooms ticked.",
+            "No hay ventanas en las habitaciones marcadas.",
+            "Aucune fenêtre dans les pièces cochées.",
+            "У позначених приміщеннях немає вікон.",
+        ],
+        "Varão de {} cm" => [
+            "Curtain rod {} cm",
+            "Barra de {} cm",
+            "Tringle de {} cm",
+            "Карниз {} см",
+        ],
+        "Suportes do varão" => [
+            "Rod brackets",
+            "Soportes de la barra",
+            "Supports de tringle",
+            "Кронштейни карниза",
+        ],
+        "Tecido da cortina" => [
+            "Curtain fabric",
+            "Tela de la cortina",
+            "Tissu des rideaux",
+            "Тканина штор",
+        ],
+        "Voal" => ["Sheer", "Visillo", "Voilage", "Тюль"],
+        "Fita franzidora" => [
+            "Heading tape",
+            "Cinta fruncidora",
+            "Ruban fronceur",
+            "Шторна стрічка",
+        ],
+        "Ganchos" => ["Hooks", "Ganchos", "Crochets", "Гачки"],
+        "Persiana {} × {} cm" => [
+            "Blind {} × {} cm",
+            "Persiana de {} × {} cm",
+            "Store {} × {} cm",
+            "Жалюзі {} × {} см",
+        ],
+        "franzido" => ["fullness", "frunce", "ampleur", "збирання"],
+        "Cortinas" => ["Curtains", "Cortinas", "Rideaux", "Штори"],
+        "Persianas" => ["Blinds", "Persianas", "Stores", "Жалюзі"],
+        "Varão" => ["Rod", "Barra", "Tringle", "Карниз"],
+        "No teto" => ["On the ceiling", "En el techo", "Au plafond", "На стелі"],
+        "Acima da janela" => [
+            "Above the window",
+            "Encima de la ventana",
+            "Au-dessus de la fenêtre",
+            "Над вікном",
+        ],
+        "passa" => ["past it by", "sobresale", "dépasse de", "виступає на"],
+        "Cortina até" => [
+            "Curtains down to",
+            "Cortinas hasta",
+            "Rideaux jusqu'à",
+            "Штори до",
+        ],
+        "O piso" => ["The floor", "El suelo", "Le sol", "Підлоги"],
+        "Abaixo do peitoril" => [
+            "Below the sill",
+            "Debajo del alféizar",
+            "Sous l'appui",
+            "Нижче підвіконня",
+        ],
+        "Persiana sobre o vão" => [
+            "Blind over the opening",
+            "Persiana sobre el vano",
+            "Store sur la baie",
+            "Жалюзі заходять на проріз",
+        ],
+        "{} janela|{} janelas" => [
+            "{} window|{} windows",
+            "{} ventana|{} ventanas",
+            "{} fenêtre|{} fenêtres",
+            "{} вікно|{} вікна|{} вікон",
+        ],
+        "Varões: {}; {} suportes." => [
+            "Rods: {}; {} brackets.",
+            "Barras: {}; {} soportes.",
+            "Tringles : {} ; {} supports.",
+            "Карнизи: {}; {} кронштейнів.",
+        ],
+        "Tecido: {} m de cortina, {} m de voal. Fita: {} m, {} ganchos." => [
+            "Fabric: {} m of curtain, {} m of sheer. Tape: {} m, {} hooks.",
+            "Tela: {} m de cortina, {} m de visillo. Cinta: {} m, {} ganchos.",
+            "Tissu : {} m de rideau, {} m de voilage. Ruban : {} m, {} crochets.",
+            "Тканина: {} м штор, {} м тюлю. Стрічка: {} м, {} гачків.",
+        ],
+        "Persianas: {}." => [
+            "Blinds: {}.",
+            "Persianas: {}.",
+            "Stores : {}.",
+            "Жалюзі: {}.",
+        ],
+        "Queda" => ["Drop", "Caída", "Hauteur", "Висота"],
+        "Cortina" => ["Curtain", "Cortina", "Rideau", "Штора"],
+        "Persiana" => ["Blind", "Persiana", "Store", "Жалюзі"],
+        "O varão passa da janela dos dois lados, sem passar da parede. Tecido mais largo que a queda é cortado no comprimento, como o voal; o mais estreito, em panos da altura, com barra e bainha." => {
+            [
+                "The rod runs past the window on both sides, but not past the wall. Fabric wider than the drop is cut along its length, like sheers; narrower fabric in widths of the drop, with header and hem.",
+                "La barra sobresale de la ventana por ambos lados, sin pasar de la pared. La tela más ancha que la caída se corta a lo largo, como el visillo; la más estrecha, en paños de la altura, con dobladillo.",
+                "La tringle dépasse la fenêtre des deux côtés, sans dépasser le mur. Un tissu plus large que la hauteur se coupe dans la longueur, comme le voilage ; un plus étroit, en lés de la hauteur, avec tête et ourlet.",
+                "Карниз виходить за вікно з обох боків, але не за стіну. Тканину, ширшу за висоту, кроять уздовж, як тюль; вужчу — полотнищами на висоту, з припусками на верх і низ.",
+            ]
+        }
         // The door trim tab.
         "Guarnições e batentes" => [
             "Door trim",

@@ -4852,7 +4852,7 @@
       "readOnlyHint": true,
       "title": "Count wallpaper"
     },
-    "description": "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels with the fewest seams, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. cuts=true lists every piece. cut_list counts the joinery's boards.",
+    "description": "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels with the fewest seams, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. curtains: rods, fabric, blinds per window. cuts=true lists every piece. cut_list counts the joinery's boards.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -4873,7 +4873,7 @@
           "type": "number"
         },
         "below_slab": {
-          "description": "For `stretch_ceiling`: least drop below the slab cm (default 5; more where recessed lights need it)",
+          "description": "For `stretch_ceiling`: least drop below the slab cm (default 5)",
           "type": "number"
         },
         "board": {
@@ -4895,16 +4895,31 @@
           "type": "string"
         },
         "casing": {
-          "description": "For `skirting` and `door_trim`: door casing width cm (default 7; for skirting 0 runs it to the jamb)",
+          "description": "For `skirting` and `door_trim`: door casing width cm (default 7)",
           "type": "number"
         },
         "cuts": {
           "description": "Also give every piece: wallpaper by roll and strip, profile and skirting by bar",
           "type": "boolean"
         },
+        "dress": {
+          "description": "For `curtains`: of curtains, sheers, blinds (default the first two)",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "drop": {
-          "description": "For `wallpaper`: pattern shift from one strip to the next cm: 0 straight, half the repeat for a half-drop",
+          "description": "For `wallpaper`: pattern shift between strips cm (half the repeat for a half-drop)",
           "type": "number"
+        },
+        "drop_to": {
+          "description": "For `curtains`: to the floor (default) or sill",
+          "enum": [
+            "floor",
+            "sill"
+          ],
+          "type": "string"
         },
         "extension_widths": {
           "description": "For `door_trim`: extension board widths cm (default 10, 15, 20)",
@@ -4950,6 +4965,14 @@
           "description": "For `tiles`: tiles bought for breakage % (default 5)",
           "type": "number"
         },
+        "rod_at": {
+          "description": "For `curtains`: rod on the ceiling (default) or window",
+          "enum": [
+            "ceiling",
+            "window"
+          ],
+          "type": "string"
+        },
         "roll": {
           "description": "For `wallpaper`: roll [width, length] cm (default 52×1000 in Brazil, else 53×1005)",
           "items": {
@@ -4960,7 +4983,7 @@
           "type": "array"
         },
         "rooms": {
-          "description": "Room ids, counted together so offcuts serve every room (default: the current storey's rooms but wet and outdoor ones for wallpaper, outdoor ones for ceilings)",
+          "description": "Room ids, counted together (default: the storey's rooms each count usually takes)",
           "items": {
             "type": "string"
           },
@@ -5006,7 +5029,7 @@
           "type": "number"
         },
         "trim": {
-          "description": "For `wallpaper`: allowance at the top and the bottom of every piece cm (default 5)",
+          "description": "For `wallpaper`: allowance at each end of a piece cm (default 5)",
           "type": "number"
         },
         "wall_tile": {
@@ -5030,13 +5053,14 @@
           "type": "array"
         },
         "what": {
-          "description": "`wallpaper` (default), `stretch_ceiling`, `tiles`, `skirting` or `door_trim`",
+          "description": "`wallpaper` (default), `stretch_ceiling`, `tiles`, `skirting`, `door_trim` or `curtains`",
           "enum": [
             "wallpaper",
             "stretch_ceiling",
             "tiles",
             "skirting",
-            "door_trim"
+            "door_trim",
+            "curtains"
           ],
           "type": "string"
         }
@@ -5061,6 +5085,12 @@
         "bars_at_least": {
           "type": "integer"
         },
+        "blinds": {
+          "type": "array"
+        },
+        "brackets": {
+          "type": "integer"
+        },
         "caps": {
           "type": "array"
         },
@@ -5072,6 +5102,9 @@
         },
         "corners": {
           "type": "array"
+        },
+        "curtain_m": {
+          "type": "number"
         },
         "cuts": {
           "type": "array"
@@ -5103,6 +5136,9 @@
         "hidden": {
           "type": "array"
         },
+        "hooks": {
+          "type": "integer"
+        },
         "joints": {
           "type": "array"
         },
@@ -5127,6 +5163,9 @@
         "platforms": {
           "type": "array"
         },
+        "rods": {
+          "type": "array"
+        },
         "roll": {
           "type": "array"
         },
@@ -5145,6 +5184,9 @@
         "seams_m": {
           "type": "number"
         },
+        "sheer_m": {
+          "type": "number"
+        },
         "skipped": {
           "type": "array"
         },
@@ -5159,6 +5201,9 @@
         },
         "system": {
           "type": "string"
+        },
+        "tape_m": {
+          "type": "number"
         },
         "too_long": {
           "type": "array"
@@ -5177,6 +5222,9 @@
         },
         "what": {
           "type": "string"
+        },
+        "windows": {
+          "type": "array"
         }
       },
       "required": [

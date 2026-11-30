@@ -1077,6 +1077,39 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "{} caixa|{} caixas" => "{} коробка|{} коробки|{} коробок",
         "{} saco|{} sacos" => "{} мешок|{} мешка|{} мешков",
         "{} embalagem|{} embalagens" => "{} упаковка|{} упаковки|{} упаковок",
+        // The curtains tab.
+        "Cortinas e persianas" => "Шторы и жалюзи",
+        "Nenhuma janela nos cômodos marcados." => "В отмеченных помещениях нет окон.",
+        "Varão de {} cm" => "Карниз {} см",
+        "Suportes do varão" => "Кронштейны карниза",
+        "Tecido da cortina" => "Ткань штор",
+        "Voal" => "Тюль",
+        "Fita franzidora" => "Шторная лента",
+        "Ganchos" => "Крючки",
+        "Persiana {} × {} cm" => "Жалюзи {} × {} см",
+        "franzido" => "сборка",
+        "Cortinas" => "Шторы",
+        "Persianas" => "Жалюзи",
+        "Varão" => "Карниз",
+        "No teto" => "На потолке",
+        "Acima da janela" => "Над окном",
+        "passa" => "выступ",
+        "Cortina até" => "Шторы до",
+        "O piso" => "Пола",
+        "Abaixo do peitoril" => "Ниже подоконника",
+        "Persiana sobre o vão" => "Жалюзи заходят на проём",
+        "{} janela|{} janelas" => "{} окно|{} окна|{} окон",
+        "Varões: {}; {} suportes." => "Карнизы: {}; {} кронштейнов.",
+        "Tecido: {} m de cortina, {} m de voal. Fita: {} m, {} ganchos." => {
+            "Ткань: {} м штор, {} м тюля. Лента: {} м, {} крючков."
+        }
+        "Persianas: {}." => "Жалюзи: {}.",
+        "Queda" => "Длина",
+        "Cortina" => "Штора",
+        "Persiana" => "Жалюзи",
+        "O varão passa da janela dos dois lados, sem passar da parede. Tecido mais largo que a queda é cortado no comprimento, como o voal; o mais estreito, em panos da altura, com barra e bainha." => {
+            "Карниз выходит за окно с обеих сторон, но не за стену. Ткань шире высоты кроится вдоль, как тюль; более узкая — полотнищами на высоту, с припусками на верх и низ."
+        }
         // The door trim tab.
         "Guarnições e batentes" => "Наличники и доборы",
         "Nenhuma porta nos cômodos marcados." => "В отмеченных помещениях нет дверей.",

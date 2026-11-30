@@ -86,6 +86,15 @@ All notable changes to this project are documented here. The format follows
   heads from the legs' offcuts where they fit, and a piece longer than the length sold is
   said. Doorways with no door are trimmed too when asked. The editor saves the shopping list
   as CSV.
+- Curtains and blinds: `quantities` with `what=curtains` and the "Cortinas e persianas" tab of
+  "Quantitativos…" count, for every window of the rooms, a rod running 15 cm past it each
+  side but never past its wall, fixed to the ceiling or above the window, in the shortest
+  length sold that covers it (made to size past the longest), with a bracket every 150 cm;
+  curtains and a sheer falling to the floor or below the sill, the fabric the rod times the
+  fullness (2 and 2.5 by default) in a pair of panels with side hems — cut along its length
+  when it is as wide as the drop, as sheers are, else in widths of the drop with header and
+  hem —, heading tape and a hook every 10 cm; and, when asked, a blind to each opening, over
+  it with an overlap or inside the reveal. The editor saves the shopping list as CSV.
 
 ### Changed
 
