@@ -38,6 +38,7 @@ pub mod render_web;
 mod screens;
 mod skirting;
 mod stretch;
+mod summary;
 mod tabs;
 mod theme;
 mod tiling;

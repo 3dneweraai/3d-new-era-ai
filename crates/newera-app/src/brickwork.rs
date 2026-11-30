@@ -83,9 +83,9 @@ fn family(name: &str) -> &'static str {
     })
 }
 
-/// The shopping list as CSV: item, quantity, unit.
-fn shopping_csv(est: &MasonryEstimate) -> String {
-    let mut rows: Vec<(String, String, &str)> = Vec::new();
+/// The shopping list: item, quantity, unit.
+pub(crate) fn rows(est: &MasonryEstimate) -> Vec<crate::estimate::Row> {
+    let mut rows: Vec<(String, String, &'static str)> = Vec::new();
     for (unit, _, n) in &est.by_unit {
         rows.push((unit_name(unit.id), n.to_string(), "un"));
     }
@@ -116,17 +116,12 @@ fn shopping_csv(est: &MasonryEstimate) -> String {
             "m",
         ));
     }
-    let quote = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
-    let mut out = String::from("item,qty,unit\n");
-    for (item, qty, unit) in rows {
-        out.push_str(&quote(&item));
-        out.push(',');
-        out.push_str(&quote(&qty));
-        out.push(',');
-        out.push_str(unit);
-        out.push('\n');
-    }
-    out
+    rows
+}
+
+/// The shopping list as CSV: item, quantity, unit.
+fn shopping_csv(est: &MasonryEstimate) -> String {
+    crate::estimate::csv(&rows(est))
 }
 
 /// The tab. True when its button asked for the shopping list, which

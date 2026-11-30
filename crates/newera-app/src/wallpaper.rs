@@ -195,6 +195,21 @@ pub(crate) fn body(app: &NewEraApp, ui: &mut egui::Ui, window: &mut WallpaperTab
     save_plan
 }
 
+/// The shopping list: the rolls, by their size.
+pub(crate) fn rows(est: &Estimate) -> Vec<crate::estimate::Row> {
+    if est.rolls == 0 {
+        return Vec::new();
+    }
+    vec![(
+        crate::i18n::fill(
+            "Papel de parede, rolo de {} × {} cm",
+            &[&num(est.spec.roll_width), &num(est.spec.roll_length)],
+        ),
+        est.rolls.to_string(),
+        "un",
+    )]
+}
+
 /// Saves the cutting plan [`body`] asked for.
 pub(crate) fn export(app: &mut NewEraApp, window: &mut WallpaperTab) {
     if let Ok(est) = window.read(app) {

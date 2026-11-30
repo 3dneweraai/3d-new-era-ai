@@ -852,6 +852,32 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Liste enregistrée dans {}",
             "Список збережено в {}",
         ],
+        // The summary tab.
+        "Resumo" => ["Summary", "Resumen", "Résumé", "Підсумок"],
+        "Papel de parede, rolo de {} × {} cm" => [
+            "Wallpaper, {} × {} cm roll",
+            "Papel pintado, rollo de {} × {} cm",
+            "Papier peint, rouleau de {} × {} cm",
+            "Шпалери, рулон {} × {} см",
+        ],
+        "Cada contagem segue as escolhas e os cômodos marcados na sua aba." => [
+            "Each count follows the choices and the rooms ticked in its own tab.",
+            "Cada cálculo sigue las opciones y las habitaciones marcadas en su pestaña.",
+            "Chaque calcul suit les choix et les pièces cochées dans son onglet.",
+            "Кожен розрахунок іде за налаштуваннями й приміщеннями, позначеними на його вкладці.",
+        ],
+        "Salvar lista completa (CSV)" => [
+            "Save the whole list (CSV)",
+            "Guardar la lista completa (CSV)",
+            "Enregistrer la liste complète (CSV)",
+            "Зберегти повний список (CSV)",
+        ],
+        "Nada para comprar ainda: marque os cômodos nas abas." => [
+            "Nothing to buy yet: tick the rooms in the tabs.",
+            "Nada que comprar todavía: marque las habitaciones en las pestañas.",
+            "Rien à acheter pour l'instant : cochez les pièces dans les onglets.",
+            "Поки нічого купувати: позначте приміщення на вкладках.",
+        ],
         // The masonry tab.
         "Alvenaria" => ["Masonry", "Albañilería", "Maçonnerie", "Кладка"],
         "Nenhuma parede para assentar." => [

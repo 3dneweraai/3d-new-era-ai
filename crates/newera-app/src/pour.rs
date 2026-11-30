@@ -129,9 +129,9 @@ fn element(e: Element) -> &'static str {
     })
 }
 
-/// The shopping list as CSV: item, quantity, unit.
-fn shopping_csv(s: &ScreedEstimate, c: &ConcreteEstimate) -> String {
-    let mut rows: Vec<(String, String, &str)> = Vec::new();
+/// The shopping list: item, quantity, unit.
+pub(crate) fn rows(s: &ScreedEstimate, c: &ConcreteEstimate) -> Vec<crate::estimate::Row> {
+    let mut rows: Vec<(String, String, &'static str)> = Vec::new();
     if s.area > 0.0 {
         match s.spec.mix {
             Mix::Bagged => rows.push((
@@ -184,17 +184,12 @@ fn shopping_csv(s: &ScreedEstimate, c: &ConcreteEstimate) -> String {
             "kg",
         ));
     }
-    let quote = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
-    let mut out = String::from("item,qty,unit\n");
-    for (item, qty, unit) in rows {
-        out.push_str(&quote(&item));
-        out.push(',');
-        out.push_str(&quote(&qty));
-        out.push(',');
-        out.push_str(unit);
-        out.push('\n');
-    }
-    out
+    rows
+}
+
+/// The shopping list as CSV: item, quantity, unit.
+fn shopping_csv(s: &ScreedEstimate, c: &ConcreteEstimate) -> String {
+    crate::estimate::csv(&rows(s, c))
 }
 
 /// The tab. True when its button asked for the shopping list, which

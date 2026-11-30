@@ -108,9 +108,9 @@ fn cm(value: &mut f64, range: std::ops::RangeInclusive<f64>) -> egui::DragValue<
         .max_decimals(1)
 }
 
-/// The shopping list as CSV: item, quantity, unit.
-fn shopping_csv(est: &CurtainEstimate) -> String {
-    let mut rows: Vec<(String, String, &str)> = Vec::new();
+/// The shopping list: item, quantity, unit.
+pub(crate) fn rows(est: &CurtainEstimate) -> Vec<crate::estimate::Row> {
+    let mut rows: Vec<(String, String, &'static str)> = Vec::new();
     for (length, n) in &est.rods {
         rows.push((
             crate::i18n::fill("Varão de {} cm", &[&num(*length)]),
@@ -148,17 +148,12 @@ fn shopping_csv(est: &CurtainEstimate) -> String {
             "un",
         ));
     }
-    let quote = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
-    let mut out = String::from("item,qty,unit\n");
-    for (item, qty, unit) in rows {
-        out.push_str(&quote(&item));
-        out.push(',');
-        out.push_str(&quote(&qty));
-        out.push(',');
-        out.push_str(unit);
-        out.push('\n');
-    }
-    out
+    rows
+}
+
+/// The shopping list as CSV: item, quantity, unit.
+fn shopping_csv(est: &CurtainEstimate) -> String {
+    crate::estimate::csv(&rows(est))
 }
 
 /// The tab. True when its button asked for the shopping list, which

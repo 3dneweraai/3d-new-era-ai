@@ -1077,6 +1077,16 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "{} caixa|{} caixas" => "{} коробка|{} коробки|{} коробок",
         "{} saco|{} sacos" => "{} мешок|{} мешка|{} мешков",
         "{} embalagem|{} embalagens" => "{} упаковка|{} упаковки|{} упаковок",
+        // The summary tab.
+        "Resumo" => "Сводка",
+        "Papel de parede, rolo de {} × {} cm" => "Обои, рулон {} × {} см",
+        "Cada contagem segue as escolhas e os cômodos marcados na sua aba." => {
+            "Каждый расчёт следует настройкам и помещениям, отмеченным на его вкладке."
+        }
+        "Salvar lista completa (CSV)" => "Сохранить полный список (CSV)",
+        "Nada para comprar ainda: marque os cômodos nas abas." => {
+            "Пока нечего покупать: отметьте помещения на вкладках."
+        }
         // The masonry tab.
         "Alvenaria" => "Кладка",
         "Nenhuma parede para assentar." => "Нет стен для кладки.",

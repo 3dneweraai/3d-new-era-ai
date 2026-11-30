@@ -273,6 +273,15 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Paredes pela linha de centro e altura média, menos portas, janelas e vãos. * Parede sem tipo: tijolo cerâmico pela espessura do núcleo, sem o reboco. Vergas e contravergas passam do vão dos dois lados." => {
             "Wände entlang der Achse und mittleren Höhe, abzüglich Türen, Fenster und Öffnungen. * Wand ohne Typ: Ziegel nach Kerndicke, ohne Putz. Stürze und Brüstungsriegel reichen beidseitig über die Öffnung."
         }
+        "Resumo" => "Übersicht",
+        "Papel de parede, rolo de {} × {} cm" => "Tapete, Rolle {} × {} cm",
+        "Cada contagem segue as escolhas e os cômodos marcados na sua aba." => {
+            "Jede Berechnung folgt den Einstellungen und angekreuzten Räumen ihres Reiters."
+        }
+        "Salvar lista completa (CSV)" => "Ganze Liste speichern (CSV)",
+        "Nada para comprar ainda: marque os cômodos nas abas." => {
+            "Noch nichts zu kaufen: Räume in den Reitern ankreuzen."
+        }
         "Rodapé" => "Sockelleiste",
         "Nenhum rodapé para calcular: marque os cômodos acima." => {
             "Keine Sockelleiste zu berechnen: Räume oben ankreuzen."

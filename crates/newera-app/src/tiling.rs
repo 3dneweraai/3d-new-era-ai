@@ -415,9 +415,9 @@ fn result(
     ));
 }
 
-/// The shopping list as CSV: item, quantity, unit.
-fn shopping_csv(est: &TileEstimate) -> String {
-    let mut rows: Vec<(String, String, &str)> = Vec::new();
+/// The shopping list: item, quantity, unit.
+pub(crate) fn rows(est: &TileEstimate) -> Vec<crate::estimate::Row> {
+    let mut rows: Vec<(String, String, &'static str)> = Vec::new();
     let tile = |t: &Totals, l: &Layout, what: &str, rows: &mut Vec<(String, String, &str)>| {
         rows.push((
             format!("{what} {}×{} cm", num(l.tile[0]), num(l.tile[1])),
@@ -460,17 +460,12 @@ fn shopping_csv(est: &TileEstimate) -> String {
             "m²",
         ));
     }
-    let quote = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
-    let mut out = String::from("item,qty,unit\n");
-    for (item, qty, unit) in rows {
-        out.push_str(&quote(&item));
-        out.push(',');
-        out.push_str(&quote(&qty));
-        out.push(',');
-        out.push_str(unit);
-        out.push('\n');
-    }
-    out
+    rows
+}
+
+/// The shopping list as CSV: item, quantity, unit.
+fn shopping_csv(est: &TileEstimate) -> String {
+    crate::estimate::csv(&rows(est))
 }
 
 /// Saves the shopping list [`body`] asked for.

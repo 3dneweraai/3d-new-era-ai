@@ -16,6 +16,8 @@ use crate::wallpaper::WallpaperTab;
 /// A count of the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Tab {
+    /// Every count's shopping list in one.
+    Summary,
     /// Rolls of wallpaper for the rooms.
     Wallpaper,
     /// Film, profile and platforms of stretch ceilings.
@@ -41,7 +43,8 @@ pub(crate) enum Tab {
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 11] = [
+    pub(crate) const ALL: [Self; 12] = [
+        Self::Summary,
         Self::Wallpaper,
         Self::Ceiling,
         Self::Tiles,
@@ -58,6 +61,7 @@ impl Tab {
     /// The tab's name, in the window's language.
     pub(crate) fn label(self) -> &'static str {
         match self {
+            Self::Summary => crate::i18n::tr("Resumo"),
             Self::Wallpaper => crate::i18n::tr("Papel de parede"),
             Self::Ceiling => crate::i18n::tr("Teto tensionado"),
             Self::Tiles => crate::i18n::tr("Pisos e azulejos"),
@@ -115,6 +119,25 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
     });
 }
 
+/// A line of a shopping list: what, how many, in what unit.
+pub(crate) type Row = (String, String, &'static str);
+
+/// A shopping list as CSV: item, quantity, unit, every field but the unit
+/// quoted.
+pub(crate) fn csv(rows: &[Row]) -> String {
+    let quote = |s: &str| format!("\"{}\"", s.replace('"', "\"\""));
+    let mut out = String::from("item,qty,unit\n");
+    for (item, qty, unit) in rows {
+        out.push_str(&quote(item));
+        out.push(',');
+        out.push_str(&quote(qty));
+        out.push(',');
+        out.push_str(unit);
+        out.push('\n');
+    }
+    out
+}
+
 /// Forgets the rooms picked in every tab and the counts made: another
 /// project has replaced the one they belong to, and its rooms may have the
 /// same ids. The choices of paper, film and the rest stay.
@@ -147,6 +170,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     let mut save_paint = false;
     let mut save_pour = false;
     let mut save_masonry = false;
+    let mut save_summary = false;
     let mut save_cut_list = None;
     egui::Window::new(format!(
         "{} {}",
@@ -170,6 +194,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
         });
         ui.separator();
         match window.tab {
+            Tab::Summary => save_summary = crate::summary::body(app, ui, &mut window),
             Tab::Wallpaper => {
                 save_wallpaper = crate::wallpaper::body(app, ui, &mut window.wallpaper);
             }
@@ -219,6 +244,9 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     }
     if save_masonry {
         crate::brickwork::export(app, &mut window.masonry);
+    }
+    if save_summary {
+        crate::summary::export(app, &mut window);
     }
     if let Some(format) = save_cut_list {
         crate::cutlist::export(app, &mut window.cut_list, format);

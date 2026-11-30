@@ -240,7 +240,8 @@ image below came out of the editor. **[See how it was built →](docs/SHOWCASE.m
   screed in bags of ready mix or cement and sand, with its film and edge strip, and the
   concrete of each storey's slab, the columns and footings, with the site mix and the usual
   steel; and masonry: the bricks or blocks of every wall by its construction, their mortar
-  and the lintels over the openings.
+  and the lintels over the openings. A summary tab puts every count's shopping list in one,
+  saved as one CSV.
 - **Checked against the people who live there.** An ergonomics review (circulation, beds
   and bathrooms per person, the kitchen triangle, wheelchair turning space) and lux per
   room by photometry, each finding tied to its [source](docs/STANDARDS.md) and with the

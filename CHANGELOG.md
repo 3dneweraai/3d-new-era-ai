@@ -127,6 +127,10 @@ All notable changes to this project are documented here. The format follows
   every window, 30 cm past each side. Walls of drywall, concrete, glass or wood are not laid
   and their area is given apart. The editor saves the shopping list as CSV. The window's tabs
   wrap onto a second row on a narrow window.
+- "Resumo", the first tab of "Quantitativos…": every count's shopping list in one — the
+  wallpaper rolls, the stretch ceilings, tiles, skirting, door trim, curtains, paint, screed
+  and concrete, and masonry — each made with its own tab's choices and rooms, lines of nought
+  left out, saved as one CSV with the count each line comes from.
 
 ### Changed
 

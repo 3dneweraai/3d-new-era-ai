@@ -711,6 +711,16 @@ fn masonry() {
     });
 }
 
+/// The summary of the apartment: every count's shopping list in one.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn quantities_summary() {
+    let document = SharedDocument::new(Document::new(apartment()));
+    render("quantities-summary", document, |app| {
+        crate::estimate::open(app, crate::estimate::Tab::Summary);
+    });
+}
+
 /// The tiles of a bathroom with a bath and a kitchen with cabinets: floors,
 /// walls by room, materials and waterproofing.
 #[test]
