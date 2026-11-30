@@ -852,6 +852,167 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Liste enregistrée dans {}",
             "Список збережено в {}",
         ],
+        // The screed and concrete tab.
+        "Contrapiso e concreto" => [
+            "Screed and concrete",
+            "Recrecido y hormigón",
+            "Chape et béton",
+            "Стяжка й бетон",
+        ],
+        "Concreto" => ["Concrete", "Hormigón", "Béton", "Бетон"],
+        "Lajes" => ["Slabs", "Losas", "Dalles", "Плити перекриття"],
+        "Pilares e sapatas" => [
+            "Columns and footings",
+            "Pilares y zapatas",
+            "Poteaux et semelles",
+            "Колони й фундаменти",
+        ],
+        "Vigas de concreto" => [
+            "Concrete beams",
+            "Vigas de hormigón",
+            "Poutres en béton",
+            "Бетонні балки",
+        ],
+        "Contrapiso" => ["Screed", "Recrecido", "Chape", "Стяжка"],
+        "Mistura" => ["Mix", "Mezcla", "Mélange", "Суміш"],
+        "Pronta em sacos" => [
+            "Ready mix in bags",
+            "Lista en sacos",
+            "Prêt à l'emploi en sacs",
+            "Готова в мішках",
+        ],
+        "Cimento e areia na obra" => [
+            "Cement and sand on site",
+            "Cemento y arena en obra",
+            "Ciment et sable sur chantier",
+            "Цемент і пісок на місці",
+        ],
+        "Consumo e saco" => [
+            "Use and bag",
+            "Consumo y saco",
+            "Consommation et sac",
+            "Витрата й мішок",
+        ],
+        "Traço e saco de cimento" => [
+            "Mix ratio and cement bag",
+            "Dosificación y saco de cemento",
+            "Dosage et sac de ciment",
+            "Пропорція й мішок цементу",
+        ],
+        "Tela no contrapiso" => [
+            "Mesh in the screed",
+            "Malla en el recrecido",
+            "Treillis dans la chape",
+            "Сітка в стяжці",
+        ],
+        "Laje" => ["Slab", "Losa", "Dalle", "Плита"],
+        "Viga" => ["Beam", "Viga", "Poutre", "Балка"],
+        "Contrapiso pronto, saco de {} kg" => [
+            "Ready screed, {} kg bag",
+            "Recrecido listo, saco de {} kg",
+            "Chape prête, sac de {} kg",
+            "Готова стяжка, мішок {} кг",
+        ],
+        "Cimento, saco de {} kg" => [
+            "Cement, {} kg bag",
+            "Cemento, saco de {} kg",
+            "Ciment, sac de {} kg",
+            "Цемент, мішок {} кг",
+        ],
+        "Areia" => ["Sand", "Arena", "Sable", "Пісок"],
+        "Lona plástica" => [
+            "Plastic film",
+            "Lámina plástica",
+            "Film plastique",
+            "Плівка",
+        ],
+        "Fita de borda" => [
+            "Edge strip",
+            "Banda perimetral",
+            "Bande périphérique",
+            "Демпферна стрічка",
+        ],
+        "Tela" => ["Mesh", "Malla", "Treillis", "Сітка"],
+        "Cimento para concreto, saco de {} kg" => [
+            "Cement for concrete, {} kg bag",
+            "Cemento para hormigón, saco de {} kg",
+            "Ciment pour béton, sac de {} kg",
+            "Цемент для бетону, мішок {} кг",
+        ],
+        "Areia para concreto" => [
+            "Sand for concrete",
+            "Arena para hormigón",
+            "Sable pour béton",
+            "Пісок для бетону",
+        ],
+        "Brita" => ["Gravel", "Grava", "Gravier", "Щебінь"],
+        "Aço (estimativa)" => [
+            "Steel (estimate)",
+            "Acero (estimación)",
+            "Acier (estimation)",
+            "Арматура (оцінка)",
+        ],
+        "Contrapiso: {} m², {} m³" => [
+            "Screed: {} m², {} m³",
+            "Recrecido: {} m², {} m³",
+            "Chape : {} m², {} m³",
+            "Стяжка: {} м², {} м³",
+        ],
+        "Mistura pronta: {} kg, {} sacos de {} kg." => [
+            "Ready mix: {} kg, {} bags of {} kg.",
+            "Mezcla lista: {} kg, {} sacos de {} kg.",
+            "Mélange prêt : {} kg, {} sacs de {} kg.",
+            "Готова суміш: {} кг, {} мішків по {} кг.",
+        ],
+        "Cimento: {} kg, {} sacos de {} kg; areia: {} m³." => [
+            "Cement: {} kg, {} bags of {} kg; sand: {} m³.",
+            "Cemento: {} kg, {} sacos de {} kg; arena: {} m³.",
+            "Ciment : {} kg, {} sacs de {} kg ; sable : {} m³.",
+            "Цемент: {} кг, {} мішків по {} кг; пісок: {} м³.",
+        ],
+        "Lona plástica: {} m². Fita de borda: {} m." => [
+            "Plastic film: {} m². Edge strip: {} m.",
+            "Lámina plástica: {} m². Banda perimetral: {} m.",
+            "Film plastique : {} m². Bande périphérique : {} m.",
+            "Плівка: {} м². Демпферна стрічка: {} м.",
+        ],
+        "Tela: {} m²." => [
+            "Mesh: {} m².",
+            "Malla: {} m².",
+            "Treillis : {} m².",
+            "Сітка: {} м².",
+        ],
+        "Concreto: {} m³" => [
+            "Concrete: {} m³",
+            "Hormigón: {} m³",
+            "Béton : {} m³",
+            "Бетон: {} м³",
+        ],
+        "Elemento" => ["Element", "Elemento", "Élément", "Елемент"],
+        "Quantidade" => ["Count", "Cantidad", "Quantité", "Кількість"],
+        "Volume" => ["Volume", "Volumen", "Volume", "Об'єм"],
+        "Na obra (1:2:3): {} sacos de cimento de {} kg, {} m³ de areia, {} m³ de brita, {} l de água." => {
+            [
+                "On site (1:2:3): {} bags of {} kg cement, {} m³ of sand, {} m³ of gravel, {} l of water.",
+                "En obra (1:2:3): {} sacos de cemento de {} kg, {} m³ de arena, {} m³ de grava, {} l de agua.",
+                "Sur chantier (1:2:3) : {} sacs de ciment de {} kg, {} m³ de sable, {} m³ de gravier, {} l d'eau.",
+                "На місці (1:2:3): {} мішків цементу по {} кг, {} м³ піску, {} м³ щебеню, {} л води.",
+            ]
+        }
+        "Aço: cerca de {} kg." => [
+            "Steel: about {} kg.",
+            "Acero: unos {} kg.",
+            "Acier : environ {} kg.",
+            "Арматура: близько {} кг.",
+        ],
+        "Contrapiso sobre o piso de cada cômodo dentro das paredes. Concreto das lajes de cada pavimento até a face externa das paredes, dos pilares e sapatas desenhados e, se marcadas, das vigas. O aço é a taxa usual de cada elemento: confirme com o projeto estrutural." => {
+            [
+                "Screed over each room's floor inside its walls. Concrete for each storey's slab out to the walls' outer faces, the columns and footings drawn and, when ticked, the beams. The steel is the usual rate for each element: check it with the structural design.",
+                "Recrecido sobre el suelo de cada habitación dentro de sus paredes. Hormigón de la losa de cada planta hasta la cara exterior de las paredes, de los pilares y zapatas dibujados y, si se marcan, de las vigas. El acero es la cuantía usual de cada elemento: compruébelo con el proyecto estructural.",
+                "Chape sur le sol de chaque pièce à l'intérieur des murs. Béton de la dalle de chaque étage jusqu'à la face extérieure des murs, des poteaux et semelles dessinés et, si cochées, des poutres. L'acier est le ratio usuel de chaque élément : à vérifier avec l'étude structurelle.",
+                "Стяжка на підлозі кожного приміщення в межах стін. Бетон плити кожного поверху до зовнішньої грані стін, намальованих колон і фундаментів і, якщо позначено, балок. Арматура — звичайна норма для кожного елемента: звірте з конструктивним проєктом.",
+            ]
+        }
         // The paint tab.
         "Nada para pintar: marque os cômodos e as paredes ou os tetos acima." => [
             "Nothing to paint: tick the rooms and the walls or the ceilings above.",

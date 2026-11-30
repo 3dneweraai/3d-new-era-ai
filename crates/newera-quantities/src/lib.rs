@@ -14,6 +14,7 @@
 )]
 
 pub mod ceiling;
+pub mod concrete;
 pub mod curtains;
 pub mod doors;
 pub mod faces;
@@ -26,6 +27,10 @@ pub mod wallpaper;
 pub use ceiling::{
     BarPiece, CeilingEstimate, Fixture, Panel, Platform, RoomCeiling, StretchCeiling, ceilings,
     usually_ceiled,
+};
+pub use concrete::{
+    Concrete, ConcreteEstimate, Element, Mix, Pour, RoomScreed, Screed, ScreedEstimate, concrete,
+    screed,
 };
 pub use curtains::{
     CurtainEstimate, Curtains, DropTo, Fabric, Layer, RodAt, WindowCount, curtains,

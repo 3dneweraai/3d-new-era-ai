@@ -106,6 +106,17 @@ All notable changes to this project are documented here. The format follows
   under both, 5 % lost, and the litres are bought in the mix of cans sold that leaves least
   over (10, 5, 2.5 and 1 l; the 18 l lata, 3.6 l galão and 0.9 l quarto in Brazil). The editor
   saves the shopping list as CSV.
+- Screed and concrete: `quantities` with `what=screed` and `what=concrete`, and the
+  "Contrapiso e concreto" tab of "Quantitativos…". The screed covers each room's floor inside
+  its walls, less a stair's void, 5 cm by default: in bags of ready mix by their consumption
+  (20 kg a m² a cm, 25 kg bags) or mixed on site from cement and sand (1:3, the dry volume a
+  third over the wet; 50 kg cement bags in Brazil), with a separating film turned up the
+  walls, an edge strip round every room and, when asked, a mesh. The concrete is the whole
+  home's: each storey's slab as thick as the storey says, under its rooms out to the walls'
+  outer faces less stair voids, the columns (round ones too) and footings drawn, and beams
+  when they are concrete (the catalog's beam is a timber rafter as often); with what mixing
+  it on site takes (1:2:3, 350 kg of cement a m³) and the steel each kind of element usually
+  holds. The editor saves the shopping list as CSV.
 
 ### Changed
 

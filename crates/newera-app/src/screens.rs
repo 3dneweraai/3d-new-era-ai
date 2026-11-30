@@ -680,6 +680,23 @@ fn paint() {
     });
 }
 
+/// The screed of the apartment's rooms and the concrete of its slab and of
+/// four columns.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn screed_and_concrete() {
+    let mut home = apartment();
+    for (x, y) in [(0.0, 0.0), (800.0, 0.0), (0.0, 600.0), (800.0, 600.0)] {
+        let item = newera_catalog::find("column").expect("catalog id");
+        let id = home.new_furniture_id();
+        home.furniture.push(item.instantiate(id, Point2::new(x, y)));
+    }
+    let document = SharedDocument::new(Document::new(home));
+    render("screed-concrete", document, |app| {
+        crate::estimate::open(app, crate::estimate::Tab::Pour);
+    });
+}
+
 /// The tiles of a bathroom with a bath and a kitchen with cabinets: floors,
 /// walls by room, materials and waterproofing.
 #[test]

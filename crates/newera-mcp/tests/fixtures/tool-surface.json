@@ -4852,13 +4852,17 @@
       "readOnlyHint": true,
       "title": "Count wallpaper"
     },
-    "description": "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels in the direction taking fewest, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. curtains: rods, fabric, blinds per window. paint: walls, ceilings, primer, cans. cuts=true lists every piece. cut_list counts the joinery's boards.",
+    "description": "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels in the direction taking fewest, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. curtains: rods, fabric, blinds per window. paint: walls, ceilings, primer, cans. screed: bags or cement and sand. concrete: slabs, columns, footings, mix, steel. cuts=true lists every piece. cut_list counts the joinery's boards.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "bar_length": {
-          "description": "For `stretch_ceiling`, `skirting` and `door_trim`: length sold cm (default 250; 220 for door trim)",
+          "description": "For `stretch_ceiling`, `skirting` and `door_trim`: length sold cm",
           "type": "number"
+        },
+        "beams": {
+          "description": "For `concrete`: the beams drawn are concrete (default false)",
+          "type": "boolean"
         },
         "behind_bath": {
           "description": "For `tiles`: under and behind a bathtub too",
@@ -4886,7 +4890,7 @@
           "type": "array"
         },
         "bond": {
-          "description": "For `tiles`: straight (default), running (half-tile offset rows) or diagonal",
+          "description": "For `tiles`: straight (default), running or diagonal",
           "enum": [
             "straight",
             "running",
@@ -4903,7 +4907,7 @@
           "type": "integer"
         },
         "cuts": {
-          "description": "Also give every piece: wallpaper by roll and strip, profile and skirting by bar",
+          "description": "Also give every piece",
           "type": "boolean"
         },
         "dress": {
@@ -5011,15 +5015,19 @@
           "type": "string"
         },
         "system": {
-          "description": "For `skirting`: fitted (default; corner, connector and end parts) or mitred (45° corners, glued)",
+          "description": "For `skirting`: fitted (default, with parts) or mitred",
           "enum": [
             "fitted",
             "mitred"
           ],
           "type": "string"
         },
+        "thickness": {
+          "description": "For `screed`: thickness cm (default 5)",
+          "type": "number"
+        },
         "tile_walls": {
-          "description": "For `tiles`: auto (default: wet rooms full height, kitchens the splashback), full, splashback or none",
+          "description": "For `tiles`: auto (default), full, splashback or none",
           "enum": [
             "auto",
             "full",
@@ -5057,7 +5065,7 @@
           "type": "array"
         },
         "what": {
-          "description": "`wallpaper` (default), `stretch_ceiling`, `tiles`, `skirting`, `door_trim`, `curtains` or `paint`",
+          "description": "`wallpaper` (default); `concrete` counts the whole home",
           "enum": [
             "wallpaper",
             "stretch_ceiling",
@@ -5065,7 +5073,9 @@
             "skirting",
             "door_trim",
             "curtains",
-            "paint"
+            "paint",
+            "screed",
+            "concrete"
           ],
           "type": "string"
         }
@@ -5108,6 +5118,9 @@
         "ceilings": {
           "type": "array"
         },
+        "cm": {
+          "type": "number"
+        },
         "corners": {
           "type": "array"
         },
@@ -5119,6 +5132,9 @@
         },
         "doors": {
           "type": "array"
+        },
+        "edge_strip_m": {
+          "type": "number"
         },
         "extensions": {
           "type": "array"
@@ -5159,6 +5175,12 @@
         "m2": {
           "type": "number"
         },
+        "m3": {
+          "type": "number"
+        },
+        "mix_bags": {
+          "type": "array"
+        },
         "paper_m2": {
           "type": "number"
         },
@@ -5169,6 +5191,9 @@
           "type": "array"
         },
         "platforms": {
+          "type": "array"
+        },
+        "pours": {
           "type": "array"
         },
         "primer": {
@@ -5198,11 +5223,17 @@
         "sheer_m": {
           "type": "number"
         },
+        "site_mix": {
+          "type": "object"
+        },
         "skipped": {
           "type": "array"
         },
         "spacers": {
           "type": "integer"
+        },
+        "steel_kg": {
+          "type": "number"
         },
         "strips": {
           "type": "integer"

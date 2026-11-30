@@ -1077,6 +1077,49 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "{} caixa|{} caixas" => "{} коробка|{} коробки|{} коробок",
         "{} saco|{} sacos" => "{} мешок|{} мешка|{} мешков",
         "{} embalagem|{} embalagens" => "{} упаковка|{} упаковки|{} упаковок",
+        // The screed and concrete tab.
+        "Contrapiso e concreto" => "Стяжка и бетон",
+        "Concreto" => "Бетон",
+        "Lajes" => "Плиты перекрытия",
+        "Pilares e sapatas" => "Колонны и фундаменты",
+        "Vigas de concreto" => "Бетонные балки",
+        "Contrapiso" => "Стяжка",
+        "Mistura" => "Смесь",
+        "Pronta em sacos" => "Готовая в мешках",
+        "Cimento e areia na obra" => "Цемент и песок на объекте",
+        "Consumo e saco" => "Расход и мешок",
+        "Traço e saco de cimento" => "Пропорция и мешок цемента",
+        "Tela no contrapiso" => "Сетка в стяжке",
+        "Laje" => "Плита",
+        "Viga" => "Балка",
+        "Contrapiso pronto, saco de {} kg" => "Готовая стяжка, мешок {} кг",
+        "Cimento, saco de {} kg" => "Цемент, мешок {} кг",
+        "Areia" => "Песок",
+        "Lona plástica" => "Плёнка",
+        "Fita de borda" => "Демпферная лента",
+        "Tela" => "Сетка",
+        "Cimento para concreto, saco de {} kg" => "Цемент для бетона, мешок {} кг",
+        "Areia para concreto" => "Песок для бетона",
+        "Brita" => "Щебень",
+        "Aço (estimativa)" => "Арматура (оценка)",
+        "Contrapiso: {} m², {} m³" => "Стяжка: {} м², {} м³",
+        "Mistura pronta: {} kg, {} sacos de {} kg." => "Готовая смесь: {} кг, {} мешков по {} кг.",
+        "Cimento: {} kg, {} sacos de {} kg; areia: {} m³." => {
+            "Цемент: {} кг, {} мешков по {} кг; песок: {} м³."
+        }
+        "Lona plástica: {} m². Fita de borda: {} m." => "Плёнка: {} м². Демпферная лента: {} м.",
+        "Tela: {} m²." => "Сетка: {} м².",
+        "Concreto: {} m³" => "Бетон: {} м³",
+        "Elemento" => "Элемент",
+        "Quantidade" => "Количество",
+        "Volume" => "Объём",
+        "Na obra (1:2:3): {} sacos de cimento de {} kg, {} m³ de areia, {} m³ de brita, {} l de água." => {
+            "На объекте (1:2:3): {} мешков цемента по {} кг, {} м³ песка, {} м³ щебня, {} л воды."
+        }
+        "Aço: cerca de {} kg." => "Арматура: около {} кг.",
+        "Contrapiso sobre o piso de cada cômodo dentro das paredes. Concreto das lajes de cada pavimento até a face externa das paredes, dos pilares e sapatas desenhados e, se marcadas, das vigas. O aço é a taxa usual de cada elemento: confirme com o projeto estrutural." => {
+            "Стяжка по полу каждого помещения в пределах стен. Бетон плиты каждого этажа до наружной грани стен, нарисованных колонн и фундаментов и, если отмечено, балок. Арматура — обычная норма для каждого элемента: сверьте с конструктивным проектом."
+        }
         // The paint tab.
         "Nada para pintar: marque os cômodos e as paredes ou os tetos acima." => {
             "Нечего красить: отметьте помещения и стены или потолки выше."

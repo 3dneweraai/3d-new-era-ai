@@ -1,7 +1,7 @@
 //! "Quantitativos": every count of what to buy, in one window. Each tab is
 //! one count read from the plan — the wallpaper the rooms take, their
-//! stretch ceilings, tiles, skirting, door trim, curtains and blinds and
-//! paint, the boards
+//! stretch ceilings, tiles, skirting, door trim, curtains and blinds,
+//! paint, screed and concrete, the boards
 //! the joinery is cut from, the points and lines of the electrical and
 //! plumbing projects — so that what a home takes is found in one place,
 //! whichever count is asked for.
@@ -30,6 +30,8 @@ pub(crate) enum Tab {
     Curtains,
     /// Paint and primer for walls and ceilings.
     Paint,
+    /// Screed of the rooms, concrete of the slabs and structure.
+    Pour,
     /// The joinery's boards: the cut list.
     Joinery,
     /// Points and lines of the electrical and plumbing projects.
@@ -37,7 +39,7 @@ pub(crate) enum Tab {
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Wallpaper,
         Self::Ceiling,
         Self::Tiles,
@@ -45,6 +47,7 @@ impl Tab {
         Self::DoorTrim,
         Self::Curtains,
         Self::Paint,
+        Self::Pour,
         Self::Joinery,
         Self::Installations,
     ];
@@ -59,6 +62,7 @@ impl Tab {
             Self::DoorTrim => crate::i18n::tr("Guarnições e batentes"),
             Self::Curtains => crate::i18n::tr("Cortinas e persianas"),
             Self::Paint => crate::i18n::tr("Pintura"),
+            Self::Pour => crate::i18n::tr("Contrapiso e concreto"),
             Self::Joinery => crate::i18n::tr("Marcenaria"),
             Self::Installations => crate::i18n::tr("Instalações"),
         }
@@ -76,6 +80,7 @@ pub(crate) struct EstimateWindow {
     pub(crate) door_trim: crate::doortrim::DoorTrimTab,
     pub(crate) curtains: crate::drapes::CurtainsTab,
     pub(crate) paint: crate::painting::PaintTab,
+    pub(crate) pour: crate::pour::PourTab,
     pub(crate) cut_list: CutListWindow,
 }
 
@@ -88,6 +93,7 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
     let wallpaper = WallpaperTab::new(app.document.read().home());
     let tiles = crate::tiling::TilesTab::new(app.document.read().home());
     let paint = crate::painting::PaintTab::new(app.document.read().home());
+    let pour = crate::pour::PourTab::new(app.document.read().home());
     app.estimate = Some(EstimateWindow {
         tab,
         wallpaper,
@@ -97,6 +103,7 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
         door_trim: crate::doortrim::DoorTrimTab::default(),
         curtains: crate::drapes::CurtainsTab::default(),
         paint,
+        pour,
         cut_list: CutListWindow::default(),
     });
 }
@@ -113,6 +120,7 @@ pub(crate) fn forget_rooms(app: &mut NewEraApp) {
         window.door_trim.forget();
         window.curtains.forget();
         window.paint.forget();
+        window.pour.forget();
     }
 }
 
@@ -129,6 +137,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     let mut save_door_trim = false;
     let mut save_curtains = false;
     let mut save_paint = false;
+    let mut save_pour = false;
     let mut save_cut_list = None;
     egui::Window::new(format!(
         "{} {}",
@@ -166,6 +175,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
                 save_curtains = crate::drapes::body(app, ui, &mut window.curtains);
             }
             Tab::Paint => save_paint = crate::painting::body(app, ui, &mut window.paint),
+            Tab::Pour => save_pour = crate::pour::body(app, ui, &mut window.pour),
             Tab::Joinery => save_cut_list = crate::cutlist::body(app, ui, &mut window.cut_list),
             Tab::Installations => installations(app, ui),
         }
@@ -190,6 +200,9 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     }
     if save_paint {
         crate::painting::export(app, &mut window.paint);
+    }
+    if save_pour {
+        crate::pour::export(app, &mut window.pour);
     }
     if let Some(format) = save_cut_list {
         crate::cutlist::export(app, &mut window.cut_list, format);

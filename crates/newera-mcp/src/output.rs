@@ -825,7 +825,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "what",
                     text(
-                        "What was counted: wallpaper, stretch_ceiling, tiles, skirting, door_trim, curtains or paint",
+                        "What was counted: wallpaper, stretch_ceiling, tiles, skirting, door_trim, curtains, paint, screed or concrete",
                     ),
                 ),
                 ("roll", list("Roll [width, length] cm")),
@@ -853,7 +853,10 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                         "cuts=true: wallpaper [roll, at cm, length cm, face (index in faces), wall, strip x cm, z0, z1, offcut]; profile and skirting [bar, at, cm, room]; door_trim [casing|extension, board width, length, at, cm, door]",
                     ),
                 ),
-                ("film_m2", num("stretch_ceiling: film, m²")),
+                (
+                    "film_m2",
+                    num("stretch_ceiling: film; screed: separating film, m²"),
+                ),
                 ("seams_m", num("stretch_ceiling: welded seams, m")),
                 ("perimeter_m", num("stretch_ceiling: profile and insert, m")),
                 (
@@ -932,6 +935,24 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                     object("paint: the ceilings, as wall_paint"),
                 ),
                 ("primer", object("paint: primer under both, as wall_paint")),
+                ("cm", num("screed: thickness, cm")),
+                ("m3", num("screed, concrete: volume with the loss, m³")),
+                (
+                    "site_mix",
+                    object(
+                        "screed, concrete: to mix on site {cement_bags [n, kg], sand_m3, gravel_m3, water_l}",
+                    ),
+                ),
+                ("mix_bags", list("screed: ready mix [bags, kg a bag]")),
+                ("edge_strip_m", num("screed: edge strip, m")),
+                (
+                    "pours",
+                    list("concrete: [slab|column|beam|footing, storey|null, count, m³]"),
+                ),
+                (
+                    "steel_kg",
+                    num("concrete: steel by the usual weight per element, kg"),
+                ),
                 (
                     "runs",
                     list(
@@ -1505,6 +1526,8 @@ mod tests {
             ("quantities", json!({"what": "door_trim", "cuts": true})),
             ("quantities", json!({"what": "curtains"})),
             ("quantities", json!({"what": "paint"})),
+            ("quantities", json!({"what": "screed"})),
+            ("quantities", json!({"what": "concrete"})),
             ("electrical", json!({})),
             ("plumbing", json!({})),
             ("lighting", json!({})),

@@ -209,6 +209,48 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Tinta de parede, lata de {} l" => "Wandfarbe, Eimer {} l",
         "Tinta de teto, lata de {} l" => "Deckenfarbe, Eimer {} l",
         "Fundo preparador, lata de {} l" => "Grundierung, Eimer {} l",
+        "Contrapiso e concreto" => "Estrich und Beton",
+        "Concreto" => "Beton",
+        "Lajes" => "Decken",
+        "Pilares e sapatas" => "Stützen und Fundamente",
+        "Vigas de concreto" => "Betonbalken",
+        "Contrapiso" => "Estrich",
+        "Mistura" => "Mischung",
+        "Pronta em sacos" => "Fertigmischung in Säcken",
+        "Cimento e areia na obra" => "Zement und Sand vor Ort",
+        "Consumo e saco" => "Verbrauch und Sack",
+        "Traço e saco de cimento" => "Mischverhältnis und Zementsack",
+        "Tela no contrapiso" => "Matte im Estrich",
+        "Laje" => "Decke",
+        "Viga" => "Balken",
+        "Contrapiso pronto, saco de {} kg" => "Fertigestrich, Sack {} kg",
+        "Cimento, saco de {} kg" => "Zement, Sack {} kg",
+        "Areia" => "Sand",
+        "Lona plástica" => "Folie",
+        "Fita de borda" => "Randdämmstreifen",
+        "Tela" => "Matte",
+        "Cimento para concreto, saco de {} kg" => "Zement für Beton, Sack {} kg",
+        "Areia para concreto" => "Sand für Beton",
+        "Brita" => "Kies",
+        "Aço (estimativa)" => "Stahl (Schätzung)",
+        "Contrapiso: {} m², {} m³" => "Estrich: {} m², {} m³",
+        "Mistura pronta: {} kg, {} sacos de {} kg." => "Fertigmischung: {} kg, {} Säcke à {} kg.",
+        "Cimento: {} kg, {} sacos de {} kg; areia: {} m³." => {
+            "Zement: {} kg, {} Säcke à {} kg; Sand: {} m³."
+        }
+        "Lona plástica: {} m². Fita de borda: {} m." => "Folie: {} m². Randdämmstreifen: {} m.",
+        "Tela: {} m²." => "Matte: {} m².",
+        "Concreto: {} m³" => "Beton: {} m³",
+        "Elemento" => "Element",
+        "Quantidade" => "Anzahl",
+        "Volume" => "Volumen",
+        "Na obra (1:2:3): {} sacos de cimento de {} kg, {} m³ de areia, {} m³ de brita, {} l de água." => {
+            "Vor Ort (1:2:3): {} Säcke Zement à {} kg, {} m³ Sand, {} m³ Kies, {} l Wasser."
+        }
+        "Aço: cerca de {} kg." => "Stahl: etwa {} kg.",
+        "Contrapiso sobre o piso de cada cômodo dentro das paredes. Concreto das lajes de cada pavimento até a face externa das paredes, dos pilares e sapatas desenhados e, se marcadas, das vigas. O aço é a taxa usual de cada elemento: confirme com o projeto estrutural." => {
+            "Estrich auf dem Boden jedes Raums innerhalb seiner Wände. Beton der Decke jedes Geschosses bis zur Außenseite der Wände, der gezeichneten Stützen und Fundamente und, wenn angekreuzt, der Balken. Der Stahl ist der übliche Satz je Element: mit der Statik abgleichen."
+        }
         "Rodapé" => "Sockelleiste",
         "Nenhum rodapé para calcular: marque os cômodos acima." => {
             "Keine Sockelleiste zu berechnen: Räume oben ankreuzen."

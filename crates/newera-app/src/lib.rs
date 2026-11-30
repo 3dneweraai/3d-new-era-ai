@@ -26,6 +26,7 @@ mod library;
 mod painting;
 mod panels;
 mod photo;
+mod pour;
 mod preferences;
 #[cfg(target_arch = "wasm32")]
 mod recovery_web;

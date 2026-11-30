@@ -13,8 +13,7 @@ use super::reply::invalid;
 #[derive(Debug, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct QuantitiesParams {
-    /// `wallpaper` (default), `stretch_ceiling`, `tiles`, `skirting`,
-    /// `door_trim`, `curtains` or `paint`.
+    /// `wallpaper` (default); `concrete` counts the whole home.
     #[schemars(extend(
         "enum" = [
             "wallpaper",
@@ -23,7 +22,9 @@ pub(crate) struct QuantitiesParams {
             "skirting",
             "door_trim",
             "curtains",
-            "paint"
+            "paint",
+            "screed",
+            "concrete"
         ]
     ))]
     what: Option<String>,
@@ -58,8 +59,7 @@ pub(crate) struct QuantitiesParams {
     spare: Option<u32>,
     /// For `stretch_ceiling`: widest film in one piece cm (default 320).
     film_width: Option<f64>,
-    /// For `stretch_ceiling`, `skirting` and `door_trim`: length sold cm
-    /// (default 250; 220 for door trim).
+    /// For `stretch_ceiling`, `skirting` and `door_trim`: length sold cm.
     bar_length: Option<f64>,
     /// For `stretch_ceiling`: least drop below the slab cm (default 5).
     below_slab: Option<f64>,
@@ -69,15 +69,13 @@ pub(crate) struct QuantitiesParams {
     wall_tile: Option<[f64; 2]>,
     /// For `tiles`: joint mm (default 2).
     joint: Option<f64>,
-    /// For `tiles`: straight (default), running (half-tile offset rows) or
-    /// diagonal.
+    /// For `tiles`: straight (default), running or diagonal.
     #[schemars(extend("enum" = ["straight", "running", "diagonal"]))]
     bond: Option<String>,
     /// For `tiles`: auto (default, fewest tiles), center or corner.
     #[schemars(extend("enum" = ["auto", "center", "corner"]))]
     start: Option<String>,
-    /// For `tiles`: auto (default: wet rooms full height, kitchens the
-    /// splashback), full, splashback or none.
+    /// For `tiles`: auto (default), full, splashback or none.
     #[schemars(extend("enum" = ["auto", "full", "splashback", "none"]))]
     tile_walls: Option<String>,
     /// For `tiles`: walls tiled up to this height cm (default the ceiling).
@@ -86,8 +84,7 @@ pub(crate) struct QuantitiesParams {
     reserve: Option<f64>,
     /// For `tiles`: under and behind a bathtub too.
     behind_bath: Option<bool>,
-    /// For `skirting`: fitted (default; corner, connector and end parts) or
-    /// mitred (45° corners, glued).
+    /// For `skirting`: fitted (default, with parts) or mitred.
     #[schemars(extend("enum" = ["fitted", "mitred"]))]
     system: Option<String>,
     /// For `skirting`: board [height, thickness] cm (default 8×2).
@@ -110,8 +107,11 @@ pub(crate) struct QuantitiesParams {
     drop_to: Option<String>,
     /// For `paint`: coats (default 2).
     coats: Option<u32>,
-    /// Also give every piece: wallpaper by roll and strip, profile and
-    /// skirting by bar.
+    /// For `screed`: thickness cm (default 5).
+    thickness: Option<f64>,
+    /// For `concrete`: the beams drawn are concrete (default false).
+    beams: Option<bool>,
+    /// Also give every piece.
     cuts: Option<bool>,
 }
 
@@ -119,7 +119,7 @@ pub(crate) struct QuantitiesParams {
 impl NewEraMcp {
     #[tool(
         name = "quantities",
-        description = "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels in the direction taking fewest, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. curtains: rods, fabric, blinds per window. paint: walls, ceilings, primer, cans. cuts=true lists every piece. cut_list counts the joinery's boards."
+        description = "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels in the direction taking fewest, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. curtains: rods, fabric, blinds per window. paint: walls, ceilings, primer, cans. screed: bags or cement and sand. concrete: slabs, columns, footings, mix, steel. cuts=true lists every piece. cut_list counts the joinery's boards."
     )]
     pub(crate) fn quantities(
         &self,
@@ -136,14 +136,19 @@ impl NewEraMcp {
                 | "door_trim"
                 | "curtains"
                 | "paint"
+                | "screed"
+                | "concrete"
         ) {
             return Err(invalid(format!(
-                "what `{what}`: wallpaper, stretch_ceiling, tiles, skirting, door_trim, curtains or paint"
+                "what `{what}`: wallpaper, stretch_ceiling, tiles, skirting, door_trim, curtains, paint, screed or concrete"
             )));
         }
         let ceiling = what == "stretch_ceiling";
         let doc = self.document.read();
         let home = doc.home();
+        if what == "concrete" {
+            return concrete(home, &p);
+        }
         let mut left_out: Vec<serde_json::Value> = Vec::new();
         let rooms: Vec<newera_core::RoomId> = if let Some(ids) = &p.rooms {
             ids.iter()
@@ -166,7 +171,7 @@ impl NewEraMcp {
                     "skirting" => newera_quantities::usually_skirted(r),
                     "door_trim" => true,
                     "curtains" => newera_quantities::usually_curtained(r),
-                    "paint" => newera_quantities::usually_painted(r),
+                    "paint" | "screed" => newera_quantities::usually_painted(r),
                     _ => newera_quantities::usually_papered(r),
                 };
                 if counted {
@@ -201,6 +206,9 @@ impl NewEraMcp {
         }
         if what == "paint" {
             return paint(home, &rooms, &p, left_out);
+        }
+        if what == "screed" {
+            return screed(home, &rooms, &p, left_out);
         }
         let walls: Vec<newera_core::WallId> = p
             .walls
@@ -834,6 +842,72 @@ fn paint(
     Ok(reply.to_string())
 }
 
+/// The screed count, as the reply gives it.
+fn screed(
+    home: &newera_core::Home,
+    rooms: &[newera_core::RoomId],
+    p: &QuantitiesParams,
+    left_out: Vec<serde_json::Value>,
+) -> Result<String, ErrorData> {
+    let base = newera_quantities::Screed::local(home);
+    let spec = newera_quantities::Screed {
+        thickness: p.thickness.unwrap_or(base.thickness),
+        ..base
+    };
+    let est = newera_quantities::screed(home, rooms, &spec).map_err(|e| invalid(e.to_string()))?;
+    let mut reply = serde_json::json!({
+        "what": "screed",
+        "m2": est.area,
+        "cm": spec.thickness,
+        "m3": est.volume,
+        "mix_bags": [est.bags, spec.bag_kg],
+        "site_mix": {"cement_bags": [est.cement_bags, spec.cement_kg], "sand_m3": est.sand},
+        "film_m2": est.film,
+        "edge_strip_m": est.edge_strip,
+        "rooms": est.rooms.iter().map(|r| serde_json::json!([r.room.to_string(), r.area, r.perimeter])).collect::<Vec<_>>(),
+    });
+    if !left_out.is_empty() {
+        reply["left_out"] = left_out.into();
+    }
+    Ok(reply.to_string())
+}
+
+/// The concrete count of the whole home, as the reply gives it.
+fn concrete(home: &newera_core::Home, p: &QuantitiesParams) -> Result<String, ErrorData> {
+    use newera_quantities::Element;
+    let spec = newera_quantities::Concrete {
+        beams: p.beams.unwrap_or(false),
+        ..newera_quantities::Concrete::local(home)
+    };
+    let est = newera_quantities::concrete(home, &spec).map_err(|e| invalid(e.to_string()))?;
+    let pours: Vec<serde_json::Value> = est
+        .pours
+        .iter()
+        .map(|p| {
+            let kind = match p.element {
+                Element::Slab => "slab",
+                Element::Column => "column",
+                Element::Beam => "beam",
+                Element::Footing => "footing",
+            };
+            serde_json::json!([kind, p.level.map(|l| l.to_string()), p.count, p.volume])
+        })
+        .collect();
+    let reply = serde_json::json!({
+        "what": "concrete",
+        "m3": est.volume,
+        "pours": pours,
+        "site_mix": {
+            "cement_bags": [est.cement_bags, spec.cement_kg],
+            "sand_m3": est.sand,
+            "gravel_m3": est.gravel,
+            "water_l": est.water,
+        },
+        "steel_kg": est.steel,
+    });
+    Ok(reply.to_string())
+}
+
 /// Rounded to the hundredth.
 fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
@@ -1119,6 +1193,18 @@ mod tests {
         );
     }
 
+    /// The screed of both rooms; the concrete of the home's slab.
+    #[test]
+    fn the_screed_and_the_concrete() {
+        let s = server();
+        let r = ask(&s, serde_json::json!({"what": "screed", "thickness": 4}));
+        assert!(r["m3"].as_f64().unwrap() > 1.5);
+        assert_eq!(r["rooms"].as_array().unwrap().len(), 2);
+        let c = ask(&s, serde_json::json!({"what": "concrete"}));
+        assert!(c["m3"].as_f64().unwrap() > 0.0, "{c}");
+        assert_eq!(c["pours"][0][0], "slab");
+    }
+
     /// An unknown count and a wrong room id are refused with what to give instead.
     #[test]
     fn what_it_cannot_count_is_said() {
@@ -1131,7 +1217,7 @@ mod tests {
             s.quantities(Parameters(p))
                 .unwrap_err()
                 .message
-                .contains("door_trim, curtains or paint")
+                .contains("paint, screed or concrete")
         );
         let p = QuantitiesParams {
             rooms: Some(vec!["w1".into()]),

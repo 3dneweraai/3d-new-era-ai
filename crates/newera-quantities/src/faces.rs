@@ -133,6 +133,16 @@ impl Face {
     }
 }
 
+/// Whether the home is in Brazil, by its compass's country: what is sold
+/// there comes in its own packs.
+pub(crate) fn in_brazil(home: &Home) -> bool {
+    home.compass.country.as_deref().is_some_and(|c| {
+        c.eq_ignore_ascii_case("BR")
+            || c.eq_ignore_ascii_case("Brasil")
+            || c.eq_ignore_ascii_case("Brazil")
+    })
+}
+
 /// A plan direction as a bearing, clockwise from geographic north in
 /// degrees. The plan's y grows downwards and north is `north_degrees`
 /// clockwise from the plan's up.

@@ -236,7 +236,10 @@ image below came out of the editor. **[See how it was built →](docs/SHOWCASE.m
   the rod past each window (never past the wall), the curtain and sheer fabric by fullness and
   fabric width, heading tape, hooks, and a blind to the opening; and paint: walls to the
   ceiling less doors, windows and built-ins, the window reveals, ceilings on the slope, coats,
-  primer and the mix of cans that leaves least over.
+  primer and the mix of cans that leaves least over; and screed and concrete: the rooms'
+  screed in bags of ready mix or cement and sand, with its film and edge strip, and the
+  concrete of each storey's slab, the columns and footings, with the site mix and the usual
+  steel.
 - **Checked against the people who live there.** An ergonomics review (circulation, beds
   and bathrooms per person, the kitchen triangle, wheelchair turning space) and lux per
   room by photometry, each finding tied to its [source](docs/STANDARDS.md) and with the
@@ -279,7 +282,7 @@ run it without asking, and asks before each change.
 | `embed` | Set a sink or cooktop into a countertop (exact cutout) or an oven into a cabinet niche |
 | `fit_roof` | Walls, glass and panels take the shape of the roof above and keep following it |
 | `cut_list` | Boards, edge banding and hardware of the joinery, as CSV or DXF/SVG sheets |
-| `quantities` | Wallpaper rolls (strips, pieces over doors and windows from offcuts, pattern match) stretch ceilings (film panels, seams, profile bars, light platforms) tiles (whole and cut, adhesive, grout, waterproofing) skirting (boards, corners, joints, end caps) door trim (casings, jamb extensions) curtains (rods, fabric, blinds) and paint (walls, ceilings, primer, cans) for rooms |
+| `quantities` | Wallpaper rolls (strips, pieces over doors and windows from offcuts, pattern match) stretch ceilings (film panels, seams, profile bars, light platforms) tiles (whole and cut, adhesive, grout, waterproofing) skirting (boards, corners, joints, end caps) door trim (casings, jamb extensions) curtains (rods, fabric, blinds) paint (walls, ceilings, primer, cans), screed and concrete (bags, cement, sand, gravel, steel) for rooms and the home |
 | `layout` | Overlaps, pieces in walls, blocked doors, pieces outside rooms, areas against references |
 | `ergonomics` | Review for the people living there: circulation, occupancy, kitchen, doors, ceiling heights, windows, wheelchair use |
 | `lighting` / `edit_lighting` | Lux per room by photometry against NBR ISO/CIE 8995-1; place the fixtures a room needs |
