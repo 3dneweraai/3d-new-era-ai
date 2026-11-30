@@ -519,33 +519,58 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
             continue;
         }
         // A group covers the wall only where its solid parts do: a cove is as
-        // high as the ceiling, its strips only under it.
-        // Parts one above another with wall between them are a hole each.
-        let parts = if kind.is_opening() {
-            Vec::new()
+        // high as the ceiling, its strips only under it. Along the wall it is
+        // cut where its parts start and end, so parts side by side keep
+        // their own heights; one above another with wall between them, a
+        // hole each.
+        let spans: Vec<Covered> = if kind.is_opening() {
+            vec![((o.from, o.to), vec![piece.height_range()])]
         } else {
-            covering(piece, w, side, o.from, o.to)
+            let mut cuts = vec![o.from, o.to];
+            cuts.extend(
+                part_edges(piece, w)
+                    .into_iter()
+                    .filter(|a| *a > o.from + 0.5 && *a < o.to - 0.5),
+            );
+            cuts.sort_by(f64::total_cmp);
+            cuts.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+            let mut spans: Vec<Covered> = Vec::new();
+            for c in cuts.windows(2) {
+                let mut ranges = covering(piece, w, side, c[0], c[1]);
+                if ranges.is_empty() {
+                    ranges = vec![piece.height_range()];
+                }
+                match spans.last_mut() {
+                    Some(last) if last.1 == ranges => last.0.1 = c[1],
+                    _ => spans.push(((c[0], c[1]), ranges)),
+                }
+            }
+            spans
         };
-        let ranges = if parts.is_empty() {
-            vec![piece.height_range()]
-        } else {
-            parts
-        };
-        for (lo, hi) in ranges {
-            let z = [lo.max(0.0), hi];
-            if out.iter().any(|h: &Hole| {
-                h.kind.id() == kind.id()
-                    && (h.x[0] - x0).abs() < 1e-6
-                    && (h.x[1] - x1).abs() < 1e-6
-                    && (h.z[0] - z[0]).abs() < 1e-6
-            }) {
+        for ((from, to), ranges) in spans {
+            let (x0, x1) = {
+                let (a, b) = (to_x(from), to_x(to));
+                (a.min(b).max(x0), a.max(b).min(x1))
+            };
+            if x1 - x0 < 0.5 {
                 continue;
             }
-            out.push(Hole {
-                x: [x0, x1],
-                z,
-                kind: kind.clone(),
-            });
+            for (lo, hi) in ranges {
+                let z = [lo.max(0.0), hi];
+                if out.iter().any(|h: &Hole| {
+                    h.kind.id() == kind.id()
+                        && (h.x[0] - x0).abs() < 1e-6
+                        && (h.x[1] - x1).abs() < 1e-6
+                        && (h.z[0] - z[0]).abs() < 1e-6
+                }) {
+                    continue;
+                }
+                out.push(Hole {
+                    x: [x0, x1],
+                    z,
+                    kind: kind.clone(),
+                });
+            }
         }
     }
     out.sort_by(|a, b| a.x[0].total_cmp(&b.x[0]));
@@ -635,6 +660,30 @@ fn less(span: (f64, f64), cut: &[(f64, f64)]) -> Vec<(f64, f64)> {
                 }
             })
             .collect();
+    }
+    out
+}
+
+/// A stretch along the wall, cm, and the heights covered over it.
+type Covered = ((f64, f64), Vec<(f64, f64)>);
+
+/// Where the solid parts of `piece` start and end along `w`, cm from its
+/// start.
+fn part_edges(piece: &Furniture, w: &Wall) -> Vec<f64> {
+    let wl = w.start.distance(w.end).max(1e-9);
+    let u = ((w.end.x - w.start.x) / wl, (w.end.y - w.start.y) / wl);
+    let mut out = Vec::new();
+    for leaf in piece.visible_leaves() {
+        if leaf.opening.is_some() || leaf.height <= 2.0 {
+            continue;
+        }
+        let along: Vec<f64> = leaf
+            .projected_footprint()
+            .iter()
+            .map(|c| (c.x - w.start.x) * u.0 + (c.y - w.start.y) * u.1)
+            .collect();
+        out.push(along.iter().copied().fold(f64::MAX, f64::min));
+        out.push(along.iter().copied().fold(f64::MIN, f64::max));
     }
     out
 }
