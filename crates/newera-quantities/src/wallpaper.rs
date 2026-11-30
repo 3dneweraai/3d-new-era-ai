@@ -16,15 +16,12 @@
 //! offcut will do. That is how a hanger does it: the full strips first, the
 //! short pieces over doors and windows from what is left.
 
-use newera_core::{Home, Room, RoomId, WallId};
+use newera_core::{Home, Point2, Room, RoomId, WallId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::faces::{Face, Hole, Skipped, room_faces};
 
-/// A strip narrower than this at the end of a face is wrapped from the
-/// strip before it instead of being a strip of its own, cm.
-const WRAP: f64 = 5.0;
 /// Offcuts shorter than this are thrown away, cm.
 const KEEP: f64 = 10.0;
 /// A built-in piece ending this low is a base cabinet, cm.
@@ -129,25 +126,37 @@ pub fn usually_papered(room: &Room) -> bool {
 }
 
 /// The cutting plan as CSV, one row a piece in roll order: roll, where on it
-/// it starts and how long it is, the wall and strip it goes to, the heights it
-/// covers, and whether it comes from an offcut. Centimetres.
+/// it starts and how long it is, the wall, the face (its number and its two
+/// corners on the plan, the strip measured from the first) and the strip it
+/// goes to, the heights it covers, and whether it comes from an offcut.
+/// Centimetres.
 pub fn cut_plan_csv(est: &Estimate) -> String {
     use std::fmt::Write as _;
     let mut pieces: Vec<&Piece> = est.pieces.iter().collect();
     pieces.sort_by(|a, b| a.roll.cmp(&b.roll).then(a.at.total_cmp(&b.at)));
     let mut out = String::from(
-        "roll,at_cm,length_cm,room,wall,strip_from_cm,strip_to_cm,wall_from_cm,wall_to_cm,offcut\n",
+        "roll,at_cm,length_cm,room,wall,face,face_start_x_cm,face_start_y_cm,face_end_x_cm,face_end_y_cm,strip_from_cm,strip_to_cm,wall_from_cm,wall_to_cm,offcut\n",
     );
     for p in pieces {
         let s = &est.strips[p.strip];
+        let f = &est.faces[s.face];
+        let end = (
+            f.start.x + f.dir.0 * f.length,
+            f.start.y + f.dir.1 * f.length,
+        );
         let _ = writeln!(
             out,
-            "{},{},{},{},{},{},{},{},{},{}",
+            "{},{},{},{},{},{},{},{},{},{},{},{},{},{},{}",
             p.roll + 1,
             p.at,
             p.length,
             s.room,
             s.wall,
+            s.face + 1,
+            round1(f.start.x),
+            round1(f.start.y),
+            round1(end.0),
+            round1(end.1),
             round1(s.x[0]),
             round1(s.x[1]),
             p.z[0],
@@ -193,6 +202,11 @@ pub struct FaceSummary {
     pub side: f64,
     /// Unit direction from the room into the wall, on the plan.
     pub outward: (f64, f64),
+    /// The face's start corner on the plan, where its strips are measured
+    /// from.
+    pub start: Point2,
+    /// Unit direction along the face, from `start`.
+    pub dir: (f64, f64),
     pub length: f64,
     /// Wall papered, m².
     pub area: f64,
@@ -231,6 +245,9 @@ pub enum EstimateError {
     Spec(&'static str),
     /// A piece longer than a roll.
     TooTall { length: f64, roll: f64 },
+    /// A piece that fits a roll, but not once it starts where the pattern
+    /// lines up, `at` cm into a fresh roll.
+    PastPhase { length: f64, at: f64, roll: f64 },
 }
 
 impl std::fmt::Display for EstimateError {
@@ -242,6 +259,10 @@ impl std::fmt::Display for EstimateError {
                 f,
                 "a strip of {length:.0} cm does not fit in a roll of {roll:.0} cm"
             ),
+            Self::PastPhase { length, at, roll } => write!(
+                f,
+                "a strip of {length:.0} cm cut where the pattern lines up, {at:.0} cm into the roll, does not fit in a roll of {roll:.0} cm"
+            ),
         }
     }
 }
@@ -250,7 +271,8 @@ impl std::error::Error for EstimateError {}
 
 /// Counts the paper for the faces of `rooms`, all hung with the same paper
 /// so that offcuts from one room serve another. `walls`, when not empty,
-/// keeps only those walls (an accent wall in another paper).
+/// keeps only those walls (an accent wall in another paper). A room named
+/// twice is counted once.
 pub fn estimate(
     home: &Home,
     rooms: &[RoomId],
@@ -260,7 +282,12 @@ pub fn estimate(
     check(spec)?;
     let mut faces: Vec<Face> = Vec::new();
     let mut skipped = Vec::new();
+    let mut seen: Vec<RoomId> = Vec::new();
     for id in rooms {
+        if seen.contains(id) {
+            continue;
+        }
+        seen.push(*id);
         let room: &Room = home
             .rooms
             .iter()
@@ -319,7 +346,8 @@ pub fn estimate_faces(
                 x,
             });
             let top = band_top(face, spec, x);
-            for z in needed(&holes, x, [spec.from, top]) {
+            let local = |a: f64, b: f64| band_top(face, spec, [a, b]);
+            for z in needed(&holes, x, [spec.from, top], &local) {
                 let length = z[1] - z[0] + 2.0 * spec.trim;
                 let phase = if spec.repeat > 0.0 {
                     (reference - (z[1] + spec.trim) + index as f64 * spec.drop)
@@ -335,6 +363,8 @@ pub fn estimate_faces(
             wall: face.wall,
             side: face.side,
             outward: face.outward,
+            start: face.start,
+            dir: face.dir,
             length: face.length,
             area: net_area(face, &holes, spec) / 10_000.0,
             strips: strips.len() - first,
@@ -345,7 +375,10 @@ pub fn estimate_faces(
     let used = pieces.iter().map(|p| p.roll + 1).max().unwrap_or(0);
     let total: f64 = wanted.iter().map(|w| w.2).sum();
     let at_least = (total / spec.roll_length - 1e-9).ceil().max(0.0) as usize;
-    let rolls = used + spec.spare as usize;
+    let rolls = usize::try_from(spec.spare)
+        .ok()
+        .and_then(|spare| used.checked_add(spare))
+        .ok_or(EstimateError::Spec("spare: too many rolls"))?;
     let area: f64 = summaries.iter().map(|s| s.area).sum();
     let paper = rolls as f64 * spec.roll_width * spec.roll_length / 10_000.0;
     let bought = used as f64 * spec.roll_width * spec.roll_length / 10_000.0;
@@ -388,23 +421,21 @@ fn check(spec: &Wallpaper) -> Result<(), EstimateError> {
             "trim must be 0 to 50 cm and from at least 0",
         ));
     }
+    if !(spec.below_ceiling.is_finite() && spec.below_ceiling >= 0.0) {
+        return Err(EstimateError::Spec("below_ceiling must be at least 0 cm"));
+    }
     Ok(())
 }
 
 /// Where the strips of a face go: one roll wide from the start corner, the
-/// last one narrower; a sliver at the end is wrapped from the strip before.
+/// last one narrower. No strip is wider than the roll: a sliver at the end
+/// is a strip of its own.
 fn strip_places(length: f64, width: f64) -> Vec<[f64; 2]> {
     let mut out: Vec<[f64; 2]> = Vec::new();
     let mut x = 0.0;
     while x < length - 0.05 {
         let end = (x + width).min(length);
-        if end - x < WRAP
-            && let Some(last) = out.last_mut()
-        {
-            last[1] = end;
-        } else {
-            out.push([x, end]);
-        }
+        out.push([x, end]);
         x = end;
     }
     out
@@ -440,8 +471,15 @@ fn hiding(face: &Face, spec: &Wallpaper) -> Vec<([f64; 2], [f64; 2])> {
 }
 
 /// Pieces a strip over `x` needs between heights `band`: whatever height
-/// shows wall anywhere across the strip's width.
-fn needed(holes: &[([f64; 2], [f64; 2])], x: [f64; 2], band: [f64; 2]) -> Vec<[f64; 2]> {
+/// shows wall anywhere across the strip's width. `top` is the top of the
+/// paper over a stretch of the strip: under a sloping ceiling, what is above
+/// it there shows no wall.
+fn needed(
+    holes: &[([f64; 2], [f64; 2])],
+    x: [f64; 2],
+    band: [f64; 2],
+    top: &dyn Fn(f64, f64) -> f64,
+) -> Vec<[f64; 2]> {
     if band[1] - band[0] < 1.0 {
         return Vec::new();
     }
@@ -459,11 +497,17 @@ fn needed(holes: &[([f64; 2], [f64; 2])], x: [f64; 2], band: [f64; 2]) -> Vec<[f
     let mut hidden: Option<Vec<[f64; 2]>> = None;
     for pair in cuts.windows(2) {
         let mid = f64::midpoint(pair[0], pair[1]);
+        let mut covered: Vec<[f64; 2]> = holes
+            .iter()
+            .filter(|(hx, _)| hx[0] <= mid && mid <= hx[1])
+            .map(|(_, z)| *z)
+            .collect();
+        // Above the ceiling over this slice there is no wall to cover.
+        covered.push([top(pair[0], pair[1]), band[1]]);
         let here = union(
-            holes
-                .iter()
-                .filter(|(hx, _)| hx[0] <= mid && mid <= hx[1])
-                .map(|(_, z)| [z[0].max(band[0]), z[1].min(band[1])])
+            covered
+                .into_iter()
+                .map(|z| [z[0].max(band[0]), z[1].min(band[1])])
                 .filter(|z| z[1] > z[0])
                 .collect(),
         );
@@ -549,6 +593,8 @@ struct Free {
     roll: usize,
     start: f64,
     end: f64,
+    /// Left over after another piece was cut from the roll.
+    used: bool,
 }
 
 /// Cuts the pieces from rolls, longest first, each from the stretch that
@@ -595,32 +641,48 @@ fn cut(
         let (k, at) = if let Some((k, at, ..)) = best {
             (k, at)
         } else {
+            let at = align(0.0, phase);
+            if at + length > spec.roll_length + 1e-6 {
+                return Err(EstimateError::PastPhase {
+                    length,
+                    at,
+                    roll: spec.roll_length,
+                });
+            }
             free.push(Free {
                 roll: rolls,
                 start: 0.0,
                 end: spec.roll_length,
+                used: false,
             });
             rolls += 1;
-            (free.len() - 1, align(0.0, phase))
+            (free.len() - 1, at)
         };
         let f = free.remove(k);
-        let offcut = f.start > 0.0;
         if at - f.start >= KEEP {
-            free.push(Free { end: at, ..f });
+            free.push(Free {
+                end: at,
+                used: true,
+                ..f
+            });
         }
         if f.end - (at + length) >= KEEP {
             free.push(Free {
                 start: at + length,
+                used: true,
                 ..f
             });
         }
+        // Start and end rounded alike, so that pieces cut end to end still
+        // meet once written down.
+        let (start, end) = (round1(at), round1(at + length));
         placed[i] = Some(Piece {
             strip,
             z: [round1(z[0]), round1(z[1])],
-            length: round1(length),
+            length: round1(end - start),
             roll: f.roll,
-            at: round1(at),
-            offcut,
+            at: start,
+            offcut: f.used,
         });
     }
     Ok(placed.into_iter().flatten().collect())
@@ -970,12 +1032,169 @@ mod tests {
     }
 
     #[test]
+    fn a_room_named_twice_is_counted_once() {
+        let home = room();
+        let once = count(&home, &Wallpaper::default());
+        let twice = estimate(&home, &[RoomId(10), RoomId(10)], &[], &Wallpaper::default()).unwrap();
+        assert_eq!(twice.faces.len(), once.faces.len());
+        assert_eq!(twice.rolls, once.rolls);
+        assert_eq!(twice.area, once.area);
+    }
+
+    #[test]
+    fn no_strip_is_wider_than_the_roll() {
+        assert_eq!(strip_places(56.0, 53.0), [[0.0, 53.0], [53.0, 56.0]]);
+        assert_eq!(strip_places(53.0, 53.0), [[0.0, 53.0]]);
+    }
+
+    #[test]
+    fn a_pattern_cut_has_to_fit_the_roll_from_its_phase() {
+        // 280 cm pieces start at phase 59 and end at 339 cm: past a 3 m roll.
+        let short = Wallpaper {
+            roll_length: 300.0,
+            repeat: 64.0,
+            ..Wallpaper::default()
+        };
+        assert!(matches!(
+            estimate(&room(), &[RoomId(10)], &[], &short),
+            Err(EstimateError::PastPhase { .. })
+        ));
+        // Plain paper starts them at 0: they fit.
+        let plain = Wallpaper {
+            roll_length: 300.0,
+            ..Wallpaper::default()
+        };
+        assert!(estimate(&room(), &[RoomId(10)], &[], &plain).is_ok());
+    }
+
+    #[test]
+    fn a_piece_from_the_head_of_a_used_roll_is_an_offcut() {
+        let spec = Wallpaper {
+            repeat: 64.0,
+            ..Wallpaper::default()
+        };
+        // The first piece starts at 59 and leaves 0..59; the second fits there.
+        let wanted: [(usize, [f64; 2], f64, f64); 2] =
+            [(0, [0.0, 270.0], 280.0, 59.0), (1, [0.0, 30.0], 40.0, 0.0)];
+        let pieces = cut(&wanted, &spec).unwrap();
+        assert!(!pieces[0].offcut, "the first cut of a fresh roll");
+        assert_eq!((pieces[1].roll, pieces[1].at), (0, 0.0));
+        assert!(pieces[1].offcut, "{pieces:?}");
+    }
+
+    #[test]
+    fn pieces_cut_end_to_end_still_meet_once_rounded() {
+        let spec = Wallpaper {
+            roll_length: 400.0,
+            trim: 0.0,
+            ..Wallpaper::default()
+        };
+        let wanted: [(usize, [f64; 2], f64, f64); 3] = [(0, [0.0, 100.06], 100.06, 0.0); 3];
+        let mut pieces = cut(&wanted, &spec).unwrap();
+        pieces.sort_by(|a, b| a.at.total_cmp(&b.at));
+        assert!(pieces.iter().all(|p| p.roll == 0));
+        for pair in pieces.windows(2) {
+            assert!(
+                pair[0].at + pair[0].length <= pair[1].at + 1e-9,
+                "{pieces:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn under_a_sloping_ceiling_a_strip_is_cut_to_the_wall_it_shows() {
+        // The ceiling is at 240 over the left of the strip and at 300 over
+        // its right, where a window hides 240..300: the piece stops at 240.
+        let face = Face {
+            room: RoomId(1),
+            wall: WallId(1),
+            side: 1.0,
+            length: 53.0,
+            start: Point2::new(0.0, 0.0),
+            dir: (1.0, 0.0),
+            outward: (0.0, -1.0),
+            ceiling: vec![(0.0, 240.0), (26.0, 240.0), (27.0, 300.0), (53.0, 300.0)],
+            holes: vec![Hole {
+                x: [26.0, 53.0],
+                z: [240.0, 300.0],
+                kind: crate::faces::HoleKind::Window { id: FurnitureId(1) },
+            }],
+        };
+        let spec = Wallpaper {
+            roll_length: 260.0,
+            ..Wallpaper::default()
+        };
+        let est = estimate_faces(&[face], Vec::new(), &spec).unwrap();
+        assert_eq!(est.pieces.len(), 1);
+        assert_eq!(est.pieces[0].z, [0.0, 240.0]);
+    }
+
+    #[test]
+    fn an_open_gap_between_two_walls_takes_no_paper() {
+        // The north wall in two, with 40 cm open between them.
+        let mut home = room();
+        home.walls[0] = wall(1, (0.0, 0.0), (200.0, 0.0));
+        home.walls.push(wall(5, (240.0, 0.0), (415.0, 0.0)));
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north: f64 = faces
+            .iter()
+            .filter(|f| f.wall == WallId(1) || f.wall == WallId(5))
+            .map(|f| f.length)
+            .sum();
+        assert!((north - 360.0).abs() < 0.5, "{north}");
+    }
+
+    #[test]
+    fn a_cove_hides_only_the_wall_its_strips_cover() {
+        // A cove group as high as the ceiling, its strip at 250..270 against
+        // the north wall.
+        let mut home = room();
+        let strip = Furniture {
+            id: FurnitureId(41),
+            catalog: "box".into(),
+            position: Point2::new(207.5, 11.5),
+            width: 100.0,
+            depth: 8.0,
+            elevation: 250.0,
+            height: 20.0,
+            ..Furniture::default()
+        };
+        let mut cove = Furniture {
+            id: FurnitureId(40),
+            catalog: "group".into(),
+            position: Point2::new(207.5, 11.5),
+            width: 100.0,
+            depth: 8.0,
+            elevation: 0.0,
+            height: 270.0,
+            children: vec![strip],
+            ..Furniture::default()
+        };
+        cove.properties.insert("joinery:kind".into(), "cove".into());
+        home.furniture.push(cove);
+        let est = count(&home, &Wallpaper::default());
+        let holes: Vec<&Hole> = est
+            .faces
+            .iter()
+            .filter(|f| f.wall == WallId(1))
+            .flat_map(|f| &f.holes)
+            .collect();
+        assert_eq!(holes.len(), 1, "{holes:?}");
+        assert_eq!(holes[0].z, [250.0, 270.0]);
+    }
+
+    #[test]
     fn nonsense_is_refused() {
         let spec = Wallpaper {
             roll_width: 0.0,
             ..Wallpaper::default()
         };
         assert!(estimate(&room(), &[RoomId(10)], &[], &spec).is_err());
+        let negative = Wallpaper {
+            below_ceiling: -10.0,
+            ..Wallpaper::default()
+        };
+        assert!(estimate(&room(), &[RoomId(10)], &[], &negative).is_err());
         assert!(matches!(
             estimate(&room(), &[RoomId(99)], &[], &Wallpaper::default()),
             Err(EstimateError::NoRoom(_))

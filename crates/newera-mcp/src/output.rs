@@ -842,7 +842,9 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 ("skipped", list("Not measured: [room, wall, why]")),
                 (
                     "cuts",
-                    list("cuts=true: [roll, at cm, length cm, wall, strip x cm, z0, z1, offcut]"),
+                    list(
+                        "cuts=true: [roll, at cm, length cm, face (index in faces), wall, strip x cm, z0, z1, offcut]",
+                    ),
                 ),
             ],
             &["what", "roll", "rolls", "m2", "faces"],

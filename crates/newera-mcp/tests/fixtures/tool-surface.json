@@ -4852,7 +4852,7 @@
       "readOnlyHint": true,
       "title": "Count wallpaper"
     },
-    "description": "Material estimate: how much wallpaper to buy for rooms, and how to cut it: strips one roll wide from each corner, cut to the wall's height (sloping ceilings too) plus trim, short pieces above and below doors and windows, none behind built-in joinery or on the kitchen splashback, the pattern matched (repeat, straight or half-drop) and the short pieces cut from offcuts. Reply rolls, rolls_at_least (no waste), m² of wall and of paper, waste, faces [[room,wall,cm,m²,strips]], hidden [[wall,id,door|window|built_in,x0,x1,z0,z1 cm]], with cuts=true cuts [[roll,at,cm,wall,strip x,z0,z1,offcut]]. cut_list counts the joinery's boards.",
+    "description": "Material estimate: how much wallpaper to buy for rooms, and how to cut it: strips one roll wide from each corner, cut to the wall's height (sloping ceilings too) plus trim, short pieces above and below doors and windows, none behind built-in joinery or on the kitchen splashback, the pattern matched (repeat, straight or half-drop) and the short pieces cut from offcuts. Reply rolls, rolls_at_least (no waste), m² of wall and of paper, waste, faces [[room,wall,cm,m²,strips]], hidden [[wall,id,door|window|built_in,x0,x1,z0,z1 cm]], with cuts=true cuts [[roll,at,cm,face,wall,strip x,z0,z1,offcut]]. cut_list: joinery boards.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
