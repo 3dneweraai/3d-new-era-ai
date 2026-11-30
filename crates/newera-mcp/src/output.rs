@@ -973,7 +973,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 ("grout_pack_kg", num("tiles: grout pack, kg")),
                 ("spacers", int("tiles: about one spacer per tile")),
             ],
-            &["what", "m2"],
+            &["what"],
         ),
         // A plan answers an `ok` line; a cut list, its rows as written.
         "export" => {
@@ -1496,6 +1496,15 @@ mod tests {
             ("layout", json!({})),
             ("ergonomics", json!({})),
             ("quantities", json!({"cuts": true})),
+            (
+                "quantities",
+                json!({"what": "stretch_ceiling", "cuts": true}),
+            ),
+            ("quantities", json!({"what": "tiles", "rooms": ["r5"]})),
+            ("quantities", json!({"what": "skirting", "cuts": true})),
+            ("quantities", json!({"what": "door_trim", "cuts": true})),
+            ("quantities", json!({"what": "curtains"})),
+            ("quantities", json!({"what": "paint"})),
             ("electrical", json!({})),
             ("plumbing", json!({})),
             ("lighting", json!({})),

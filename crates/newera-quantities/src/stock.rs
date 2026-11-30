@@ -53,8 +53,9 @@ pub(crate) fn cut<T: Copy>(pieces: &[(T, f64)], bar: f64, kerf: f64) -> (Vec<Cut
         out.push(Cut {
             owner,
             bar: index,
+            // Rounded at both ends, so the list adds up along the stock.
             at: (at * 10.0).round() / 10.0,
-            length: (len * 10.0).round() / 10.0,
+            length: (((at + len) * 10.0).round() - (at * 10.0).round()) / 10.0,
         });
         let used = at + takes(at);
         if bar - used >= KEEP {
@@ -84,5 +85,12 @@ mod tests {
         assert!(cuts.iter().all(|c| c.owner != 5));
         let third = cuts.iter().find(|c| c.owner == 4).unwrap();
         assert_eq!(third.bar, 2);
+        // Three 80.06 cm pieces on one 250 cm length meet end to end once
+        // the kerf is added.
+        let (cuts, bars) = cut(&[(1, 80.06), (2, 80.06), (3, 80.06)], 250.0, 0.0);
+        assert_eq!(bars, 1);
+        for w in cuts.windows(2) {
+            assert!((w[0].at + w[0].length - w[1].at).abs() < 1e-9, "{cuts:?}");
+        }
     }
 }
