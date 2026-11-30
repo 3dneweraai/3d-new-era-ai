@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Long version tabs no longer overlap Compare, discipline, layer or storey controls. The
+  controls take the space they need and the tabs scroll in the remaining width. When the
+  catalog leaves a narrow tab row, the plan controls move into their compact menu.
+
 ### Added
 
 - Wallpaper quantities: the new `quantities` tool and the "Papel de parede" tab of
@@ -22,6 +28,16 @@ All notable changes to this project are documented here. The format follows
   paper, and with `cuts` every piece's roll and place; the editor saves the cutting plan as
   CSV. Bathrooms, laundries, balconies and outdoor rooms are left out unless named. The
   usual roll is 0.52 × 10 m in Brazil and 0.53 × 10.05 m elsewhere.
+- The editor speaks Russian: pick "Русский" in Ajuda › Idioma / Language, or let it follow a
+  `ru_*` system locale (`NEWERA_LANG=ru`). Every label and the catalog are translated, and counts
+  agree with their number as in Ukrainian: "1 стена", "3 стены", "5 стен".
+- "Preferências…" (Editar menu, Ctrl+,): one window with everything the editor keeps between
+  runs — language, theme, unit, how furniture is drawn on the plan, error reports — and the
+  folders it reads the model library and plugins from. The Ver and Ajuda menus keep setting
+  them one at a time. These are the window's own: MCP answers in cm whatever the unit shown.
+- GitHub Sponsors: a Sponsor button on the repository (`.github/FUNDING.yml`), sponsor badges
+  and a Sponsors section in both READMEs, and GitHub Sponsors next to Buy Me a Coffee on the
+  support page.
 
 ### Changed
 

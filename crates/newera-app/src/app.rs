@@ -32,15 +32,15 @@ pub(crate) enum Pending {
 
 /// Preferences kept between runs.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize, Default)]
-struct Settings {
-    unit: LengthUnit,
+pub(crate) struct Settings {
+    pub(crate) unit: LengthUnit,
     recent: Vec<PathBuf>,
     /// How furniture looks on the plan.
     #[serde(default)]
-    furniture_look: FurnitureLook,
+    pub(crate) furniture_look: FurnitureLook,
     /// Day, night, or whatever the system is set to.
     #[serde(default)]
-    theme: crate::theme::Mode,
+    pub(crate) theme: crate::theme::Mode,
     /// Interface language; missing means a settings file from before the
     /// window spoke more than two languages.
     #[serde(default)]
@@ -61,6 +61,20 @@ pub(crate) enum FurnitureLook {
     Symbols,
     /// Top views of every piece.
     TopViews,
+}
+
+impl FurnitureLook {
+    /// Every look, in the order the menus list them.
+    pub(crate) const ALL: [Self; 3] = [Self::Auto, Self::Symbols, Self::TopViews];
+
+    /// The name to show, in the language of the window.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Auto => crate::i18n::tr("Automático (símbolos e vista de cima dos modelos)"),
+            Self::Symbols => crate::i18n::tr("Símbolos arquitetônicos"),
+            Self::TopViews => crate::i18n::tr("Vista de cima de todos"),
+        }
+    }
 }
 
 const SETTINGS_KEY: &str = "newera-settings";
@@ -126,7 +140,7 @@ pub(crate) struct NewEraApp {
     palette: Palette,
     /// Which theme the plan is drawn for, to notice when the system flips it.
     dark: bool,
-    settings: Settings,
+    pub(crate) settings: Settings,
     pub(crate) dialog: Option<Dialog>,
     status: Option<(String, Instant)>,
     clipboard: Vec<Element>,
@@ -169,6 +183,8 @@ pub(crate) struct NewEraApp {
     /// The "Quantitativos" window (wallpaper, cut list, installations),
     /// while open.
     pub(crate) estimate: Option<crate::estimate::EstimateWindow>,
+    /// Whether the "Preferências" window is open.
+    pub(crate) preferences: bool,
     /// The boards the last cabinets were cut from, offered for the next wall.
     pub(crate) cabinet_boards: crate::cabinets::Boards,
     /// Top-view provider for the plan: `(look, asset dir, provider)`.
@@ -287,6 +303,7 @@ impl NewEraApp {
             ergonomics: None,
             cabinets: None,
             estimate: None,
+            preferences: false,
             cabinet_boards: crate::cabinets::Boards::default(),
             top_views: None,
             top_view_generation: 0,
@@ -410,6 +427,19 @@ impl NewEraApp {
             self.palette = crate::theme::plan_palette(dark);
             self.plan.invalidate_scene();
         }
+    }
+
+    /// Speaks `lang` from now on, and in the next runs.
+    pub(crate) fn set_lang(&mut self, lang: crate::i18n::Lang) {
+        self.settings.lang = Some(lang);
+        crate::i18n::set(lang);
+        self.plan.invalidate_scene();
+    }
+
+    /// Draws the window in `mode` from now on, and in the next runs.
+    pub(crate) fn set_theme(&mut self, ctx: &egui::Context, mode: crate::theme::Mode) {
+        self.settings.theme = mode;
+        crate::theme::set_mode(ctx, mode);
     }
 
     pub(crate) fn set_tool(&mut self, tool: Tool) {
@@ -562,21 +592,8 @@ impl NewEraApp {
         ui.menu_button(
             format!("{} {}", icon::ARMCHAIR, crate::i18n::tr("Móveis na planta")),
             |ui| {
-                for (look, name) in [
-                    (
-                        FurnitureLook::Auto,
-                        crate::i18n::tr("Automático (símbolos e vista de cima dos modelos)"),
-                    ),
-                    (
-                        FurnitureLook::Symbols,
-                        crate::i18n::tr("Símbolos arquitetônicos"),
-                    ),
-                    (
-                        FurnitureLook::TopViews,
-                        crate::i18n::tr("Vista de cima de todos"),
-                    ),
-                ] {
-                    ui.radio_value(&mut self.settings.furniture_look, look, name);
+                for look in FurnitureLook::ALL {
+                    ui.radio_value(&mut self.settings.furniture_look, look, look.label());
                 }
             },
         );
@@ -1382,6 +1399,9 @@ impl NewEraApp {
         if pressed(cmd, Key::O) {
             self.request(Pending::Open(None));
         }
+        if pressed(cmd, Key::Comma) {
+            self.preferences = !self.preferences;
+        }
         if pressed(cmd_shift, Key::S) {
             self.save(true);
         } else if pressed(cmd, Key::S) {
@@ -1783,6 +1803,17 @@ impl NewEraApp {
                 ) {
                     self.open_modify(&self.selection.iter().copied().collect::<Vec<_>>());
                 }
+                ui.separator();
+                if menu_item(
+                    ui,
+                    icon::SLIDERS_HORIZONTAL,
+                    crate::i18n::tr("Preferências…"),
+                    "Ctrl+,",
+                    true,
+                ) {
+                    self.preferences = true;
+                    ui.close();
+                }
             });
             ui.menu_button(crate::i18n::tr("Planta"), |ui| {
                 for (tool, glyph, label, key) in TOOLS {
@@ -2096,8 +2127,7 @@ impl NewEraApp {
                         .radio(self.settings.theme == mode, mode.label())
                         .clicked()
                     {
-                        self.settings.theme = mode;
-                        crate::theme::set_mode(ui.ctx(), mode);
+                        self.set_theme(ui.ctx(), mode);
                     }
                 }
                 ui.separator();
@@ -2114,9 +2144,7 @@ impl NewEraApp {
                     let current = crate::i18n::lang();
                     for lang in crate::i18n::Lang::ALL {
                         if ui.radio(lang == current, lang.label()).clicked() {
-                            self.settings.lang = Some(lang);
-                            crate::i18n::set(lang);
-                            self.plan.invalidate_scene();
+                            self.set_lang(lang);
                         }
                     }
                 });
@@ -2950,6 +2978,7 @@ impl eframe::App for NewEraApp {
         crate::ergonomics::show(self, &ctx);
         crate::cabinets::show(self, &ctx);
         crate::estimate::show(self, &ctx);
+        crate::preferences::show(self, &ctx);
 
         self.follow_theme(&ctx);
         self.shortcuts(&ctx);
@@ -4045,6 +4074,135 @@ mod variant_tests {
             .build_eframe(move |cc| NewEraApp::new(cc, document, None));
         h.run_steps(5);
         h
+    }
+
+    fn crowded_tabs() -> Harness<'static, NewEraApp> {
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1280.0, 800.0))
+            .with_step_dt(1.0 / 60.0)
+            .build_eframe(|cc| NewEraApp::new(cc, SharedDocument::default(), None));
+        {
+            let mut doc = h.state().document.write();
+            for name in [
+                "Design 2 — cinema and library",
+                "Design 3 — large television and cosy seating",
+                "Design 4 — sofa against the wall",
+            ] {
+                doc.add_variant(Some(name.into()), false);
+            }
+            newera_core::ops::add_level(&mut doc, Some("Upper floor".into()), None).unwrap();
+        }
+        h.run_steps(5);
+        h
+    }
+
+    fn assert_tab_controls_do_not_overlap(h: &Harness<'_, NewEraApp>, controls: &[egui::Rect]) {
+        for (i, a) in controls.iter().enumerate() {
+            assert!(
+                h.ctx.content_rect().contains_rect(*a),
+                "control outside window: {a:?}"
+            );
+            for b in &controls[i + 1..] {
+                assert!(!a.intersects(*b), "plan controls overlap: {a:?} and {b:?}");
+            }
+        }
+        // Widget bounds extend beyond a scroll viewport. Check the painted
+        // text with its clip rect, so an offscreen tab is allowed but a tab
+        // drawn underneath a control is not.
+        let mut visible_tabs = 0;
+        for shape in &h.output().shapes {
+            if let egui::epaint::Shape::Text(text) = &shape.shape
+                && text.galley.text().starts_with(icon::FILE_TEXT)
+            {
+                let visible = text.visual_bounding_rect().intersect(shape.clip_rect);
+                if visible.is_positive() {
+                    visible_tabs += 1;
+                    for control in controls {
+                        assert!(!visible.intersects(*control), "tab text overlaps a control");
+                    }
+                }
+            }
+        }
+        assert!(visible_tabs > 0, "at least one tab must remain visible");
+    }
+
+    #[test]
+    fn crowded_variant_tabs_do_not_overlap_plan_controls() {
+        let mut h = crowded_tabs();
+        for width in [1400.0, 1280.0, 1024.0] {
+            h.set_size(egui::vec2(width, 800.0));
+            h.run_steps(5);
+            let controls = [
+                h.get_by_label(icon::PLUS).rect(),
+                h.get_by_label(&format!("{} Comparar", icon::CHART_BAR))
+                    .rect(),
+                h.get_by_label(&format!("{} Camadas", icon::STACK)).rect(),
+                h.get_by_label(&format!("{} Andar", icon::PLUS)).rect(),
+                h.get_by(|node| {
+                    node.role() == egui::accesskit::Role::ComboBox
+                        && node.value().is_some_and(|v| v.contains("Arquitetura"))
+                })
+                .rect(),
+                h.get_by(|node| {
+                    node.role() == egui::accesskit::Role::ComboBox
+                        && node.value().is_some_and(|v| v.contains("Upper floor"))
+                })
+                .rect(),
+            ];
+            assert_tab_controls_do_not_overlap(&h, &controls);
+        }
+    }
+
+    #[test]
+    fn overflowing_tabs_can_be_scrolled_and_selected() {
+        let mut h = crowded_tabs();
+        let first = format!("{} Versão 1", icon::FILE_TEXT);
+        h.get_by_label(&first).click();
+        h.run_steps(3);
+        assert_eq!(h.state().document.read().active_variant(), 0);
+        h.get_by_label(&first).hover();
+        h.run_steps(1);
+        h.input_mut().events.push(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: egui::vec2(-1000.0, 0.0),
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Unknown,
+            modifiers: Modifiers::NONE,
+        });
+        h.run_steps(30);
+        h.get_by_label(&format!(
+            "{} Design 4 — sofa against the wall",
+            icon::FILE_TEXT
+        ))
+        .click();
+        h.run_steps(3);
+        assert_eq!(h.state().document.read().active_variant(), 3);
+        h.get_by_label(&format!("{} Comparar", icon::CHART_BAR))
+            .click();
+        h.run_steps(3);
+        assert!(matches!(h.state().dialog, Some(Dialog::Compare(_))));
+    }
+
+    #[test]
+    fn narrow_tab_rows_keep_the_controls_in_a_working_menu() {
+        let mut h = crowded_tabs();
+        // At 950 points the window is desktop-sized, but the catalog leaves
+        // too little room for the full row of plan controls.
+        for width in [950.0, 720.0, 390.0] {
+            h.set_size(egui::vec2(width, 800.0));
+            h.run_steps(5);
+            let controls = [
+                h.get_by_label(icon::PLUS).rect(),
+                h.get_by_label(icon::SLIDERS_HORIZONTAL).rect(),
+            ];
+            assert_tab_controls_do_not_overlap(&h, &controls);
+        }
+        h.get_by_label(icon::SLIDERS_HORIZONTAL).click();
+        h.run_steps(3);
+        h.get_by_label(&format!("{} Comparar as versões", icon::CHART_BAR))
+            .click();
+        h.run_steps(3);
+        assert!(matches!(h.state().dialog, Some(Dialog::Compare(_))));
     }
 
     #[test]

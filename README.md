@@ -5,6 +5,8 @@
 [![CI](https://github.com/leandrodaf/3d-new-era-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/leandrodaf/3d-new-era-ai/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/leandrodaf/3d-new-era-ai)](https://github.com/leandrodaf/3d-new-era-ai/releases/latest)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![Sponsor on GitHub](https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/leandrodaf)
+[![Buy Me a Coffee](https://img.shields.io/badge/donate-Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/leandrodaf)
 
 An open-source **home design, floor plan and interior design editor** written in Rust,
 built so that **your AI can design with you**. It ships with a
@@ -14,7 +16,7 @@ joinery, checks lighting and ergonomics against real standards and renders the p
 while every change shows up live on screen and is one Ctrl+Z away.
 
 A Sweet Home 3D alternative for Windows, macOS, Linux and the browser, in English,
-Portuguese, Spanish, French and Ukrainian.
+Portuguese, Spanish, French, Ukrainian and Russian.
 
 ![Editor with a furnished 105 m² apartment: catalog, rendered floor plan and live 3D view](docs/images/editor.png)
 
@@ -363,7 +365,7 @@ crates/
 
 The app sends crash reports through Sentry, along with the notes agents leave with the MCP
 `feedback` tool. It is **on by default** and off with one click in
-**Help → Send error reports**, or `newera telemetry off`; `NEWERA_TELEMETRY=0` turns it off
+**Help → Send error reports** (also in **Edit → Preferences…**), or `newera telemetry off`; `NEWERA_TELEMETRY=0` turns it off
 for a single run. Nothing of the project is sent, nor the IP address or the machine's name,
 and the MCP token is removed from every report. Notes are always kept locally in the config
 folder (`notes.jsonl`).
@@ -386,9 +388,25 @@ out.
 
 ## Support the project
 
-Everything above is free, with no limits, and stays free. There is no paid plan. If it saves
-you time, a [donation on Buy Me a Coffee](https://buymeacoffee.com/leandrodaf) helps pay for
-the server; it unlocks nothing extra. See [support](https://3dneweraai.com/pricing/).
+Everything above is free, with no limits, and stays free. There is no paid plan, and support
+unlocks nothing extra: everyone already has everything. It pays for the server, the
+code-signing certificates and the store fees, and buys the time that turns into new
+features. If 3D New Era AI saves you time, you can help in two ways:
+
+- **[Sponsor on GitHub](https://github.com/sponsors/leandrodaf)**, monthly from **$1**, or
+  once. Sponsors from $15 a month get their name in this README, sponsors from $50 a month
+  get priority on their feature requests, and companies from $200 a month get their logo
+  here and on the website.
+- **[Buy me a coffee](https://buymeacoffee.com/leandrodaf)** with a one-time donation, no
+  GitHub account needed.
+
+A ⭐ on the repository and a word to a friend help just as much. See
+[support](https://3dneweraai.com/pricing/).
+
+### Sponsors
+
+Thank you to everyone who keeps 3D New Era AI free. Your name or logo can be the first one
+here: [become a sponsor](https://github.com/sponsors/leandrodaf).
 
 ## Contributing
 

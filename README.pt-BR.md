@@ -5,6 +5,8 @@
 [![CI](https://github.com/leandrodaf/3d-new-era-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/leandrodaf/3d-new-era-ai/actions/workflows/ci.yml)
 [![Última versão](https://img.shields.io/github/v/release/leandrodaf/3d-new-era-ai?label=vers%C3%A3o)](https://github.com/leandrodaf/3d-new-era-ai/releases/latest)
 [![Licença: MIT OU Apache-2.0](https://img.shields.io/badge/licen%C3%A7a-MIT%20OU%20Apache--2.0-blue.svg)](#licença)
+[![Apoie no GitHub](https://img.shields.io/badge/apoie-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/leandrodaf)
+[![Buy Me a Coffee](https://img.shields.io/badge/doe-Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/leandrodaf)
 
 Um editor de **projetos de casa, planta baixa e interiores** de código aberto, feito em
 Rust para que **a sua IA projete junto com você**. Ele vem com um servidor
@@ -14,7 +16,7 @@ projeta a marcenaria, confere iluminação e ergonomia pelas normas e renderiza 
 com cada alteração aparecendo na tela na hora e a um Ctrl+Z de distância.
 
 Uma alternativa ao Sweet Home 3D para Windows, macOS, Linux e navegador, em português,
-inglês, espanhol, francês e ucraniano.
+inglês, espanhol, francês, ucraniano e russo.
 
 ![Editor com um apartamento de 105 m² mobiliado: catálogo, planta humanizada e vista 3D ao vivo](docs/images/editor.png)
 
@@ -235,7 +237,7 @@ A lista completa de ferramentas MCP, os modos de linha de comando e como compila
 
 O app envia relatórios de erro pelo Sentry, junto com as notas que os agentes deixam pela
 ferramenta `feedback` do MCP. Vem **ligada por padrão** e desliga com um clique em
-**Ajuda → Enviar relatórios de erro** ou com `newera telemetry off`. Nada do projeto é
+**Ajuda → Enviar relatórios de erro** (também em **Editar → Preferências…**) ou com `newera telemetry off`. Nada do projeto é
 enviado, nem o IP nem o nome da máquina. Pela mesma chave, abrir o app conta um `app_open` —
 id sorteado da instalação, versão, sistema, arquitetura e modo —, o pedido de apoio conta um
 `support_prompt` quando aparece e qual botão o fechou, e os instaladores contam uma
@@ -252,9 +254,25 @@ sem enviar nada sobre a instalação, e avisa na barra de status quando há uma 
 
 ## Apoie o projeto
 
-Tudo acima é gratuito, sem limites, e continua gratuito. Não há plano pago. Se o projeto te
-poupa tempo, uma [doação no Buy Me a Coffee](https://buymeacoffee.com/leandrodaf) ajuda a
-pagar o servidor; ela não libera nada a mais. Veja [apoiar](https://3dneweraai.com/pricing/).
+Tudo acima é gratuito, sem limites, e continua gratuito. Não há plano pago, e o apoio não
+libera nada a mais: todo mundo já tem tudo. Ele paga o servidor, os certificados de
+assinatura de código e as taxas das lojas, e compra o tempo que vira funcionalidade nova. Se
+o 3D New Era AI te poupa tempo, dá para ajudar de dois jeitos:
+
+- **[Apoie no GitHub](https://github.com/sponsors/leandrodaf)**, por mês a partir de
+  **US$ 1**, ou uma vez só. Quem apoia a partir de US$ 15 por mês tem o nome neste README,
+  a partir de US$ 50 por mês tem prioridade nos pedidos de funcionalidade, e empresas a partir
+  de US$ 200 por mês têm o logo aqui e no site.
+- **[Me paga um café](https://buymeacoffee.com/leandrodaf)** com uma doação única, sem
+  precisar de conta no GitHub.
+
+Uma ⭐ no repositório e uma indicação para um amigo ajudam do mesmo jeito. Veja
+[apoiar](https://3dneweraai.com/pricing/).
+
+### Apoiadores
+
+Obrigado a todo mundo que mantém o 3D New Era AI gratuito. Seu nome ou logo pode ser o
+primeiro aqui: [seja um apoiador](https://github.com/sponsors/leandrodaf).
 
 ## Contribuir
 
