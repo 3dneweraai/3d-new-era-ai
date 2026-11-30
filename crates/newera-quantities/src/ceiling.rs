@@ -563,8 +563,14 @@ fn panels_along(
             let mut top = (b + film_width / k).min(b1);
             // A last band too narrow to weld is not left over: the last two
             // share what is left.
+            // — when each half still fits the film on its own slope.
             if b1 - top > 1e-6 && b1 - top < MIN_BAND {
-                top = f64::midpoint(b, b1);
+                let mid = f64::midpoint(b, b1);
+                let fits =
+                    |lo: f64, hi: f64| (hi - lo) * factor(lo, hi, across) <= film_width + 1e-6;
+                if fits(b, mid) && fits(mid, b1) {
+                    top = mid;
+                }
             }
             let (ka, kw) = (factor(b, top, along), factor(b, top, across));
             for (length, width) in pieces_in(b, top) {
@@ -1019,6 +1025,41 @@ mod tests {
         assert!(r.panels.iter().all(|p| (p.width - 160.2).abs() < 0.01));
         // Exactly 320 is still one.
         assert_eq!(count(&room(700.0, 320.0)).rooms[0].panels.len(), 1);
+    }
+
+    #[test]
+    fn a_shared_band_still_fits_the_film_on_its_slope() {
+        // 50 cm film over a slab stretching 4 times across: 12.5 cm of plan
+        // a band. Of 32 cm, after the first band 19.5 cm are left, under the
+        // weldable width; but halves of 16 cm would take 64 cm of film each,
+        // so the bands stay as they are.
+        let p = |x: f64, y: f64| geo::Coord { x, y };
+        let rect = Polygon::new(
+            LineString::from(vec![
+                p(0.0, 0.0),
+                p(300.0, 0.0),
+                p(300.0, 32.0),
+                p(0.0, 32.0),
+                p(0.0, 0.0),
+            ]),
+            vec![],
+        );
+        let q = Point2::new;
+        let gy = 15.0_f64.sqrt();
+        let planes = [
+            Plane {
+                points: [q(0.0, 0.0), q(300.0, 0.0), q(300.0, 32.0)],
+                gx: 0.0,
+                gy,
+            },
+            Plane {
+                points: [q(0.0, 0.0), q(300.0, 32.0), q(0.0, 32.0)],
+                gx: 0.0,
+                gy,
+            },
+        ];
+        let (panels, _) = panels_along(std::slice::from_ref(&rect), 0.0, 50.0, &planes);
+        assert!(panels.iter().all(|p| p.width <= 50.0 + 1e-6), "{panels:?}");
     }
 
     #[test]

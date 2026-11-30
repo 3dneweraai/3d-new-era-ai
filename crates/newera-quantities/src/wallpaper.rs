@@ -955,6 +955,54 @@ mod tests {
     }
 
     #[test]
+    fn parts_side_by_side_keep_their_own_heights() {
+        // One group: a base 0..90 at 50..156 cm along the wall and, touching
+        // it, a wall cabinet 150..220 at 156..262.
+        let mut home = room();
+        let part = |id: u64, x0: f64, x1: f64, d: f64, z: [f64; 2]| Furniture {
+            id: FurnitureId(id),
+            catalog: "box".into(),
+            position: Point2::new(7.5 + f64::midpoint(x0, x1), 7.5 + d / 2.0),
+            width: x1 - x0,
+            depth: d,
+            elevation: z[0],
+            height: z[1] - z[0],
+            ..Furniture::default()
+        };
+        let mut group = Furniture {
+            id: FurnitureId(50),
+            name: "Cozinha".into(),
+            position: Point2::new(7.5 + 156.0, 37.5),
+            width: 212.0,
+            depth: 60.0,
+            height: 220.0,
+            children: vec![
+                part(51, 50.0, 156.0, 60.0, [0.0, 90.0]),
+                part(52, 156.0, 262.0, 35.0, [150.0, 220.0]),
+            ],
+            ..Furniture::default()
+        };
+        group
+            .properties
+            .insert("joinery:kind".into(), "cabinet".into());
+        home.furniture.push(group);
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        let mut holes: Vec<([i64; 2], [i64; 2])> = north
+            .holes
+            .iter()
+            .map(|h| (h.x.map(|v| v.round() as i64), h.z.map(|v| v.round() as i64)))
+            .collect();
+        holes.sort_unstable();
+        assert_eq!(
+            holes,
+            [([50, 156], [0, 90]), ([156, 262], [150, 220])],
+            "{:?}",
+            north.holes
+        );
+    }
+
+    #[test]
     fn a_plain_paper_takes_three_strips_a_roll() {
         // 8 + 6 + 8 + 6 strips of 270 + 2 × 5 cm; three come out of 10.05 m.
         let est = count(&room(), &Wallpaper::default());
