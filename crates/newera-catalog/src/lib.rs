@@ -2119,6 +2119,80 @@ mod tests {
         }
     }
 
+    /// A spiral turning a quarter keeps its column at the center and its
+    /// treads where the plan draws them, not stretched to fill the box;
+    /// the plan draws no box around it, and an L none over its empty corner.
+    #[test]
+    fn a_partial_spiral_stays_where_the_plan_draws_it() {
+        use newera_core::Stair;
+        let mut piece = find("stairs-spiral")
+            .unwrap()
+            .instantiate(FurnitureId(1), Point2::new(0.0, 0.0));
+        piece.height = 52.5;
+        piece.stair = Some(Stair {
+            risers: 3,
+            sweep: 90.0,
+            ..piece.stair_spec().unwrap()
+        });
+        let mesh = piece_mesh(&piece);
+        let column: Vec<_> = mesh.positions.iter().filter(|v| v[1] < 1.0).collect();
+        #[allow(clippy::cast_precision_loss)]
+        let n = column.len() as f32;
+        let (cx, cz) = column
+            .iter()
+            .fold((0.0, 0.0), |(x, z), v| (x + v[0] / n, z + v[2] / n));
+        assert!(cx.abs() < 0.5 && cz.abs() < 0.5, "column at {cx} {cz}");
+        let layout = piece.stair_layout().unwrap();
+        for step in &layout.steps {
+            #[allow(clippy::cast_possible_truncation)]
+            let found = step.outline.iter().all(|q| {
+                mesh.positions.iter().any(|v| {
+                    (v[0] - q.x as f32).abs() < 0.01
+                        && (v[2] - q.y as f32).abs() < 0.01
+                        && (v[1] - step.top as f32).abs() < 0.01
+                })
+            });
+            assert!(found, "each tread where the plan draws it");
+        }
+        // The plan: no rectangle of the box among its lines.
+        let (hw, hd) = (piece.width / 2.0, piece.depth / 2.0);
+        let boxed = |piece: &Furniture| {
+            crate::symbols::plan_symbol(piece)
+                .iter()
+                .any(|shape| match shape {
+                    crate::symbols::SymbolShape::Line {
+                        points,
+                        closed: true,
+                        ..
+                    }
+                    | crate::symbols::SymbolShape::Fill { points, .. } => {
+                        points.len() == 4
+                            && points.iter().all(|p| {
+                                (p.0.abs() - hw).abs() < 1e-6 && (p.1.abs() - hd).abs() < 1e-6
+                            })
+                    }
+                    crate::symbols::SymbolShape::Line { .. } => false,
+                })
+        };
+        assert!(!boxed(&piece), "a spiral is round on the plan");
+        let l = find("stairs-l")
+            .unwrap()
+            .instantiate(FurnitureId(2), Point2::new(0.0, 0.0));
+        let (hw, hd) = (l.width / 2.0, l.depth / 2.0);
+        let corner_filled = crate::symbols::plan_symbol(&l)
+            .iter()
+            .any(|shape| match shape {
+                crate::symbols::SymbolShape::Fill { points, .. } => {
+                    points.len() == 4
+                        && points
+                            .iter()
+                            .all(|p| (p.0.abs() - hw).abs() < 1e-6 && (p.1.abs() - hd).abs() < 1e-6)
+                }
+                crate::symbols::SymbolShape::Line { .. } => false,
+            });
+        assert!(!corner_filled, "the L's empty corner is not filled");
+    }
+
     #[test]
     fn explicit_colors_recolor_every_primary_surface_and_preserve_fixed_materials() {
         for item in CATALOG {

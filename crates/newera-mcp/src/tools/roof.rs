@@ -99,7 +99,8 @@ mod tests {
     use crate::tools::server;
 
     /// `from=walls` with `kind=hip` roofs an L of walls: hips, a valley,
-    /// the walls fitted to it — one undo step; a skewed outline is refused.
+    /// the walls fitted to it — one undo step; a skewed outline is refused,
+    /// and so are four corners that are not a rectangle.
     #[test]
     fn a_hip_roof_over_the_walls_of_an_l() {
         let s = server();
@@ -143,6 +144,14 @@ mod tests {
                 .message
                 .contains("shed")
         );
+        // Four corners that are not a rectangle go by their shape too: a
+        // gable over them is refused, not built over another rectangle.
+        let kite: CreateParams = serde_json::from_str(
+            r#"{"roofs":[{"pts":[[0,0],[600,0],[300,200],[0,400]],"kind":"gable"}]}"#,
+        )
+        .unwrap();
+        let err = s.create(Parameters(kite)).unwrap_err().message;
+        assert!(err.contains("right angles"), "{err}");
     }
 
     /// Walls, a room and a roof over them in one call: the roof sees the

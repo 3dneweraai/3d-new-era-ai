@@ -1038,6 +1038,9 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Контур не оставил ни одного ската крыши."
         }
         "Não foi possível gerar o telhado: {}" => "Не удалось создать крышу: {}",
+        "O beiral fecha um recorte do contorno (os beirais se cruzariam); use um beiral menor." => {
+            "Свес закрывает выемку контура (карнизы пересеклись бы); уменьшите свес."
+        }
         "DXF para CAD (camadas, cm)…" => "DXF для САПР (слои, см)…",
         _ => return None,
     })

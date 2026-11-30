@@ -31,6 +31,9 @@ pub const ROOF_GABLE_NEEDS_RIGHT_ANGLES: &str =
     "a gable roof needs an outline with right angles; use kind=hip or shed";
 /// Refused: a hip or gable over an outline neither convex nor with right angles.
 pub const ROOF_NEEDS_RIGHT_ANGLES: &str = "a hip or gable roof needs a convex outline or one with right angles; use kind=shed, or several roofs";
+/// Refused: the overhang is wider than half a gap between two wings.
+pub const ROOF_OVERHANG_CLOSES: &str =
+    "the overhang closes a notch of the outline (its eaves would cross); use a smaller overhang";
 /// Refused: the outline left no face (it should not happen).
 pub const ROOF_NO_FACE: &str = "the outline left no roof face";
 /// Refused: a skylight is not over any face.
@@ -223,6 +226,44 @@ fn offset(ring: &[Point2], by: f64) -> Vec<Point2> {
         .collect()
 }
 
+/// The ring pushed out by the overhang, refused when that closes a notch:
+/// an overhang wider than half a gap between two wings would make the two
+/// eaves cross.
+fn outer(ring: &[Point2], overhang: f64) -> Result<Vec<Point2>, String> {
+    let out = offset(ring, overhang);
+    if simple(&out) {
+        Ok(out)
+    } else {
+        Err(ROOF_OVERHANG_CLOSES.into())
+    }
+}
+
+/// Whether a ring is simple and counter-clockwise: no two sides that are
+/// not neighbours touch.
+fn simple(ring: &[Point2]) -> bool {
+    let n = ring.len();
+    if n < 3 || signed_area(ring) <= 0.0 {
+        return false;
+    }
+    let line = |i: usize| {
+        geo::Line::new(
+            Coord {
+                x: ring[i].x,
+                y: ring[i].y,
+            },
+            Coord {
+                x: ring[(i + 1) % n].x,
+                y: ring[(i + 1) % n].y,
+            },
+        )
+    };
+    (0..n).all(|i| {
+        (i + 2..n)
+            .filter(|&j| !(i == 0 && j == n - 1))
+            .all(|j| !geo::Intersects::intersects(&line(i), &line(j)))
+    })
+}
+
 /// Whether a counter-clockwise ring is convex.
 fn convex(ring: &[Point2]) -> bool {
     let n = ring.len();
@@ -342,36 +383,74 @@ struct Piece {
     planes: Vec<Plane>,
 }
 
-/// The planes of a piece: rising from every side (hip), or from the two
-/// long sides of a rectangle (gable).
-fn piece_planes(ring: &[Point2], kind: RoofKind, z: f64, slope: f64) -> Vec<Plane> {
+/// Whether the side `a`–`b` lies on the outline all along (within half a
+/// centimetre): a gable end there is an outer wall, not a step in the roof.
+fn on_outline(a: Point2, b: Point2, outline: &[Point2]) -> bool {
+    let n = outline.len();
+    (0..=8).all(|k| {
+        let t = f64::from(k) / 8.0;
+        let q = Point2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
+        (0..n).any(|i| q.distance_to_segment(outline[i], outline[(i + 1) % n]) < 0.5)
+    })
+}
+
+/// The planes of a piece: rising from every side (hip); or for a gable,
+/// from the two sides along its ridge, its ends standing as gables where
+/// they are outer walls and sloping (a hipped end) where they stop inside
+/// the building, so a wing never leaves a step in the roof. The ridge
+/// takes the direction that leaves more ends on the outline, then the
+/// longer sides, then the first longest side.
+fn piece_planes(
+    ring: &[Point2],
+    kind: RoofKind,
+    z: f64,
+    slope: f64,
+    outline: &[Point2],
+) -> Vec<Plane> {
     let n = ring.len();
-    let sides = (0..n).map(|i| (ring[i], ring[(i + 1) % n]));
-    match kind {
-        RoofKind::Gable => {
-            let longest = (0..n)
-                .map(|i| ring[i].distance(ring[(i + 1) % n]))
-                .fold(0.0, f64::max);
-            // The ridge runs along the first longest side: on a square, the
-            // two sides parallel to it slope and the other two are gables.
-            let Some((a0, b0)) = sides.clone().find(|(a, b)| a.distance(*b) >= longest - 0.5)
-            else {
-                return Vec::new();
-            };
-            let along = inward(a0, b0);
-            sides
-                .filter(|(a, b)| a.distance(*b) >= longest - 0.5)
-                .filter(|(a, b)| {
-                    let n = inward(*a, *b);
-                    (n.0 * along.1 - n.1 * along.0).abs() < 1e-6
-                })
-                .map(|(a, b)| Plane::rising(a, inward(a, b), z, slope))
-                .collect()
-        }
-        RoofKind::Hip | RoofKind::Shed => sides
-            .map(|(a, b)| Plane::rising(a, inward(a, b), z, slope))
-            .collect(),
+    let side = |i: usize| (ring[i % n], ring[(i + 1) % n]);
+    let plane = |(a, b): (Point2, Point2)| Plane::rising(a, inward(a, b), z, slope);
+    if kind != RoofKind::Gable || n != 4 {
+        return (0..n).map(|i| plane(side(i))).collect();
     }
+    let ends_on = |p: usize| {
+        [p + 1, p + 3]
+            .iter()
+            .filter(|&&i| {
+                let (a, b) = side(i);
+                on_outline(a, b, outline)
+            })
+            .count()
+    };
+    let length = |p: usize| {
+        let (a, b) = side(p);
+        a.distance(b)
+    };
+    let first_longest = usize::from(length(1) > length(0) + 0.5);
+    let ridge = [0, 1]
+        .into_iter()
+        .max_by(|&p, &q| {
+            ends_on(p)
+                .cmp(&ends_on(q))
+                .then_with(|| {
+                    let (lp, lq) = (length(p), length(q));
+                    if (lp - lq).abs() <= 0.5 {
+                        std::cmp::Ordering::Equal
+                    } else {
+                        lp.total_cmp(&lq)
+                    }
+                })
+                .then_with(|| (p == first_longest).cmp(&(q == first_longest)))
+        })
+        .unwrap_or(first_longest);
+    let mut planes = vec![plane(side(ridge)), plane(side(ridge + 2))];
+    for end in [ridge + 1, ridge + 3] {
+        let (a, b) = side(end);
+        if !on_outline(a, b, outline) {
+            planes.push(plane((a, b)));
+        }
+    }
+    planes
 }
 
 /// The faces of a roof over `outline` (plan cm, the line the eaves are
@@ -408,7 +487,7 @@ pub fn roof_faces(outline: &[Point2], params: &RoofParams) -> Result<Vec<RoofFac
         let up = inward(a, b);
         let origin = Point2::new(a.x - up.0 * overhang, a.y - up.1 * overhang);
         return Ok(vec![RoofFace {
-            outline: offset(&ring, overhang),
+            outline: outer(&ring, overhang)?,
             up,
             origin,
             z,
@@ -423,7 +502,7 @@ pub fn roof_faces(outline: &[Point2], params: &RoofParams) -> Result<Vec<RoofFac
         .unwrap_or((ring[0], ring[1]));
     let angle = (b.y - a.y).atan2(b.x - a.x);
     let (back, forth) = ((-angle).sin_cos(), angle.sin_cos());
-    let local: Vec<Point2> = offset(&ring, overhang)
+    let local: Vec<Point2> = outer(&ring, overhang)?
         .into_iter()
         .map(|q| turn(q, back))
         .collect();
@@ -439,7 +518,7 @@ pub fn roof_faces(outline: &[Point2], params: &RoofParams) -> Result<Vec<RoofFac
     let pieces: Vec<Piece> = pieces
         .into_iter()
         .map(|r| Piece {
-            planes: piece_planes(&r, params.kind, z, slope),
+            planes: piece_planes(&r, params.kind, z, slope, &local),
             ring: r,
         })
         .collect();
@@ -599,16 +678,16 @@ pub fn roof_group(
         .map(|(i, f)| (f.outline.clone(), i, false))
         .collect();
     for sky in &params.skylights {
+        // The face it is on, by the face's whole outline (its edges count):
+        // an earlier skylight may have split it already.
         let at = geo::Point::new(sky.at.x, sky.at.y);
-        let k = parts
+        let fi = faces
             .iter()
-            .position(|(ring, _, glass)| !glass && geo::Contains::contains(&poly(ring), &at))
+            .position(|f| geo::Intersects::intersects(&poly(&f.outline), &at))
             .ok_or(ROOF_SKYLIGHT_OFF)?;
-        let (ring, fi, _) = parts.remove(k);
         let face = &faces[fi];
         let across = (face.up.1, -face.up.0);
         let half = (sky.w.max(1.0) / 2.0, sky.d.max(1.0) / 2.0 * cos);
-        let shape = MultiPolygon::new(vec![poly(&ring)]);
         let big = 1e5;
         let side = |s: f64| {
             let c = Point2::new(
@@ -624,18 +703,31 @@ pub fn roof_group(
             );
             oriented(c, across, face.up, (half.0, big))
         };
-        let hole = oriented(sky.at, across, face.up, half);
-        for (cut, glass) in [
-            (side(-1.0), false),
-            (side(1.0), false),
-            (end(-1.0), false),
-            (end(1.0), false),
-            (hole, true),
-        ] {
-            for part in shape.intersection(&MultiPolygon::new(vec![cut])).0 {
-                let r = points(part.exterior());
-                if r.len() >= 3 && signed_area(&r).abs() > 1.0 {
-                    parts.push((r, fi, glass));
+        let hole = MultiPolygon::new(vec![oriented(sky.at, across, face.up, half)]);
+        // Every opaque piece of that face the opening reaches is cut.
+        let (hit, kept): (Vec<_>, Vec<_>) = parts.into_iter().partition(|(ring, f, glass)| {
+            *f == fi
+                && !glass
+                && !MultiPolygon::new(vec![poly(ring)])
+                    .intersection(&hole)
+                    .0
+                    .is_empty()
+        });
+        parts = kept;
+        for (ring, _, _) in hit {
+            let shape = MultiPolygon::new(vec![poly(&ring)]);
+            for (cut, glass) in [
+                (MultiPolygon::new(vec![side(-1.0)]), false),
+                (MultiPolygon::new(vec![side(1.0)]), false),
+                (MultiPolygon::new(vec![end(-1.0)]), false),
+                (MultiPolygon::new(vec![end(1.0)]), false),
+                (hole.clone(), true),
+            ] {
+                for part in shape.intersection(&cut).0 {
+                    let r = points(part.exterior());
+                    if r.len() >= 3 && signed_area(&r).abs() > 1.0 {
+                        parts.push((r, fi, glass));
+                    }
                 }
             }
         }
@@ -998,6 +1090,128 @@ mod tests {
         let base = doc.home().base_level();
         let below = signed_area(&walls_outline(doc.home(), base).unwrap());
         assert!((below - alone).abs() < 1.0, "{below} {alone}");
+    }
+
+    /// Two skylights on one face, the second across the strip the first
+    /// cut: both get their whole glass, and the opaque panels around them
+    /// cover the rest of the face exactly once.
+    #[test]
+    fn skylights_cut_every_piece_they_reach() {
+        let params = RoofParams {
+            kind: RoofKind::Shed,
+            pitch: 30.0,
+            overhang: 0.0,
+            skylights: vec![
+                Skylight {
+                    at: Point2::new(500.0, 200.0),
+                    w: 80.0,
+                    d: 100.0,
+                },
+                Skylight {
+                    at: Point2::new(450.0, 400.0),
+                    w: 80.0,
+                    d: 100.0,
+                },
+            ],
+            ..RoofParams::default()
+        };
+        let square = ring(&[(0.0, 0.0), (1000.0, 0.0), (1000.0, 600.0), (0.0, 600.0)]);
+        let mut next = 0;
+        let roof = roof_group(&square, &params, None, &mut || {
+            next += 1;
+            FurnitureId(next)
+        })
+        .unwrap();
+        // Outline areas in each panel's own frame: up the slope, true size.
+        let area = |glass: bool| -> f64 {
+            roof.children
+                .iter()
+                .filter(|c| (c.name == "Claraboia") == glass)
+                .map(|c| match &c.shape {
+                    Some(SolidShape::Outline(p)) => {
+                        let ring: Vec<Point2> = p.iter().map(|q| Point2::new(q[0], q[1])).collect();
+                        signed_area(&ring).abs()
+                    }
+                    _ => 0.0,
+                })
+                .sum()
+        };
+        assert!(
+            (area(true) - 2.0 * 80.0 * 100.0).abs() < 1.0,
+            "{}",
+            area(true)
+        );
+        let slope_len = 600.0 / 30.0_f64.to_radians().cos();
+        assert!((area(true) + area(false) - 1000.0 * slope_len).abs() < 1.0);
+    }
+
+    /// An overhang wider than half the notch of a U would make its eaves
+    /// cross: refused, while a wider notch is roofed.
+    #[test]
+    fn an_overhang_that_closes_a_notch_is_refused() {
+        let u = |gap: f64| {
+            let (a, b) = (500.0 - gap / 2.0, 500.0 + gap / 2.0);
+            ring(&[
+                (0.0, 0.0),
+                (1000.0, 0.0),
+                (1000.0, 800.0),
+                (b, 800.0),
+                (b, 300.0),
+                (a, 300.0),
+                (a, 800.0),
+                (0.0, 800.0),
+            ])
+        };
+        let params = |kind| RoofParams {
+            kind,
+            overhang: 30.0,
+            ..RoofParams::default()
+        };
+        for kind in [RoofKind::Shed, RoofKind::Hip, RoofKind::Gable] {
+            let err = roof_faces(&u(40.0), &params(kind)).unwrap_err();
+            assert_eq!(err, ROOF_OVERHANG_CLOSES);
+            assert!(roof_faces(&u(100.0), &params(kind)).is_ok(), "{kind:?}");
+        }
+    }
+
+    /// A stepped building — a 1000 × 300 wing and a 700 × 600 one from the
+    /// same corner — gabled: each wing's ridge runs so its gable ends are
+    /// outer walls, so the roof has no step at x = 700.
+    #[test]
+    fn gable_wings_meet_without_a_step() {
+        let stepped = ring(&[
+            (0.0, 0.0),
+            (1000.0, 0.0),
+            (1000.0, 300.0),
+            (700.0, 300.0),
+            (700.0, 600.0),
+            (0.0, 600.0),
+        ]);
+        let faces = roof_faces(&stepped, &plain(RoofKind::Gable)).unwrap();
+        let h = |x: f64, y: f64| height(&faces, 1.0, Point2::new(x, y)).unwrap();
+        for y in [50.0, 150.0, 250.0] {
+            assert!(
+                (h(699.0, y) - h(701.0, y)).abs() < 3.0,
+                "{y}: {} {}",
+                h(699.0, y),
+                h(701.0, y)
+            );
+        }
+        // The deep wing's gable ends are its outer walls at y = 0 and 600.
+        assert!((h(350.0, 599.0) - 350.0).abs() < 2.0, "{}", h(350.0, 599.0));
+        // An L keeps both gable ends.
+        let l = ring(&[
+            (0.0, 0.0),
+            (1000.0, 0.0),
+            (1000.0, 400.0),
+            (400.0, 400.0),
+            (400.0, 1000.0),
+            (0.0, 1000.0),
+        ]);
+        let faces = roof_faces(&l, &plain(RoofKind::Gable)).unwrap();
+        let h = |x: f64, y: f64| height(&faces, 1.0, Point2::new(x, y)).unwrap();
+        assert!((h(999.0, 200.0) - 200.0).abs() < 2.0, "{}", h(999.0, 200.0));
+        assert!((h(200.0, 999.0) - 200.0).abs() < 2.0);
     }
 
     /// A shed rises from the longest side; overhang drops its eave below

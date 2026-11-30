@@ -3759,6 +3759,14 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Impossible de générer la toiture : {}",
             "Не вдалося створити дах: {}",
         ],
+        "O beiral fecha um recorte do contorno (os beirais se cruzariam); use um beiral menor." => {
+            [
+                "The overhang closes a notch of the outline (the eaves would cross); use a smaller overhang.",
+                "El alero cierra un entrante del contorno (los aleros se cruzarían); usa un alero menor.",
+                "Le débord referme un retrait du contour (les égouts se croiseraient) ; réduisez le débord.",
+                "Звис закриває виїмку контуру (карнизи перетнулися б); зменште звис.",
+            ]
+        }
         "DXF para CAD (camadas, cm)…" => [
             "DXF for CAD (layers, cm)…",
             "DXF para CAD (capas, cm)…",

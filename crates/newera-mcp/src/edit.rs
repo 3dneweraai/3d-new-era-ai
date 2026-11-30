@@ -660,7 +660,7 @@ pub(crate) fn create(doc: &mut Document, params: CreateParams) -> EditResult<Cre
 
     for spec in params.roofs {
         let hip = spec.kind.as_deref() == Some("hip");
-        if hip || spec.from.is_some() || spec.pts.len() != 4 {
+        if hip || spec.from.is_some() || !rectangle(&spec.pts) {
             // It reads the walls and rooms this same call draws first.
             let base = Command::preview(doc.home(), &commands).map_err(core)?;
             let (id, made) = outline_roof(doc, &base, &spec)?;
@@ -2831,6 +2831,21 @@ fn beam(
     }
     piece.elevation = center[2] - h / 2.0;
     Ok(piece)
+}
+
+/// Whether four points are the corners of a rectangle, in order (every
+/// corner square within about half a degree): only those take the
+/// rectangle roof, any other outline is roofed — or refused — by its shape.
+fn rectangle(pts: &[Point2]) -> bool {
+    if pts.len() != 4 {
+        return false;
+    }
+    (0..4).all(|i| {
+        let (a, b, c) = (pts[i], pts[(i + 1) % 4], pts[(i + 2) % 4]);
+        let (u, v) = ((b.x - a.x, b.y - a.y), (c.x - b.x, c.y - b.y));
+        let (lu, lv) = (u.0.hypot(u.1), v.0.hypot(v.1));
+        lu > 1e-6 && lv > 1e-6 && (u.0 * v.0 + u.1 * v.1).abs() <= 0.01 * lu * lv
+    })
 }
 
 /// A roof over any outline — `pts`, this storey's walls or some rooms —

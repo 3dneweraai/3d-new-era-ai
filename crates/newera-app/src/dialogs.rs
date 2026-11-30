@@ -176,6 +176,12 @@ fn roof_error(err: &str) -> String {
             ),
         ),
         (
+            newera_core::ROOF_OVERHANG_CLOSES,
+            crate::i18n::tr(
+                "O beiral fecha um recorte do contorno (os beirais se cruzariam); use um beiral menor.",
+            ),
+        ),
+        (
             newera_core::ROOF_NO_FACE,
             crate::i18n::tr("O contorno não deixou nenhuma água de telhado."),
         ),
@@ -211,7 +217,7 @@ pub(crate) fn stair_fields(ui: &mut egui::Ui, piece: &mut Furniture) -> bool {
         return false;
     };
     let before = stair.clone();
-    let mut going = (layout.going * 10.0).round() / 10.0;
+    let mut going = (layout.flight_going * 10.0).round() / 10.0;
     let going_was = going;
     grid(ui, "furniture-stair", |ui| {
         use newera_core::StairShape as S;

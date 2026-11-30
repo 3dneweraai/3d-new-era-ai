@@ -101,8 +101,8 @@ pub use project::{
 pub use roof_fit::{ROOF_FIT_ABOVE, ROOF_FIT_KEY, fit_commands, fit_to_roof, roof_height_at};
 pub use roof_gen::{
     ROOF_GABLE_NEEDS_RIGHT_ANGLES, ROOF_NEEDS_RIGHT_ANGLES, ROOF_NO_FACE, ROOF_NO_OUTLINE,
-    ROOF_SKYLIGHT_OFF, RoofFace, RoofKind, RoofParams, Skylight, generate_roof, roof_commands,
-    roof_faces, roof_group, rooms_outline, walls_outline,
+    ROOF_OVERHANG_CLOSES, ROOF_SKYLIGHT_OFF, RoofFace, RoofKind, RoofParams, Skylight,
+    generate_roof, roof_commands, roof_faces, roof_group, rooms_outline, walls_outline,
 };
 pub use stairs::{
     BLONDEL, MAX_RISER, MOST_RISERS, STAIR_CUT, Stair, StairLayout, StairShape, Step,

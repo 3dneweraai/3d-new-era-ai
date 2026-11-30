@@ -196,7 +196,12 @@ impl Writer {
 /// The plan of `home` (the storey to draw: a level view) as a DXF file.
 #[must_use]
 pub fn to_dxf(home: &Home, options: &SceneOptions) -> String {
-    let scene = plan_scene(home, options);
+    // Symbols, not pictures: a top view would leave its piece out.
+    let options = SceneOptions {
+        piece_images: None,
+        ..options.clone()
+    };
+    let scene = plan_scene(home, &options);
     let (min, max) = scene
         .bounds()
         .unwrap_or((Point2::new(0.0, 0.0), Point2::new(1.0, 1.0)));
@@ -320,7 +325,8 @@ mod tests {
 
     /// A room with walls, a door, a window, a sofa, an outlet, a dimension
     /// and a label: each lands on its own layer, in centimetres, with the
-    /// room's name as text and `y` turned up.
+    /// room's name as text and `y` turned up; furniture as its symbol even
+    /// when the plan shows top views.
     #[test]
     fn the_plan_lands_on_named_layers() {
         let mut doc = Document::default();
@@ -366,7 +372,15 @@ mod tests {
             ..Label::default()
         }));
         doc.execute(Command::Batch { commands }).unwrap();
-        let dxf = to_dxf(doc.home(), &SceneOptions::default());
+        // Top views on, as the editor and MCP draw the plan: the DXF still
+        // gets each piece's symbol.
+        let options = SceneOptions {
+            piece_images: Some(crate::PieceImages(std::sync::Arc::new(|_| {
+                Some("top.png".to_owned())
+            }))),
+            ..SceneOptions::default()
+        };
+        let dxf = to_dxf(doc.home(), &options);
         assert!(dxf.contains("$INSUNITS\n 70\n5\n"), "units are centimetres");
         let layers = entities(&dxf);
         for name in [

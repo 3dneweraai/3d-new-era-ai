@@ -18,17 +18,19 @@ All notable changes to this project are documented here. The format follows
   landing) and spiral, in the catalog (Estrutura) as "Escada reta", "Escada em L",
   "Escada em U" and "Escada caracol". Their dialog sets the shape, risers (automatic: none
   over 18 cm), going, flight width, turn, landing, column and handrail, refits the box and
-  says what the steps measure — riser, going and 2R+G against Blondel's 63–64 cm. The plan
-  draws every nosing, dashes the steps above the cut with a break line, and runs a walking
-  line from a circle to an arrow; the hole in the floor above follows the L or the circle,
-  not the box. MCP `place`/`update` take `stair: "l left winders n=16 going=28"`, with the
+  says what the steps measure — riser, going (winders measured on the walking line) and
+  2R+G against Blondel's 63–64 cm. The plan draws every nosing, dashes the steps above the
+  cut with a break line, and runs a walking line from a circle to an arrow; the hole in the
+  floor above follows the L or the circle, not the box. MCP `place`/`update` take `stair: "l left winders n=16 going=28"`, with the
   height of the storey (plus its slab) as the rise, and reads give the riser and going back.
 - Roofs generated from the plan: Planta › "Gerar telhado…" puts a hip, gable or shed roof
   over the storey's walls (or the selected rooms) with its pitch, overhang, thickness and
   eave height, and the walls follow it — one undo step. Outlines with right angles get
   hips, ridges and valleys as framed (an L meets in a valley at its inner corner); convex
-  ones get hips too; a gable over a square slopes on two sides, not four. Skylights still
-  cut glass into the face under them. MCP `create` roofs take `from: "walls"` or room ids
+  ones get hips too. A gable wing turns its ridge so its gable ends are outer walls, and
+  hips an end that would stop inside the building, so no wing leaves a step; a square
+  slopes on two sides, not four. An overhang that would close a notch is refused.
+  Skylights cut glass into every panel of the face they reach. MCP `create` roofs take `from: "walls"` or room ids
   (walls and rooms drawn earlier in the same call count), any outline in `pts`, and
   `kind: "hip"`.
 - The plan as DXF for CAD: Arquivo › Exportar planta › "DXF para CAD (camadas, cm)…" and MCP

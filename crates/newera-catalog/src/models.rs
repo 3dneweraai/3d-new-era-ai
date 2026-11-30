@@ -184,6 +184,10 @@ pub(crate) fn build(model: Model, piece: &Furniture, color: Rgb) -> Mesh {
                     &spec.layout(piece.width, piece.depth, piece.height),
                     spec.shape == newera_core::StairShape::Spiral,
                 );
+                // Already in the piece's frame and size, as the plan and the
+                // hole upstairs draw it: a spiral that turns less than a full
+                // circle must not be stretched to fill its box.
+                return ctx.m.into_mesh();
             }
         }
         Model::Plant => plant(&mut ctx),
@@ -1519,16 +1523,27 @@ fn shaped_stairs(ctx: &mut Ctx, layout: &newera_core::StairLayout, spiral: bool)
         );
     }
     let metal = rgb(METAL);
+    // Half a bar below the top of the piece, so the rail never raises it.
     let rail: Vec<[f64; 3]> = layout
         .rail
         .iter()
-        .filter(|(_, top)| top + HANDRAIL <= h)
+        .filter(|(_, top)| top + HANDRAIL + 2.5 <= h)
         .map(|(q, top)| [q.x, top + HANDRAIL, q.y])
         .collect();
-    // Inside the outline, so the rail never widens the box.
+    // Inside the outline, so the rail never widens the box: towards the
+    // column on a spiral, off the box's sides on the others.
+    let (hw, hd) = (ctx.w / 2.0 - 3.0, ctx.d / 2.0 - 3.0);
     let inset = |q: [f64; 3]| {
-        let k = 1.0 - 3.0 / q[0].hypot(q[2]).max(3.0);
-        [q[0] * k, q[1], q[2] * k]
+        if spiral {
+            let k = 1.0 - 3.0 / q[0].hypot(q[2]).max(3.0);
+            [q[0] * k, q[1], q[2] * k]
+        } else {
+            [
+                q[0].clamp(-hw.max(0.0), hw.max(0.0)),
+                q[1],
+                q[2].clamp(-hd.max(0.0), hd.max(0.0)),
+            ]
+        }
     };
     let rail: Vec<[f64; 3]> = rail.into_iter().map(inset).collect();
     for pair in rail.windows(2) {

@@ -168,6 +168,9 @@ pub struct StairLayout {
     pub riser: f64,
     /// Going along the walking line, cm (the shortest of the flights).
     pub going: f64,
+    /// Going of the straight flights alone, cm: what [`Stair::fit`] sizes
+    /// the box by (winders walk shorter, and count only in `going`).
+    pub flight_going: f64,
 }
 
 impl StairLayout {
@@ -415,9 +418,27 @@ impl Stair {
             steps.push(step(rect(x - g2, -hd, x, y_in), [p(x, y_in), p(x, -hd)]));
         }
         let mid = b / 2.0;
+        let walk = vec![p(hw - mid, hd), p(hw - mid, -hd + mid), p(-hw, -hd + mid)];
+        // Winders are walked on the walking line too: their going there
+        // (nosing to nosing along it) counts, the narrowest first.
+        let mut going = g1.min(g2);
+        if self.winders {
+            let at: Vec<Option<f64>> = (n1..n1 + 4)
+                .map(|k| {
+                    steps
+                        .get(k as usize)
+                        .and_then(|s| along_walk(&walk, s.nosing))
+                })
+                .collect();
+            for pair in at.windows(2) {
+                if let [Some(a), Some(b)] = pair {
+                    going = going.min(b - a);
+                }
+            }
+        }
         StairLayout {
             steps,
-            walk: vec![p(hw - mid, hd), p(hw - mid, -hd + mid), p(-hw, -hd + mid)],
+            walk,
             outline: vec![
                 p(x0, hd),
                 p(x0, y_in),
@@ -431,7 +452,8 @@ impl Stair {
             .collect(),
             rail: vec![(p(hw, hd), 0.0), (p(hw, -hd), 0.0), (p(-hw, -hd), 0.0)],
             riser: 0.0,
-            going: g1.min(g2),
+            going,
+            flight_going: g1.min(g2),
         }
     }
 
@@ -480,6 +502,7 @@ impl Stair {
             ],
             riser: 0.0,
             going: g1.min(g2),
+            flight_going: g1.min(g2),
         }
     }
 
@@ -494,12 +517,27 @@ impl Stair {
         let sweep = self.sweep.clamp(30.0, 720.0).to_radians();
         let each = sweep / f64::from(n);
         let angle = |k: f64| start - k * each;
+        // Through every quarter of the circle it passes, so the treads reach
+        // the box exactly where the circle touches it.
         let arc = |r: f64, a0: f64, a1: f64| -> Vec<Point2> {
             #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
             let parts = ((a1 - a0).abs() / 0.2).ceil().max(1.0) as u32;
-            (0..=parts)
-                .map(|i| at(r, a0 + (a1 - a0) * f64::from(i) / f64::from(parts)))
-                .collect()
+            let mut angles: Vec<f64> = (0..=parts)
+                .map(|i| a0 + (a1 - a0) * f64::from(i) / f64::from(parts))
+                .collect();
+            let quarter = std::f64::consts::FRAC_PI_2;
+            let (lo, hi) = (a0.min(a1), a0.max(a1));
+            let mut q = (lo / quarter).ceil() * quarter;
+            while q < hi {
+                angles.push(q);
+                q += quarter;
+            }
+            angles.sort_by(f64::total_cmp);
+            angles.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+            if a1 < a0 {
+                angles.reverse();
+            }
+            angles.into_iter().map(|a| at(r, a)).collect()
         };
         let steps = (0..n)
             .map(|k| {
@@ -529,8 +567,31 @@ impl Stair {
                 .collect(),
             riser: 0.0,
             going: each * walk_r * rx.min(ry),
+            flight_going: each * walk_r * rx.min(ry),
         }
     }
+}
+
+/// How far along the walking line `walk` it crosses the nosing `n`, cm;
+/// `None` when it does not.
+fn along_walk(walk: &[Point2], n: [Point2; 2]) -> Option<f64> {
+    let mut done = 0.0;
+    for pair in walk.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        let (dx, dy) = (b.x - a.x, b.y - a.y);
+        let (ex, ey) = (n[1].x - n[0].x, n[1].y - n[0].y);
+        let den = dx * ey - dy * ex;
+        if den.abs() > 1e-12 {
+            let (wx, wy) = (n[0].x - a.x, n[0].y - a.y);
+            let t = (wx * ey - wy * ex) / den;
+            let u = (wx * dy - wy * dx) / den;
+            if (0.0..=1.0).contains(&t) && (-1e-9..=1.0 + 1e-9).contains(&u) {
+                return Some(done + t * a.distance(b));
+            }
+        }
+        done += a.distance(b);
+    }
+    None
 }
 
 /// A step at height 0 (heights are set once the whole flight is laid out).
@@ -559,6 +620,7 @@ fn straight(n: u32, w: f64, d: f64) -> StairLayout {
         rail: vec![(p(hw, hd), 0.0), (p(hw, -hd), 0.0)],
         riser: 0.0,
         going: g,
+        flight_going: g,
     }
 }
 
@@ -813,6 +875,32 @@ mod tests {
         // Each wedge rises one step above the last.
         let tops: Vec<f64> = layout.steps.iter().map(|s| s.top).collect();
         assert!(tops.windows(2).all(|t| t[1] > t[0]));
+    }
+
+    /// Winders count in the going: a narrow flight turning on winders has
+    /// a short going on the walking line inside the turn, and is not
+    /// comfortable however good its straight steps are; a landing does not
+    /// count.
+    #[test]
+    fn winders_are_measured_on_the_walking_line() {
+        let mut stair = Stair {
+            shape: StairShape::L,
+            winders: true,
+            risers: 16,
+            flight: 40.0,
+            left: true,
+            ..Stair::default()
+        };
+        let [w, d] = stair.fit(280.0, 28.0);
+        let layout = stair.layout(w, d, 280.0);
+        assert!(layout.going < 15.0, "{}", layout.going);
+        assert!(!layout.comfortable());
+        let landing = Stair {
+            winders: false,
+            ..stair
+        };
+        let [w, d] = landing.clone().fit(280.0, 28.0);
+        assert!((landing.layout(w, d, 280.0).going - 28.0).abs() < 1e-6);
     }
 
     /// A U climbs one side, turns on a landing as wide as the box and comes

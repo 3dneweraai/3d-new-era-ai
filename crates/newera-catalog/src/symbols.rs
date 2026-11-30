@@ -601,6 +601,15 @@ pub fn plan_symbol(piece: &Furniture) -> Vec<SymbolShape> {
         return s.shapes;
     }
 
+    if model == Model::Stairs {
+        // Its own outline only: an L leaves its empty corner empty.
+        let layout = piece
+            .stair_spec()
+            .unwrap_or_default()
+            .layout(w, d, piece.height);
+        stair_symbol(&mut s, &layout);
+        return s.shapes;
+    }
     if let Model::Point(symbol) = model {
         point_symbol(&mut s, symbol, w.max(d));
         return s.shapes;
@@ -838,13 +847,6 @@ pub fn plan_symbol(piece: &Furniture) -> Vec<SymbolShape> {
                 true,
                 false,
             );
-        }
-        Model::Stairs => {
-            let layout = piece
-                .stair_spec()
-                .unwrap_or_default()
-                .layout(w, d, piece.height);
-            stair_symbol(&mut s, &layout);
         }
         Model::Plant | Model::Tree => {
             for k in [0.6, 0.3] {
