@@ -715,10 +715,11 @@ fn lay(
             let cell = Rect::new(Coord { x, y }, Coord { x: x + w, y: y + h }).to_polygon();
             let piece = framed.intersection(&MultiPolygon::new(vec![cell]));
             let area = piece.unsigned_area();
-            if area < 1.0 {
+            // Dust, not a piece: a millionth of the tile.
+            if area < tile_area * 1e-6 {
                 continue;
             }
-            if area >= tile_area - 0.5 {
+            if area >= tile_area * (1.0 - 1e-4) {
                 out.push(Need {
                     whole: true,
                     size: [w, h],
@@ -734,7 +735,7 @@ fn lay(
             // when each lies within half of it, as the edge triangles of a
             // diagonal layout do; a small square in a corner does not.
             let half = layout.bond == Bond::Diagonal
-                && area <= tile_area / 2.0 + 0.5
+                && area <= tile_area * (0.5 + 1e-4)
                 && within_half(&piece, [x, y, w, h]);
             out.push(Need {
                 whole: false,
@@ -809,9 +810,10 @@ fn inside(edges: &[Edge], pt: (f64, f64)) -> bool {
 }
 
 /// Whether `piece` lies within one half of the cell `[x, y, w, h]` cut
-/// along a diagonal.
+/// along a diagonal, clear of the saw's cut.
 fn within_half(piece: &MultiPolygon<f64>, [x, y, w, h]: [f64; 4]) -> bool {
-    // The saw's half kerf, as a share of the cell.
+    // Each piece must keep half a kerf off the diagonal, as a share of the
+    // cell: two exact halves do not come out of one tile once the saw cuts.
     let tol = KERF / 2.0 / w.min(h);
     let pts: Vec<(f64, f64)> = piece
         .iter()
@@ -819,10 +821,10 @@ fn within_half(piece: &MultiPolygon<f64>, [x, y, w, h]: [f64; 4]) -> bool {
         .map(|c| ((c.x - x) / w, (c.y - y) / h))
         .collect();
     let all = |f: &dyn Fn(f64, f64) -> bool| !pts.is_empty() && pts.iter().all(|&(u, v)| f(u, v));
-    all(&|u, v| u + v <= 1.0 + tol)
-        || all(&|u, v| u + v >= 1.0 - tol)
-        || all(&|u, v| u <= v + tol)
-        || all(&|u, v| u >= v - tol)
+    all(&|u, v| u + v <= 1.0 - tol)
+        || all(&|u, v| u + v >= 1.0 + tol)
+        || all(&|u, v| u + tol <= v)
+        || all(&|u, v| u >= v + tol)
 }
 
 /// Tiles the needs take: the whole ones, the halves two to a tile, and the
@@ -1150,6 +1152,42 @@ mod tests {
 
     /// A small square in the middle of a diagonal tile is no edge triangle:
     /// two of them take two tiles.
+    #[test]
+    fn two_exact_halves_do_not_share_a_tile_nor_is_a_small_cut_dust() {
+        // A triangle that is exactly half its cell touches the diagonal: the
+        // saw's kerf leaves no room for its twin.
+        let exact = MultiPolygon::new(vec![Polygon::new(
+            LineString::from(vec![(0.0, 0.0), (60.0, 0.0), (0.0, 60.0), (0.0, 0.0)]),
+            vec![],
+        )]);
+        assert!(!within_half(&exact, [0.0, 0.0, 60.0, 60.0]));
+        let smaller = MultiPolygon::new(vec![Polygon::new(
+            LineString::from(vec![(0.0, 0.0), (59.0, 0.0), (0.0, 59.0), (0.0, 0.0)]),
+            vec![],
+        )]);
+        assert!(within_half(&smaller, [0.0, 0.0, 60.0, 60.0]));
+        // 10.5 cm of floor in 1 cm tiles from the corner: 100 whole and 21
+        // cuts, none of them dust.
+        let region = MultiPolygon::new(vec![Polygon::new(
+            LineString::from(vec![
+                (0.0, 0.0),
+                (10.5, 0.0),
+                (10.5, 10.5),
+                (0.0, 10.5),
+                (0.0, 0.0),
+            ]),
+            vec![],
+        )]);
+        let layout = Layout {
+            tile: [1.0, 1.0],
+            joint: 0.0,
+            ..Layout::default()
+        };
+        let needs = lay(&region, 0.0, &layout, Start::Corner, false);
+        let whole = needs.iter().filter(|n| n.whole).count();
+        assert_eq!((whole, needs.len() - whole), (100, 21));
+    }
+
     #[test]
     fn diagonal_pieces_pair_only_as_triangles() {
         let spec = Tiles {
