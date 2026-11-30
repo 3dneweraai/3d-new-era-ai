@@ -24,6 +24,9 @@ use serde::{Deserialize, Serialize};
 use crate::faces::inner_outline;
 use crate::wallpaper::EstimateError;
 
+/// A film panel narrower than this is not welded on, cm: the last two bands
+/// share the rest instead.
+const MIN_BAND: f64 = 20.0;
 /// Offcuts of profile shorter than this are thrown away, cm.
 const KEEP: f64 = 10.0;
 /// Room for a recessed spot's housing above the film, cm: the usual LED
@@ -224,7 +227,7 @@ pub fn ceilings(
             }
         }
         let plan: f64 = shapes.iter().map(Area::unsigned_area).sum();
-        let (angle, panels, seams) = layout(&shapes, spec.film_width, &gradients(&tris));
+        let (angle, panels, seams) = layout(&shapes, spec.film_width, &planes(&tris));
         let film: f64 = panels.iter().map(|p| p.width * p.length).sum();
         let (fixtures, pipes, deepest) = on_ceiling(home, room, &shapes, &at);
         let (drop, drop_for) = if deepest > spec.drop {
@@ -284,23 +287,32 @@ fn round2(v: f64) -> f64 {
 /// The room's outline inside its walls, less the void of a stair climbing
 /// through its ceiling to the storey above, as the 3D ceiling cuts it.
 fn under_slab(home: &Home, room: &Room) -> Vec<Polygon<f64>> {
-    let shapes = inner_outline(home, room);
+    let mut left = MultiPolygon::new(inner_outline(home, room));
     let floor = home.elevation_of(home.resolve_level(room.level));
-    let Some(above) = home
+    let above = home
         .sorted_levels()
         .into_iter()
         .find(|l| !l.is_reference() && l.elevation > floor + 1.0)
-        .map(|l| l.id)
-    else {
-        return shapes;
-    };
-    let voids = stair_holes(home, Some(above));
-    if voids.is_empty() {
-        return shapes;
+        .map(|l| l.id);
+    if let Some(above) = above {
+        for void in &stair_holes(home, Some(above)) {
+            left = left.difference(&to_polygon(void));
+        }
     }
-    let mut left = MultiPolygon::new(shapes);
-    for void in &voids {
-        left = left.difference(&to_polygon(void));
+    // A room whose slab is known only in part (a pitched roof over half of
+    // it, no walls to slope the rest) gets film only where it is known.
+    if !room.ceiling_flat && room.points.len() >= 3 {
+        let tris = room_ceiling(home, room);
+        let known: f64 = tris
+            .iter()
+            .map(|t| to_polygon(&t.points).unsigned_area())
+            .sum();
+        if !tris.is_empty() && known < to_polygon(&room.points).unsigned_area() * 0.999 {
+            let surface = tris.iter().fold(MultiPolygon::new(Vec::new()), |all, t| {
+                all.union(&to_polygon(&t.points))
+            });
+            left = left.intersection(&surface);
+        }
     }
     left.0
         .into_iter()
@@ -308,9 +320,24 @@ fn under_slab(home: &Home, room: &Room) -> Vec<Polygon<f64>> {
         .collect()
 }
 
-/// Plan area and slope (rise per cm along x and along y) of each triangle
-/// of the slab.
-fn gradients(tris: &[CeilingTriangle]) -> Vec<(f64, f64, f64)> {
+/// One plane of the slab: its plan triangle and its slope.
+#[derive(Debug, Clone, Copy)]
+struct Plane {
+    points: [Point2; 3],
+    /// Rise per cm along x and along y.
+    gx: f64,
+    gy: f64,
+}
+
+impl Plane {
+    /// How much longer a run in the plan direction `(c, s)` is on it.
+    fn stretch(&self, (c, s): (f64, f64)) -> f64 {
+        (1.0 + (self.gx * c + self.gy * s).powi(2)).sqrt()
+    }
+}
+
+/// The slab's planes with their slopes.
+fn planes(tris: &[CeilingTriangle]) -> Vec<Plane> {
     tris.iter()
         .filter_map(|t| {
             let [a, b, c] = t.points;
@@ -322,24 +349,13 @@ fn gradients(tris: &[CeilingTriangle]) -> Vec<(f64, f64, f64)> {
                 u.2 * v.0 - u.0 * v.2,
                 u.0 * v.1 - u.1 * v.0,
             );
-            (n.2.abs() > 1e-9).then(|| (n.2.abs() / 2.0, -n.0 / n.2, -n.1 / n.2))
+            (n.2.abs() > 1e-9).then(|| Plane {
+                points: t.points,
+                gx: -n.0 / n.2,
+                gy: -n.1 / n.2,
+            })
         })
         .collect()
-}
-
-/// How much longer a run in the plan direction `angle` (degrees) is on the
-/// slab: 1 on a flat one, averaged over the slab's planes by their area.
-fn stretch(gradients: &[(f64, f64, f64)], angle: f64) -> f64 {
-    let (s, c) = angle.to_radians().sin_cos();
-    let (weight, sum) = gradients
-        .iter()
-        .fold((0.0, 0.0), |(weight, sum), &(area, gx, gy)| {
-            (
-                weight + area,
-                sum + area * (1.0 + (gx * c + gy * s).powi(2)).sqrt(),
-            )
-        });
-    if weight > 0.0 { sum / weight } else { 1.0 }
 }
 
 /// Length from `a` to `b` along the slab, whose height `slab` gives: the
@@ -414,11 +430,7 @@ fn corners(pts: &[Point2], hole: bool) -> (usize, usize) {
 /// with the fewest panels, then the least film, then the shortest seams,
 /// all measured on the slab. Gives the angle, the panels and the seams'
 /// length, cm.
-fn layout(
-    shapes: &[Polygon<f64>],
-    film_width: f64,
-    gradients: &[(f64, f64, f64)],
-) -> (f64, Vec<Panel>, f64) {
+fn layout(shapes: &[Polygon<f64>], film_width: f64, planes: &[Plane]) -> (f64, Vec<Panel>, f64) {
     let mut directions: Vec<f64> = Vec::new();
     for poly in shapes {
         for w in poly.exterior().0.windows(2) {
@@ -441,18 +453,8 @@ fn layout(
     directions
         .into_iter()
         .map(|angle| {
-            // On a slope the film spans less of the plan than its width.
-            let along = stretch(gradients, angle);
-            let across = stretch(gradients, angle + 90.0);
-            let (panels, seams) = panels_along(shapes, angle, film_width / across);
-            let panels: Vec<Panel> = panels
-                .into_iter()
-                .map(|p| Panel {
-                    width: (p.width * across).min(film_width),
-                    length: p.length * along,
-                })
-                .collect();
-            (angle, panels, seams * along)
+            let (panels, seams) = panels_along(shapes, angle, film_width, planes);
+            (angle, panels, seams)
         })
         .min_by(|a, b| {
             let film = |p: &[Panel]| p.iter().map(|x| x.width * x.length).sum::<f64>();
@@ -467,8 +469,32 @@ fn layout(
 /// Panels running at `angle`, each a band one roll wide across the room,
 /// as long as the room is within the band; and the seams between them. In
 /// plan, cm, unrounded: what is cut is measured, not what is shown.
-fn panels_along(shapes: &[Polygon<f64>], angle: f64, film_width: f64) -> (Vec<Panel>, f64) {
+fn panels_along(
+    shapes: &[Polygon<f64>],
+    angle: f64,
+    film_width: f64,
+    planes: &[Plane],
+) -> (Vec<Panel>, f64) {
     let (s, c) = angle.to_radians().sin_cos();
+    // How much longer the slab is than its plan along and across the
+    // panels over the band `lo..hi`: the steepest plane the band crosses, 1
+    // where it is flat.
+    let factor = |lo: f64, hi: f64, dir: (f64, f64)| {
+        planes
+            .iter()
+            .filter(|p| {
+                let bs = p.points.map(|q| -q.x * s + q.y * c);
+                let (b0, b1) = (
+                    bs.iter().copied().fold(f64::MAX, f64::min),
+                    bs.iter().copied().fold(f64::MIN, f64::max),
+                );
+                b1 > lo + 1e-6 && b0 < hi - 1e-6
+            })
+            .map(|p| p.stretch(dir))
+            .fold(1.0, f64::max)
+    };
+    let along = (c, s);
+    let across = (-s, c);
     // Frame: a along the panels, b across.
     let to_frame = |x: f64, y: f64| (x * c + y * s, -x * s + y * c);
     let from_frame = |a: f64, b: f64| (a * c - b * s, a * s + b * c);
@@ -529,18 +555,31 @@ fn panels_along(shapes: &[Polygon<f64>], angle: f64, film_width: f64) -> (Vec<Pa
                 .collect()
         };
         let mut b = b0;
-        while b < b1 - 0.5 {
-            let top = (b + film_width).min(b1);
+        while b < b1 - 1e-6 {
+            // On a slope the film spans less of the plan than its width:
+            // as much as the steepest plane under the band lets it.
+            let k = factor(b, b + film_width, across);
+            let mut top = (b + film_width / k).min(b1);
+            // A last band too narrow to weld is not left over: the last two
+            // share what is left.
+            if b1 - top > 1e-6 && b1 - top < MIN_BAND {
+                top = f64::midpoint(b, b1);
+            }
+            let (ka, kw) = (factor(b, top, along), factor(b, top, across));
             for (length, width) in pieces_in(b, top) {
-                if length > 0.5 && width > 0.5 {
-                    panels.push(Panel { width, length });
+                if length > 1e-6 && width > 1e-6 {
+                    panels.push(Panel {
+                        width: (width * kw).min(film_width),
+                        length: length * ka,
+                    });
                 }
             }
-            if top < b1 - 0.5 {
+            if top < b1 - 1e-6 {
                 seams += pieces_in(top - 0.5, top + 0.5)
                     .iter()
                     .map(|p| p.0)
-                    .sum::<f64>();
+                    .sum::<f64>()
+                    * ka;
             }
             b = top;
         }
@@ -696,8 +735,9 @@ fn cut_bars(sides: &[(RoomId, f64)], bar: f64) -> (Vec<BarPiece>, usize) {
         pieces.push(BarPiece {
             room,
             bar: index,
+            // Rounded at both ends, so pieces cut end to end still meet.
             at: (at * 10.0).round() / 10.0,
-            length: (len * 10.0).round() / 10.0,
+            length: (((at + len) * 10.0).round() - (at * 10.0).round()) / 10.0,
         });
         if bar - (at + len) >= KEEP {
             free[k].1 = at + len;
@@ -954,12 +994,65 @@ mod tests {
         // Panels along x: the band 0..320 across y crosses both arms apart,
         // two panels 100 long; the band 320..500 is one, the arms' ends and
         // the base.
-        let (panels, _) = panels_along(std::slice::from_ref(&u), 0.0, 320.0);
+        let (panels, _) = panels_along(std::slice::from_ref(&u), 0.0, 320.0, &[]);
         let arms = panels
             .iter()
             .filter(|q| (q.length - 100.0).abs() < 1e-6 && (q.width - 320.0).abs() < 1e-6)
             .count();
         assert_eq!(arms, 2, "{panels:?}");
+        assert_eq!(panels.len(), 3, "{panels:?}");
+    }
+
+    #[test]
+    fn no_band_is_left_too_narrow_to_weld() {
+        // 320.4 cm across 320 cm film: not 320 + 0.4, two of 160.2.
+        let r = count(&room(700.0, 320.4)).rooms.remove(0);
+        assert_eq!(r.panels.len(), 2, "{:?}", r.panels);
+        assert!(r.panels.iter().all(|p| (p.width - 160.2).abs() < 0.01));
+        // Exactly 320 is still one.
+        assert_eq!(count(&room(700.0, 320.0)).rooms[0].panels.len(), 1);
+    }
+
+    #[test]
+    fn profile_pieces_cut_end_to_end_meet() {
+        let sides = [(RoomId(1), 80.06), (RoomId(1), 80.06), (RoomId(1), 80.06)];
+        let (pieces, bars) = cut_bars(&sides, 250.0);
+        assert_eq!(bars, 1);
+        for w in pieces.windows(2) {
+            assert!((w[0].at + w[0].length - w[1].at).abs() < 1e-9, "{pieces:?}");
+        }
+    }
+
+    #[test]
+    fn a_band_is_as_wide_as_the_steepest_slab_under_it_allows() {
+        // 700 × 300: flat on the left half, rising 2 cm a cm across (a
+        // stretch of 2.24) on the right. Panels along x: a band across y
+        // takes 320 / 2.24 cm of plan, whatever the flat half allows.
+        let p = |x: f64, y: f64| geo::Coord { x, y };
+        let rect = Polygon::new(
+            LineString::from(vec![
+                p(0.0, 0.0),
+                p(700.0, 0.0),
+                p(700.0, 300.0),
+                p(0.0, 300.0),
+                p(0.0, 0.0),
+            ]),
+            vec![],
+        );
+        let q = Point2::new;
+        let plane = |points: [Point2; 3], gy: f64| Plane {
+            points,
+            gx: 0.0,
+            gy,
+        };
+        let planes = [
+            plane([q(0.0, 0.0), q(350.0, 0.0), q(350.0, 300.0)], 0.0),
+            plane([q(0.0, 0.0), q(350.0, 300.0), q(0.0, 300.0)], 0.0),
+            plane([q(350.0, 0.0), q(700.0, 0.0), q(700.0, 300.0)], 2.0),
+            plane([q(350.0, 0.0), q(700.0, 300.0), q(350.0, 300.0)], 2.0),
+        ];
+        let (panels, _) = panels_along(std::slice::from_ref(&rect), 0.0, 320.0, &planes);
+        assert!(panels.iter().all(|p| p.width <= 320.0 + 1e-6), "{panels:?}");
         assert_eq!(panels.len(), 3, "{panels:?}");
     }
 

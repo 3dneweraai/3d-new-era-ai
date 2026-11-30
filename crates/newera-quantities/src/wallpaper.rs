@@ -456,7 +456,9 @@ fn hiding(face: &Face, spec: &Wallpaper) -> Vec<([f64; 2], [f64; 2])> {
         .filter(|h| h.kind.is_opening() || !spec.behind_built_ins)
         .map(|h| (h.x, h.z))
         .collect();
-    if !spec.splashback && !spec.behind_built_ins {
+    // The splashback is the tiles' whether or not the wall behind the
+    // cabinets is papered.
+    if !spec.splashback {
         let built: Vec<&Hole> = face.holes.iter().filter(|h| !h.kind.is_opening()).collect();
         for base in built.iter().filter(|h| h.z[1] <= BASE_TOP) {
             for upper in built.iter().filter(|h| h.z[0] >= WALL_BOTTOM) {
@@ -563,26 +565,44 @@ fn net_area(face: &Face, holes: &[([f64; 2], [f64; 2])], spec: &Wallpaper) -> f6
     for (hx, _) in holes {
         xs.extend(hx.iter().copied().filter(|e| *e > 0.0 && *e < face.length));
     }
+    // Where a sloping ceiling crosses the top or the foot of the band, the
+    // band's height bends: a column edge there keeps it straight between.
+    for k in [spec.to, Some(spec.from)].into_iter().flatten() {
+        for w in face.ceiling.windows(2) {
+            let (h0, h1) = (w[0].1 - spec.below_ceiling, w[1].1 - spec.below_ceiling);
+            if (h0 - k) * (h1 - k) < 0.0 {
+                xs.push(w[0].0 + (k - h0) / (h1 - h0) * (w[1].0 - w[0].0));
+            }
+        }
+    }
     xs.sort_by(f64::total_cmp);
     xs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
     xs.windows(2)
         .map(|w| {
+            // Exact for a straight ceiling over the column: the visible
+            // height is linear in x, so its midpoint is its mean.
             let mid = f64::midpoint(w[0], w[1]);
             let ceiling = face.ceiling_at(mid) - spec.below_ceiling;
             let top = spec.to.map_or(ceiling, |t| t.min(ceiling));
-            let band = (top - spec.from).max(0.0);
-            let hidden: f64 = union(
+            let hidden = union(
                 holes
                     .iter()
                     .filter(|(hx, _)| hx[0] <= mid && mid <= hx[1])
                     .map(|(_, z)| [z[0].max(spec.from), z[1].min(top)])
                     .filter(|z| z[1] > z[0])
                     .collect(),
-            )
-            .iter()
-            .map(|z| z[1] - z[0])
-            .sum();
-            (band - hidden).max(0.0) * (w[1] - w[0])
+            );
+            // What shows between them, as the cut plan sees it: a sliver
+            // under a centimetre takes no piece and counts no paper.
+            let mut shown = 0.0;
+            let mut z = spec.from;
+            for h in hidden.iter().chain(std::iter::once(&[top, top])) {
+                if h[0] - z >= 1.0 {
+                    shown += h[0] - z;
+                }
+                z = z.max(h[1]);
+            }
+            shown * (w[1] - w[0])
         })
         .sum()
 }
@@ -871,6 +891,62 @@ mod tests {
     }
 
     #[test]
+    fn a_wall_stopping_short_of_the_corner_leaves_the_end_open() {
+        // Wall 1 starts 45 cm along: 37.5 cm of the room's north edge has
+        // no wall, within JOINT but with nothing behind it.
+        let mut home = room();
+        home.walls[0].start = Point2::new(45.0, 0.0);
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        assert!((north.length - 362.5).abs() < 0.5, "{}", north.length);
+    }
+
+    #[test]
+    fn a_group_s_parts_above_one_another_and_flat_beside_are_each_a_hole() {
+        // One fitted group: a base cabinet 0..90, a wall cabinet 150..220
+        // over it, and a 1 cm panel flat on the wall beside them.
+        let mut home = room();
+        let part = |id: u64, x: f64, w: f64, d: f64, z: [f64; 2]| Furniture {
+            id: FurnitureId(id),
+            catalog: "box".into(),
+            position: Point2::new(x, 7.5 + d / 2.0),
+            width: w,
+            depth: d,
+            elevation: z[0],
+            height: z[1] - z[0],
+            ..Furniture::default()
+        };
+        let mut group = Furniture {
+            id: FurnitureId(40),
+            name: "Cozinha".into(),
+            position: Point2::new(160.0, 37.5),
+            width: 240.0,
+            depth: 60.0,
+            height: 220.0,
+            children: vec![
+                part(41, 100.0, 100.0, 60.0, [0.0, 90.0]),
+                part(42, 100.0, 100.0, 35.0, [150.0, 220.0]),
+                part(43, 230.0, 50.0, 1.0, [0.0, 270.0]),
+            ],
+            ..Furniture::default()
+        };
+        group
+            .properties
+            .insert("joinery:kind".into(), "cabinet".into());
+        home.furniture.push(group);
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        let mut zs: Vec<[f64; 2]> = north.holes.iter().map(|h| h.z).collect();
+        zs.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+        assert_eq!(
+            zs,
+            [[0.0, 90.0], [0.0, 270.0], [150.0, 220.0]],
+            "{:?}",
+            north.holes
+        );
+    }
+
+    #[test]
     fn a_plain_paper_takes_three_strips_a_roll() {
         // 8 + 6 + 8 + 6 strips of 270 + 2 × 5 cm; three come out of 10.05 m.
         let est = count(&room(), &Wallpaper::default());
@@ -1014,12 +1090,36 @@ mod tests {
             face0.iter().all(|p| p.z == [220.0, 270.0]),
             "only above the wall cabinets"
         );
+        // Behind the cabinets, but the splashback between them stays the
+        // tiles'.
         let with = Wallpaper {
             behind_built_ins: true,
             ..Wallpaper::default()
         };
+        let est = count(&home, &with);
+        let over: Vec<&Piece> = est
+            .pieces
+            .iter()
+            .filter(|p| {
+                let strip = &est.strips[p.strip];
+                strip.wall == WallId(1) && strip.x[0] > 100.0 && strip.x[1] < 215.0
+            })
+            .collect();
+        assert!(
+            over.iter().any(|p| p.z == [0.0, 90.0]),
+            "behind the base: {over:?}"
+        );
+        assert!(
+            !over.iter().any(|p| p.z[0] < 120.0 && p.z[1] > 120.0),
+            "{over:?}"
+        );
+        let all = Wallpaper {
+            behind_built_ins: true,
+            splashback: true,
+            ..Wallpaper::default()
+        };
         assert_eq!(
-            count(&home, &with)
+            count(&home, &all)
                 .pieces
                 .iter()
                 .filter(|p| p.length < 280.0)
@@ -1035,6 +1135,40 @@ mod tests {
             est.pieces.iter().any(|p| p.z == [90.0, 150.0]),
             "the splashback when asked"
         );
+    }
+
+    #[test]
+    fn a_sliver_takes_no_paper_and_a_slope_is_cut_where_it_crosses_the_band() {
+        // 0.8 cm under the ceiling: nothing to cut, nothing counted.
+        let spec = Wallpaper {
+            from: 269.2,
+            ..Wallpaper::default()
+        };
+        let est = count(&room(), &spec);
+        assert_eq!((est.rolls, est.area), (0, 0.0));
+        // A wall rising from 230 to 270 over its 300 cm, papered to 250:
+        // the band is the ceiling up to where it crosses 250, then 250.
+        let mut home = room();
+        home.walls[1].height = 230.0;
+        home.walls[1].height_at_end = Some(270.0);
+        home.walls[0].height = 230.0;
+        home.walls[2].height = 270.0;
+        home.rooms[0].ceiling_flat = false;
+        let spec = Wallpaper {
+            to: Some(250.0),
+            ..Wallpaper::default()
+        };
+        let faces = room_faces(&home, &home.rooms[0]).0;
+        let east = faces.iter().find(|f| f.wall == WallId(2)).unwrap();
+        let area = net_area(east, &[], &spec);
+        // Exactly: under the cap the ceiling's average, above it 250.
+        let exact: f64 = (0..3000)
+            .map(|k| {
+                let x = (f64::from(k) + 0.5) / 10.0;
+                east.ceiling_at(x).min(250.0) * 0.1
+            })
+            .sum();
+        assert!((area - exact).abs() < 1.0, "{area} vs {exact}");
     }
 
     #[test]
