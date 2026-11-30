@@ -59,7 +59,8 @@ All notable changes to this project are documented here. The format follows
   started from the centre or a corner, whichever takes fewer tiles; every cell the surface
   fills is a whole tile and every other one a piece, cut from what earlier cuts left when it
   fits (two diagonal edge triangles from one tile, when each lies within half of it). Walls are tiled by what the room is: wet
-  rooms floor to ceiling, kitchens on the splashback between counter and wall cabinets. No
+  rooms floor to ceiling, kitchens on the splashback between counter and wall cabinets (each
+  stretch of counter up to the cabinet over it, 60 cm where there is none). No
   floor tiles under a bathtub or the parts of fitted joinery standing on the floor or over a
   stair's void, no wall tiles behind a
   bathtub below its rim, unless asked. The count adds the reserve for breakage, boxes when their m² is given,

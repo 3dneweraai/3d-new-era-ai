@@ -1427,10 +1427,7 @@ mod tests {
                 "quantities",
                 json!({"what": "stretch_ceiling", "cuts": true}),
             ),
-            (
-                "quantities",
-                json!({"what": "stretch_ceiling", "cuts": true}),
-            ),
+            ("quantities", json!({"what": "tiles", "rooms": ["r5"]})),
             ("electrical", json!({})),
             ("plumbing", json!({})),
             ("lighting", json!({})),
