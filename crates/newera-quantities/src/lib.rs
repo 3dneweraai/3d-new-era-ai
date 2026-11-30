@@ -18,6 +18,7 @@ pub mod concrete;
 pub mod curtains;
 pub mod doors;
 pub mod faces;
+pub mod masonry;
 pub mod paint;
 pub mod skirting;
 mod stock;
@@ -38,6 +39,7 @@ pub use curtains::{
 };
 pub use doors::{DoorCount, DoorTrim, Extension, Stock, TrimEstimate, TrimPiece, door_trim};
 pub use faces::{Face, Hole, HoleKind, Skipped, bearing, inner_outline, is_built_in, room_faces};
+pub use masonry::{Lintel, Masonry, MasonryEstimate, UNITS, Unit, WallCount, masonry};
 pub use paint::{Coat, Litres, Paint, PaintEstimate, RoomPaint, paint, usually_painted};
 pub use skirting::{
     End, Joint, RoomSkirting, Run, Skirting, SkirtingEstimate, System, skirting, usually_skirted,

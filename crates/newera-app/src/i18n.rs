@@ -852,6 +852,87 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Liste enregistrée dans {}",
             "Список збережено в {}",
         ],
+        // The masonry tab.
+        "Alvenaria" => ["Masonry", "Albañilería", "Maçonnerie", "Кладка"],
+        "Nenhuma parede para assentar." => [
+            "No walls to lay.",
+            "No hay paredes que levantar.",
+            "Aucun mur à monter.",
+            "Немає стін для кладки.",
+        ],
+        "Argamassa de assentamento, saco de {} kg" => [
+            "Laying mortar, {} kg bag",
+            "Mortero de asiento, saco de {} kg",
+            "Mortier de pose, sac de {} kg",
+            "Кладковий розчин, мішок {} кг",
+        ],
+        "Vergas e contravergas" => [
+            "Lintels and sill beams",
+            "Dinteles y antepechos",
+            "Linteaux et appuis",
+            "Перемички й підвіконні балки",
+        ],
+        "Drywall" => ["Drywall", "Pladur", "Plaque de plâtre", "Гіпсокартон"],
+        "Vidro" => ["Glass", "Vidrio", "Verre", "Скло"],
+        "Madeira" => ["Wood", "Madera", "Bois", "Дерево"],
+        "Reboco das duas faces" => [
+            "Plaster, both faces",
+            "Revoque de ambas caras",
+            "Enduit des deux faces",
+            "Штукатурка з обох боків",
+        ],
+        "Argamassa" => ["Mortar", "Mortero", "Mortier", "Розчин"],
+        "Vergas passam do vão" => [
+            "Lintels past the opening",
+            "Dinteles más allá del vano",
+            "Linteaux au-delà de la baie",
+            "Перемички заходять за проріз",
+        ],
+        "{} m² de alvenaria" => [
+            "{} m² of masonry",
+            "{} m² de albañilería",
+            "{} m² de maçonnerie",
+            "{} м² кладки",
+        ],
+        "{}: {} m², {} peças." => [
+            "{}: {} m², {} units.",
+            "{}: {} m², {} piezas.",
+            "{} : {} m², {} éléments.",
+            "{}: {} м², {} шт.",
+        ],
+        "Argamassa: {} m³, {} kg, {} sacos de {} kg." => [
+            "Mortar: {} m³, {} kg, {} bags of {} kg.",
+            "Mortero: {} m³, {} kg, {} sacos de {} kg.",
+            "Mortier : {} m³, {} kg, {} sacs de {} kg.",
+            "Розчин: {} м³, {} кг, {} мішків по {} кг.",
+        ],
+        "Vergas e contravergas: {} m em {} peças." => [
+            "Lintels and sill beams: {} m in {} pieces.",
+            "Dinteles y antepechos: {} m en {} piezas.",
+            "Linteaux et appuis : {} m en {} pièces.",
+            "Перемички й підвіконні балки: {} м, {} шт.",
+        ],
+        "Não assentadas: {} m² de {}." => [
+            "Not laid: {} m² of {}.",
+            "No levantadas: {} m² de {}.",
+            "Non montés : {} m² de {}.",
+            "Не кладуться: {} м² — {}.",
+        ],
+        "Tijolo ou bloco" => [
+            "Brick or block",
+            "Ladrillo o bloque",
+            "Brique ou bloc",
+            "Цегла чи блок",
+        ],
+        "Peças" => ["Units", "Piezas", "Éléments", "Шт."],
+        "Paredes pela linha de centro e altura média, menos portas, janelas e vãos. * Parede sem tipo: tijolo cerâmico pela espessura do núcleo, sem o reboco. Vergas e contravergas passam do vão dos dois lados." => {
+            [
+                "Walls along their centerline and mean height, less doors, windows and doorways. * A wall with no construction set: ceramic brick by its core, the plaster set aside. Lintels and sill beams run past the opening on both sides.",
+                "Paredes por su eje y altura media, menos puertas, ventanas y vanos. * Pared sin tipo: ladrillo cerámico según su núcleo, sin el revoque. Dinteles y antepechos pasan del vano por ambos lados.",
+                "Murs selon leur axe et leur hauteur moyenne, moins portes, fenêtres et baies. * Mur sans type : brique céramique selon son âme, sans l'enduit. Linteaux et appuis dépassent la baie des deux côtés.",
+                "Стіни по осі й середній висоті, мінус двері, вікна й прорізи. * Стіна без типу: керамічна цегла за товщиною ядра, без штукатурки. Перемички й підвіконні балки заходять за проріз з обох боків.",
+            ]
+        }
         // The screed and concrete tab.
         "Contrapiso e concreto" => [
             "Screed and concrete",

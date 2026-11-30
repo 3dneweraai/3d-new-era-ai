@@ -825,7 +825,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "what",
                     text(
-                        "What was counted: wallpaper, stretch_ceiling, tiles, skirting, door_trim, curtains, paint, screed or concrete",
+                        "What was counted: wallpaper, stretch_ceiling, tiles, skirting, door_trim, curtains, paint, screed, concrete or masonry",
                     ),
                 ),
                 ("roll", list("Roll [width, length] cm")),
@@ -936,14 +936,20 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 ),
                 ("primer", object("paint: primer under both, as wall_paint")),
                 ("cm", num("screed: thickness, cm")),
-                ("m3", num("screed, concrete: volume with the loss, m³")),
+                (
+                    "m3",
+                    num("screed, concrete: volume with the loss; masonry: mortar, m³"),
+                ),
                 (
                     "site_mix",
                     object(
-                        "screed, concrete: to mix on site {cement_bags [n, kg], sand_m3, gravel_m3, water_l}",
+                        "screed, concrete, masonry: to mix on site {cement_bags [n, kg], sand_m3, gravel_m3, water_l}",
                     ),
                 ),
-                ("mix_bags", list("screed: ready mix [bags, kg a bag]")),
+                (
+                    "mix_bags",
+                    list("screed, masonry: ready mix [bags, kg a bag]"),
+                ),
                 ("edge_strip_m", num("screed: edge strip, m")),
                 (
                     "pours",
@@ -952,6 +958,19 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "steel_kg",
                     num("concrete: steel by the usual weight per element, kg"),
+                ),
+                (
+                    "units",
+                    list("masonry: by brick or block [type, m², units with the loss]"),
+                ),
+                (
+                    "laid",
+                    list("masonry: [wall, type, guessed from thickness, m, m², units]"),
+                ),
+                ("lintels_m", num("masonry: lintels and sill beams, m")),
+                (
+                    "not_laid",
+                    list("masonry: walls of drywall, concrete, glass or wood [family, m²]"),
                 ),
                 (
                     "runs",
@@ -1528,6 +1547,7 @@ mod tests {
             ("quantities", json!({"what": "paint"})),
             ("quantities", json!({"what": "screed"})),
             ("quantities", json!({"what": "concrete"})),
+            ("quantities", json!({"what": "masonry"})),
             ("electrical", json!({})),
             ("plumbing", json!({})),
             ("lighting", json!({})),

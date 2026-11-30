@@ -1077,6 +1077,29 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "{} caixa|{} caixas" => "{} коробка|{} коробки|{} коробок",
         "{} saco|{} sacos" => "{} мешок|{} мешка|{} мешков",
         "{} embalagem|{} embalagens" => "{} упаковка|{} упаковки|{} упаковок",
+        // The masonry tab.
+        "Alvenaria" => "Кладка",
+        "Nenhuma parede para assentar." => "Нет стен для кладки.",
+        "Argamassa de assentamento, saco de {} kg" => "Кладочный раствор, мешок {} кг",
+        "Vergas e contravergas" => "Перемычки и подоконные балки",
+        "Drywall" => "Гипсокартон",
+        "Vidro" => "Стекло",
+        "Madeira" => "Дерево",
+        "Reboco das duas faces" => "Штукатурка с двух сторон",
+        "Argamassa" => "Раствор",
+        "Vergas passam do vão" => "Перемычки заходят за проём",
+        "{} m² de alvenaria" => "{} м² кладки",
+        "{}: {} m², {} peças." => "{}: {} м², {} шт.",
+        "Argamassa: {} m³, {} kg, {} sacos de {} kg." => {
+            "Раствор: {} м³, {} кг, {} мешков по {} кг."
+        }
+        "Vergas e contravergas: {} m em {} peças." => "Перемычки и подоконные балки: {} м, {} шт.",
+        "Não assentadas: {} m² de {}." => "Не кладутся: {} м² — {}.",
+        "Tijolo ou bloco" => "Кирпич или блок",
+        "Peças" => "Шт.",
+        "Paredes pela linha de centro e altura média, menos portas, janelas e vãos. * Parede sem tipo: tijolo cerâmico pela espessura do núcleo, sem o reboco. Vergas e contravergas passam do vão dos dois lados." => {
+            "Стены по оси и средней высоте, минус двери, окна и проёмы. * Стена без типа: керамический кирпич по толщине ядра, без штукатурки. Перемычки и подоконные балки заходят за проём с обеих сторон."
+        }
         // The screed and concrete tab.
         "Contrapiso e concreto" => "Стяжка и бетон",
         "Concreto" => "Бетон",

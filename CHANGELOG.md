@@ -117,6 +117,16 @@ All notable changes to this project are documented here. The format follows
   when they are concrete (the catalog's beam is a timber rafter as often); with what mixing
   it on site takes (1:2:3, 350 kg of cement a m³) and the steel each kind of element usually
   holds. The editor saves the shopping list as CSV.
+- Masonry: `quantities` with `what=masonry` and the "Alvenaria" tab of "Quantitativos…" count
+  every wall of brick or block of the home along its centerline at its mean height, less the
+  doors, windows and doorways in it: the units by the wall's construction (ceramic bricks of
+  9, 14 and 19 cm, concrete blocks of 14 and 19 cm; a wall with no construction set is taken
+  as brick as thick as its core, its plaster set aside, and marked so), each unit's face with
+  its joint, 5 % broken; the mortar filling the joints through the core, in bags of ready
+  mortar or cement and sand on site; and a lintel over every opening and a sill beam under
+  every window, 30 cm past each side. Walls of drywall, concrete, glass or wood are not laid
+  and their area is given apart. The editor saves the shopping list as CSV. The window's tabs
+  wrap onto a second row on a narrow window.
 
 ### Changed
 

@@ -697,6 +697,20 @@ fn screed_and_concrete() {
     });
 }
 
+/// The masonry of the apartment's walls, the partition set as drywall.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn masonry() {
+    let mut home = apartment();
+    if let Some(w) = home.walls.get_mut(4) {
+        w.wall_type = Some("drywall-95".into());
+    }
+    let document = SharedDocument::new(Document::new(home));
+    render("masonry", document, |app| {
+        crate::estimate::open(app, crate::estimate::Tab::Masonry);
+    });
+}
+
 /// The tiles of a bathroom with a bath and a kitchen with cabinets: floors,
 /// walls by room, materials and waterproofing.
 #[test]

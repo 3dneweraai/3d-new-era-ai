@@ -235,7 +235,8 @@ fotos com path tracing. Todas as imagens saíram do próprio editor.
   combinação de latas que sobra menos; e contrapiso e concreto: o contrapiso dos cômodos em
   sacos de argamassa pronta ou cimento e areia, com lona e fita de borda, e o concreto das
   lajes de cada pavimento, dos pilares e das sapatas, com o traço na obra e a taxa usual de
-  aço.
+  aço; e alvenaria: os tijolos ou blocos de cada parede pelo seu tipo, a argamassa e as
+  vergas sobre os vãos.
 - **Conferido para quem vai morar.** Revisão de ergonomia (circulação, camas e banheiros
   por pessoa, triângulo da cozinha, giro de cadeira de rodas) e lux por cômodo por
   fotometria, cada achado ligado à [norma de origem](docs/STANDARDS.md) e com a correção

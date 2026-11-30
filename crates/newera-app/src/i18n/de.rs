@@ -251,6 +251,28 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Contrapiso sobre o piso de cada cômodo dentro das paredes. Concreto das lajes de cada pavimento até a face externa das paredes, dos pilares e sapatas desenhados e, se marcadas, das vigas. O aço é a taxa usual de cada elemento: confirme com o projeto estrutural." => {
             "Estrich auf dem Boden jedes Raums innerhalb seiner Wände. Beton der Decke jedes Geschosses bis zur Außenseite der Wände, der gezeichneten Stützen und Fundamente und, wenn angekreuzt, der Balken. Der Stahl ist der übliche Satz je Element: mit der Statik abgleichen."
         }
+        "Alvenaria" => "Mauerwerk",
+        "Nenhuma parede para assentar." => "Keine Wände zu mauern.",
+        "Argamassa de assentamento, saco de {} kg" => "Mauermörtel, Sack {} kg",
+        "Vergas e contravergas" => "Stürze und Brüstungsriegel",
+        "Drywall" => "Trockenbau",
+        "Vidro" => "Glas",
+        "Madeira" => "Holz",
+        "Reboco das duas faces" => "Putz beidseitig",
+        "Argamassa" => "Mörtel",
+        "Vergas passam do vão" => "Sturzauflager",
+        "{} m² de alvenaria" => "{} m² Mauerwerk",
+        "{}: {} m², {} peças." => "{}: {} m², {} Stück.",
+        "Argamassa: {} m³, {} kg, {} sacos de {} kg." => "Mörtel: {} m³, {} kg, {} Säcke à {} kg.",
+        "Vergas e contravergas: {} m em {} peças." => {
+            "Stürze und Brüstungsriegel: {} m in {} Stück."
+        }
+        "Não assentadas: {} m² de {}." => "Nicht gemauert: {} m² {}.",
+        "Tijolo ou bloco" => "Ziegel oder Block",
+        "Peças" => "Stück",
+        "Paredes pela linha de centro e altura média, menos portas, janelas e vãos. * Parede sem tipo: tijolo cerâmico pela espessura do núcleo, sem o reboco. Vergas e contravergas passam do vão dos dois lados." => {
+            "Wände entlang der Achse und mittleren Höhe, abzüglich Türen, Fenster und Öffnungen. * Wand ohne Typ: Ziegel nach Kerndicke, ohne Putz. Stürze und Brüstungsriegel reichen beidseitig über die Öffnung."
+        }
         "Rodapé" => "Sockelleiste",
         "Nenhum rodapé para calcular: marque os cômodos acima." => {
             "Keine Sockelleiste zu berechnen: Räume oben ankreuzen."

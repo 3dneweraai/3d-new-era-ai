@@ -1,7 +1,7 @@
 //! "Quantitativos": every count of what to buy, in one window. Each tab is
 //! one count read from the plan — the wallpaper the rooms take, their
 //! stretch ceilings, tiles, skirting, door trim, curtains and blinds,
-//! paint, screed and concrete, the boards
+//! paint, screed, concrete and masonry, the boards
 //! the joinery is cut from, the points and lines of the electrical and
 //! plumbing projects — so that what a home takes is found in one place,
 //! whichever count is asked for.
@@ -32,6 +32,8 @@ pub(crate) enum Tab {
     Paint,
     /// Screed of the rooms, concrete of the slabs and structure.
     Pour,
+    /// Bricks or blocks, mortar and lintels of the walls.
+    Masonry,
     /// The joinery's boards: the cut list.
     Joinery,
     /// Points and lines of the electrical and plumbing projects.
@@ -39,7 +41,7 @@ pub(crate) enum Tab {
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 10] = [
+    pub(crate) const ALL: [Self; 11] = [
         Self::Wallpaper,
         Self::Ceiling,
         Self::Tiles,
@@ -48,6 +50,7 @@ impl Tab {
         Self::Curtains,
         Self::Paint,
         Self::Pour,
+        Self::Masonry,
         Self::Joinery,
         Self::Installations,
     ];
@@ -63,6 +66,7 @@ impl Tab {
             Self::Curtains => crate::i18n::tr("Cortinas e persianas"),
             Self::Paint => crate::i18n::tr("Pintura"),
             Self::Pour => crate::i18n::tr("Contrapiso e concreto"),
+            Self::Masonry => crate::i18n::tr("Alvenaria"),
             Self::Joinery => crate::i18n::tr("Marcenaria"),
             Self::Installations => crate::i18n::tr("Instalações"),
         }
@@ -81,6 +85,7 @@ pub(crate) struct EstimateWindow {
     pub(crate) curtains: crate::drapes::CurtainsTab,
     pub(crate) paint: crate::painting::PaintTab,
     pub(crate) pour: crate::pour::PourTab,
+    pub(crate) masonry: crate::brickwork::MasonryTab,
     pub(crate) cut_list: CutListWindow,
 }
 
@@ -94,6 +99,7 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
     let tiles = crate::tiling::TilesTab::new(app.document.read().home());
     let paint = crate::painting::PaintTab::new(app.document.read().home());
     let pour = crate::pour::PourTab::new(app.document.read().home());
+    let masonry = crate::brickwork::MasonryTab::new(app.document.read().home());
     app.estimate = Some(EstimateWindow {
         tab,
         wallpaper,
@@ -104,6 +110,7 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
         curtains: crate::drapes::CurtainsTab::default(),
         paint,
         pour,
+        masonry,
         cut_list: CutListWindow::default(),
     });
 }
@@ -121,6 +128,7 @@ pub(crate) fn forget_rooms(app: &mut NewEraApp) {
         window.curtains.forget();
         window.paint.forget();
         window.pour.forget();
+        window.masonry.forget();
     }
 }
 
@@ -138,6 +146,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     let mut save_curtains = false;
     let mut save_paint = false;
     let mut save_pour = false;
+    let mut save_masonry = false;
     let mut save_cut_list = None;
     egui::Window::new(format!(
         "{} {}",
@@ -148,7 +157,8 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     .open(&mut open)
     .default_width(580.0)
     .show(ctx, |ui| {
-        ui.horizontal(|ui| {
+        // Eleven counts: on a narrow window the tabs wrap onto a second row.
+        ui.horizontal_wrapped(|ui| {
             for tab in Tab::ALL {
                 if ui
                     .selectable_label(window.tab == tab, tab.label())
@@ -176,6 +186,9 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
             }
             Tab::Paint => save_paint = crate::painting::body(app, ui, &mut window.paint),
             Tab::Pour => save_pour = crate::pour::body(app, ui, &mut window.pour),
+            Tab::Masonry => {
+                save_masonry = crate::brickwork::body(app, ui, &mut window.masonry);
+            }
             Tab::Joinery => save_cut_list = crate::cutlist::body(app, ui, &mut window.cut_list),
             Tab::Installations => installations(app, ui),
         }
@@ -203,6 +216,9 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     }
     if save_pour {
         crate::pour::export(app, &mut window.pour);
+    }
+    if save_masonry {
+        crate::brickwork::export(app, &mut window.masonry);
     }
     if let Some(format) = save_cut_list {
         crate::cutlist::export(app, &mut window.cut_list, format);

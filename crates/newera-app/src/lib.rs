@@ -7,6 +7,7 @@ mod ai;
 #[cfg(target_arch = "wasm32")]
 mod ai_web;
 mod app;
+mod brickwork;
 mod cabinets;
 mod camera_control;
 mod cutlist;
