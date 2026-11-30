@@ -31,6 +31,12 @@ struct Cached {
 }
 
 impl CeilingTab {
+    /// Drops the rooms picked and the count made, for another project.
+    pub(crate) fn forget(&mut self) {
+        self.picked.clear();
+        self.read = None;
+    }
+
     /// The rooms of the storey on screen, `(id, name, counted)`.
     fn rooms_here(&self, app: &NewEraApp) -> Vec<(RoomId, String, bool)> {
         let doc = app.document.read();
@@ -454,6 +460,13 @@ mod tests {
         assert!(tab.rooms_here(h.state())[0].2);
         tab.picked.push((id, false));
         assert!(!tab.rooms_here(h.state())[0].2);
+        // Another project forgets the picks, the film stays.
+        tab.spec.film_width = 500.0;
+        h.state_mut().estimate.as_mut().unwrap().ceiling = tab;
+        h.state_mut().perform(crate::app::Pending::New);
+        let window = h.state().estimate.as_ref().unwrap();
+        assert!(window.ceiling.picked.is_empty());
+        assert_eq!(window.ceiling.spec.film_width, 500.0);
     }
 
     /// The shopping list names every part with its quantity.
