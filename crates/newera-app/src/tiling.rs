@@ -82,9 +82,25 @@ impl TilesTab {
             .collect()
     }
 
+    /// Drops the rooms picked and the count made, for another project.
+    pub(crate) fn forget(&mut self) {
+        self.picked.clear();
+        self.read = None;
+    }
+
     /// The count, made again only when the plan, the storey, the rooms or
     /// the choices changed.
     pub(crate) fn read(&mut self, app: &NewEraApp) -> Result<TileEstimate, String> {
+        self.read_holding(app, false)
+    }
+
+    /// [`Self::read`]; while `holding` (a size being dragged) the last
+    /// count stands until the drag ends, rather than a count a frame — a
+    /// small tile on a large floor takes a while.
+    fn read_holding(&mut self, app: &NewEraApp, holding: bool) -> Result<TileEstimate, String> {
+        if holding && let Some(c) = &self.read {
+            return c.read.clone();
+        }
         let rooms: Vec<RoomId> = self
             .rooms_here(app)
             .into_iter()
@@ -149,7 +165,8 @@ pub(crate) fn body(app: &NewEraApp, ui: &mut egui::Ui, tab: &mut TilesTab) -> bo
     ui.separator();
     choices(ui, tab);
     ui.separator();
-    match tab.read(app) {
+    let dragging = ui.ctx().dragged_id().is_some();
+    match tab.read_holding(app, dragging) {
         Err(err) => {
             ui.colored_label(egui::Color32::from_rgb(200, 60, 50), format!("⚠ {err}"));
         }
@@ -548,5 +565,15 @@ mod tests {
         assert!(tab.rooms_here(h.state())[0].2);
         tab.picked.push((bath, false));
         assert!(!tab.rooms_here(h.state())[0].2);
+        // While a size is dragged the last count stands; then it is made
+        // again.
+        let before = tab.read(h.state()).unwrap();
+        tab.floor.tile = [20.0, 20.0];
+        assert_eq!(tab.read_holding(h.state(), true).unwrap(), before);
+        assert_ne!(tab.read(h.state()).unwrap(), before);
+        // Another project forgets the picks.
+        h.state_mut().estimate.as_mut().unwrap().tiles = tab;
+        h.state_mut().perform(crate::app::Pending::New);
+        assert!(h.state().estimate.as_ref().unwrap().tiles.picked.is_empty());
     }
 }

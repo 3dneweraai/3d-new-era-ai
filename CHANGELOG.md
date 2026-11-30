@@ -57,13 +57,15 @@ All notable changes to this project are documented here. The format follows
   straight, in a running bond or on the diagonal, squared to the room's longest wall and
   started from the centre or a corner, whichever takes fewer tiles; every cell the surface
   fills is a whole tile and every other one a piece, cut from what earlier cuts left when it
-  fits (two diagonal edge triangles from one tile). Walls are tiled by what the room is: wet
+  fits (two diagonal edge triangles from one tile, when each lies within half of it). Walls are tiled by what the room is: wet
   rooms floor to ceiling, kitchens on the splashback between counter and wall cabinets. No
-  floor tiles under a bathtub or fitted joinery or over a stair's void, no wall tiles behind a
+  floor tiles under a bathtub or the parts of fitted joinery standing on the floor or over a
+  stair's void, no wall tiles behind a
   bathtub below its rim, unless asked. The count adds the reserve for breakage, boxes when their m² is given,
   adhesive by tile size, grout by the joints' volume, spacers, and the waterproofing of wet
-  rooms: the floor, a skirt up the walls and the walls of the shower or bath up to 1.8 m. The
-  editor saves the shopping list as CSV.
+  rooms (named so, or with a bath or a shower on their storey): the floor, a skirt up the
+  walls and the walls of the shower or bath up to 1.8 m. Cells no wall crosses are counted
+  without clipping, so small tiles count fast. The editor saves the shopping list as CSV.
 
 ### Changed
 

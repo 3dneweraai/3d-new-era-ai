@@ -284,13 +284,17 @@ fn walls_for(room: &Room) -> Walls {
 /// A wet room: waterproofed under its tiles.
 fn wet(room: &Room, home: &Home) -> bool {
     use newera_core::vocabulary::Mention;
-    mentions(room).any(&[Mention::Bathroom, Mention::Laundry])
-        || home.furniture.iter().any(|f| {
-            bath_or_shower(f)
-                && crate::faces::inner_outline(home, room).iter().any(|p| {
-                    geo::Contains::contains(p, &geo::Point::new(f.position.x, f.position.y))
-                })
-        })
+    if mentions(room).any(&[Mention::Bathroom, Mention::Laundry]) {
+        return true;
+    }
+    // A bath or a shower on the room's own storey, not one below it.
+    let shapes = crate::faces::inner_outline(home, room);
+    home.level_view(room.level).furniture.iter().any(|f| {
+        bath_or_shower(f)
+            && shapes
+                .iter()
+                .any(|p| geo::Contains::contains(p, &geo::Point::new(f.position.x, f.position.y)))
+    })
 }
 
 /// A bathtub or a shower box: the wet zone of a bathroom.
@@ -340,7 +344,15 @@ pub fn tiles(home: &Home, rooms: &[RoomId], spec: &Tiles) -> Result<TileEstimate
             .find(|r| r.id == *id)
             .ok_or(EstimateError::NoRoom(*id))?;
         let shapes = inner_outline(home, room);
-        let floor_area: f64 = shapes.iter().map(Area::unsigned_area).sum();
+        // The floor there is: a stair's void has none to waterproof.
+        let voids = stair_voids(home, room);
+        let floor_area: f64 = if voids.is_empty() {
+            shapes.iter().map(Area::unsigned_area).sum()
+        } else {
+            MultiPolygon::new(shapes.clone())
+                .difference(&MultiPolygon::new(voids))
+                .unsigned_area()
+        };
         if let Some(layout) = &spec.floor {
             let region = floor_region(home, room, &shapes, spec);
             let angle = longest_wall(&shapes);
@@ -422,6 +434,15 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+/// The voids of stairs climbing through the room's floor from the storey
+/// below.
+fn stair_voids(home: &Home, room: &Room) -> Vec<Polygon<f64>> {
+    newera_core::stair_holes(home, home.resolve_level(room.level))
+        .iter()
+        .map(|v| newera_core::to_polygon(v))
+        .collect()
+}
+
 /// The floor to tile: inside the walls, less what stands on it for good and
 /// the void of a stair climbing to it from the storey below.
 fn floor_region(
@@ -434,18 +455,19 @@ fn floor_region(
     let view = home.level_view(room.level);
     let mut out: Vec<Polygon<f64>> = Vec::new();
     for top in &view.furniture {
-        let skip = (top.catalog == "bathtub" && !spec.behind_bath)
-            || (is_built_in(top)
-                && !spec.under_built_ins
-                && top.elevation < 20.0
-                && top.catalog != "panel");
-        if skip {
+        if top.catalog == "bathtub" && !spec.behind_bath {
             out.push(newera_core::to_polygon(&top.footprint()));
+        } else if is_built_in(top) && !spec.under_built_ins && top.catalog != "panel" {
+            // Only the parts standing on the floor: a cove or a shadow gap
+            // hangs at the ceiling, a wall cabinet above the counter.
+            for leaf in top.visible_leaves() {
+                if leaf.opening.is_none() && leaf.height > 2.0 && leaf.height_range().0 < 20.0 {
+                    out.push(newera_core::to_polygon(&leaf.projected_footprint()));
+                }
+            }
         }
     }
-    for void in newera_core::stair_holes(home, home.resolve_level(room.level)) {
-        out.push(newera_core::to_polygon(&void));
-    }
+    out.extend(stair_voids(home, room));
     if !out.is_empty() {
         region = region.difference(&MultiPolygon::new(out));
     }
@@ -629,6 +651,7 @@ fn lay(
         origin
     };
     let tile_area = w * h;
+    let edges = edges_of(&framed);
     let mut out = Vec::new();
     let first_row = ((b0 - origin.1) / ph).floor() as i64 - 1;
     let last_row = ((b1 - origin.1) / ph).ceil() as i64 + 1;
@@ -645,6 +668,21 @@ fn lay(
         for k in first..=last {
             let x = ox + k as f64 * pw;
             if x > a1 || x + w < a0 || y > b1 || y + h < b0 {
+                continue;
+            }
+            // A cell no edge of the region crosses is all in or all out:
+            // no need to clip it, which is most of the time a fine tile takes.
+            if !edges
+                .iter()
+                .any(|&(p, q)| crosses(p, q, [x, y, x + w, y + h]))
+            {
+                if inside(&edges, (x + w / 2.0, y + h / 2.0)) {
+                    out.push(Need {
+                        whole: true,
+                        size: [w, h],
+                        half: false,
+                    });
+                }
                 continue;
             }
             let cell = Rect::new(Coord { x, y }, Coord { x: x + w, y: y + h }).to_polygon();
@@ -665,7 +703,12 @@ fn lay(
                 continue;
             };
             let size = [bb.width().min(w), bb.height().min(h)];
-            let half = layout.bond == Bond::Diagonal && area <= tile_area / 2.0 + 0.5;
+            // Two edge pieces come from one tile cut along its diagonal only
+            // when each lies within half of it, as the edge triangles of a
+            // diagonal layout do; a small square in a corner does not.
+            let half = layout.bond == Bond::Diagonal
+                && area <= tile_area / 2.0 + 0.5
+                && within_half(&piece, [x, y, w, h]);
             out.push(Need {
                 whole: false,
                 size,
@@ -674,6 +717,85 @@ fn lay(
         }
     }
     out
+}
+
+/// A straight edge, from one point to another.
+type Edge = ((f64, f64), (f64, f64));
+
+/// The edges of every ring of `region`.
+fn edges_of(region: &MultiPolygon<f64>) -> Vec<Edge> {
+    let mut out = Vec::new();
+    for p in region {
+        for ring in std::iter::once(p.exterior()).chain(p.interiors()) {
+            for l in ring.lines() {
+                out.push(((l.start.x, l.start.y), (l.end.x, l.end.y)));
+            }
+        }
+    }
+    out
+}
+
+/// Whether the segment `p`–`q` passes through the inside of the rectangle
+/// `[x0, y0, x1, y1]` (running along its border does not count).
+fn crosses(p: (f64, f64), q: (f64, f64), [x0, y0, x1, y1]: [f64; 4]) -> bool {
+    const EPS: f64 = 1e-6;
+    let (x0, y0, x1, y1) = (x0 + EPS, y0 + EPS, x1 - EPS, y1 - EPS);
+    let (dx, dy) = (q.0 - p.0, q.1 - p.1);
+    let (mut t0, mut t1) = (0.0f64, 1.0f64);
+    for (d, room) in [
+        (-dx, p.0 - x0),
+        (dx, x1 - p.0),
+        (-dy, p.1 - y0),
+        (dy, y1 - p.1),
+    ] {
+        if d.abs() < 1e-12 {
+            if room < 0.0 {
+                return false;
+            }
+        } else {
+            let r = room / d;
+            if d < 0.0 {
+                t0 = t0.max(r);
+            } else {
+                t1 = t1.min(r);
+            }
+            if t0 > t1 {
+                return false;
+            }
+        }
+    }
+    t1 - t0 > 1e-12
+}
+
+/// Whether `pt` is inside the region the edges bound (even-odd).
+fn inside(edges: &[Edge], pt: (f64, f64)) -> bool {
+    let mut odd = false;
+    for &(a, b) in edges {
+        if (a.1 > pt.1) != (b.1 > pt.1) {
+            let x = a.0 + (pt.1 - a.1) / (b.1 - a.1) * (b.0 - a.0);
+            if x > pt.0 {
+                odd = !odd;
+            }
+        }
+    }
+    odd
+}
+
+/// Whether `piece` lies within one half of the cell `[x, y, w, h]` cut
+/// along a diagonal.
+fn within_half(piece: &MultiPolygon<f64>, [x, y, w, h]: [f64; 4]) -> bool {
+    // The saw's half kerf, as a share of the cell.
+    let tol = KERF / 2.0 / w.min(h);
+    let pts: Vec<(f64, f64)> = piece
+        .iter()
+        .flat_map(|p| p.exterior().0.iter())
+        .map(|c| ((c.x - x) / w, (c.y - y) / h))
+        .collect();
+    let all = |f: &dyn Fn(f64, f64) -> bool| !pts.is_empty() && pts.iter().all(|&(u, v)| f(u, v));
+    all(&|u, v| u + v <= 1.0 + tol)
+        || all(&|u, v| u + v >= 1.0 - tol)
+        || all(&|u, v| u <= v + tol)
+        || all(&|u, v| u >= v - tol)
 }
 
 /// Tiles the needs take: the whole ones, the halves two to a tile, and the
@@ -912,6 +1034,126 @@ mod tests {
         });
         let floor = tiles(&home, &[RoomId(10)], &spec).unwrap().floor.unwrap();
         assert!((floor.area - 10.0).abs() < 0.01, "{}", floor.area);
+        // A bathroom up there waterproofs the floor there is: 10 m² and the
+        // 20 cm skirt round 14 m of wall.
+        home.rooms[0].name = "Banheiro".into();
+        let est = tiles(&home, &[RoomId(10)], &spec).unwrap();
+        assert!(
+            (est.waterproofing - 12.8).abs() < 0.01,
+            "{}",
+            est.waterproofing
+        );
+    }
+
+    /// A bathtub on the storey below does not make a room wet; one on its
+    /// own storey does.
+    #[test]
+    fn a_bath_wets_its_own_storey_only() {
+        use newera_core::{Furniture, Level, LevelId};
+        let mut home = room("Sala", 400.0, 300.0);
+        home.levels = vec![
+            Level {
+                id: LevelId(1),
+                elevation: 0.0,
+                height: 270.0,
+                ..Default::default()
+            },
+            Level {
+                id: LevelId(2),
+                elevation: 282.0,
+                height: 270.0,
+                ..Default::default()
+            },
+        ];
+        for wall in &mut home.walls {
+            wall.level = Some(LevelId(2));
+        }
+        home.rooms[0].level = Some(LevelId(2));
+        home.furniture.push(Furniture {
+            id: FurnitureId(40),
+            catalog: "bathtub".into(),
+            position: Point2::new(200.0, 50.0),
+            width: 170.0,
+            depth: 70.0,
+            height: 55.0,
+            level: Some(LevelId(1)),
+            ..Furniture::default()
+        });
+        let spec = floor_only(Start::Corner, Bond::Straight);
+        assert_eq!(
+            tiles(&home, &[RoomId(10)], &spec).unwrap().waterproofing,
+            0.0
+        );
+        home.furniture[0].level = Some(LevelId(2));
+        assert!(tiles(&home, &[RoomId(10)], &spec).unwrap().waterproofing > 12.0);
+    }
+
+    /// A cove hangs at the ceiling: the floor under it is tiled.
+    #[test]
+    fn a_cove_takes_no_floor() {
+        use newera_core::Furniture;
+        let mut home = room("Sala", 400.0, 300.0);
+        let strip = |id: u64, x: f64, y: f64, w: f64, d: f64| Furniture {
+            id: FurnitureId(id),
+            position: Point2::new(x, y),
+            width: w,
+            depth: d,
+            height: 10.0,
+            elevation: 250.0,
+            ..Furniture::default()
+        };
+        let mut cove = Furniture {
+            id: FurnitureId(50),
+            position: Point2::new(207.5, 157.5),
+            width: 400.0,
+            depth: 300.0,
+            height: 270.0,
+            children: vec![
+                strip(51, 207.5, 17.5, 400.0, 20.0),
+                strip(52, 207.5, 297.5, 400.0, 20.0),
+            ],
+            ..Furniture::default()
+        };
+        cove.properties.insert("joinery:kind".into(), "cove".into());
+        home.furniture.push(cove);
+        let spec = floor_only(Start::Corner, Bond::Straight);
+        let floor = tiles(&home, &[RoomId(10)], &spec).unwrap().floor.unwrap();
+        assert_eq!(floor.area, 12.0);
+    }
+
+    /// A small square in the middle of a diagonal tile is no edge triangle:
+    /// two of them take two tiles.
+    #[test]
+    fn diagonal_pieces_pair_only_as_triangles() {
+        let spec = Tiles {
+            floor: Some(Layout {
+                bond: Bond::Diagonal,
+                start: Start::Center,
+                ..Layout::default()
+            }),
+            walls: Walls::None,
+            reserve: 0.0,
+            ..Tiles::default()
+        };
+        let mut home = room("Sala", 42.0, 42.0);
+        let mut other = room("Sala", 42.0, 42.0);
+        for w in &mut other.walls {
+            w.id = WallId(w.id.0 + 10);
+            w.start.x += 200.0;
+            w.end.x += 200.0;
+        }
+        let mut second = other.rooms.remove(0);
+        second.id = RoomId(11);
+        for p in &mut second.points {
+            p.x += 200.0;
+        }
+        home.walls.extend(other.walls);
+        home.rooms.push(second);
+        let floor = tiles(&home, &[RoomId(10), RoomId(11)], &spec)
+            .unwrap()
+            .floor
+            .unwrap();
+        assert_eq!(floor.tiles, 2);
     }
 
     /// Auto takes the cheaper start, and the diagonal costs more tiles.

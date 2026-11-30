@@ -82,6 +82,7 @@ pub(crate) fn forget_rooms(app: &mut NewEraApp) {
     if let Some(window) = &mut app.estimate {
         window.wallpaper.forget();
         window.ceiling.forget();
+        window.tiles.forget();
     }
 }
 
