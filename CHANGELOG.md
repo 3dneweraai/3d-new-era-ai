@@ -95,6 +95,15 @@ All notable changes to this project are documented here. The format follows
   when it is as wide as the drop, as sheers are, else in widths of the drop with header and
   hem —, heading tape and a hook every 10 cm; and, when asked, a blind to each opening, over
   it with an overlap or inside the reveal. The editor saves the shopping list as CSV.
+- Paint: `quantities` with `what=paint` and the "Pintura" tab of "Quantitativos…" count the
+  walls of the rooms from the floor (or a height asked) to their ceiling, following a slope,
+  less doors, windows, doorways and built-in joinery (a wardrobe stands on a painted wall),
+  the room's half of every window reveal and doorways all through, and the ceilings measured
+  on the slope less a stair's void; bathroom and laundry walls are left to their tiles. Each
+  paint takes its coats at its coverage (two at 10 m² a litre by default), a coat of primer
+  under both, 5 % lost, and the litres are bought in the mix of cans sold that leaves least
+  over (10, 5, 2.5 and 1 l; the 18 l lata, 3.6 l galão and 0.9 l quarto in Brazil). The editor
+  saves the shopping list as CSV.
 
 ### Changed
 

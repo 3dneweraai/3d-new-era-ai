@@ -23,6 +23,7 @@ mod icon;
 mod jobs;
 #[cfg(not(target_arch = "wasm32"))]
 mod library;
+mod painting;
 mod panels;
 mod photo;
 mod preferences;

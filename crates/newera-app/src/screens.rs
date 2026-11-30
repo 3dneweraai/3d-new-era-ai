@@ -669,6 +669,17 @@ fn curtains() {
     });
 }
 
+/// The paint of the apartment: walls less doors and windows, reveals,
+/// ceilings, the bathroom's ceiling only.
+#[test]
+#[ignore = "visual review; needs a GPU"]
+fn paint() {
+    let document = SharedDocument::new(Document::new(apartment()));
+    render("paint", document, |app| {
+        crate::estimate::open(app, crate::estimate::Tab::Paint);
+    });
+}
+
 /// The tiles of a bathroom with a bath and a kitchen with cabinets: floors,
 /// walls by room, materials and waterproofing.
 #[test]

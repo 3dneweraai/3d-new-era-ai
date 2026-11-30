@@ -188,6 +188,27 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "O varão passa da janela dos dois lados, sem passar da parede. Tecido mais largo que a queda é cortado no comprimento, como o voal; o mais estreito, em panos da altura, com barra e bainha." => {
             "Die Stange reicht auf beiden Seiten über das Fenster, aber nicht über die Wand. Stoff, der breiter als die Fallhöhe ist, wird längs geschnitten wie Gardinen; schmalerer in Bahnen der Höhe, mit Kopf und Saum."
         }
+        "Nada para pintar: marque os cômodos e as paredes ou os tetos acima." => {
+            "Nichts zu streichen: Räume und Wände oder Decken oben ankreuzen."
+        }
+        "demãos" => "Anstriche",
+        "Tetos" => "Decken",
+        "Fundo preparador" => "Grundierung",
+        "Paredes a partir de" => "Wände ab",
+        "Perda" => "Verlust",
+        "Pintar os requadros" => "Laibungen streichen",
+        "Pintar atrás da marcenaria" => "Hinter Einbaumöbeln streichen",
+        "{} m² de parede e {} m² de teto" => "{} m² Wand und {} m² Decke",
+        "Tinta de parede: {} l: {}." => "Wandfarbe: {} l: {}.",
+        "Tinta de teto: {} l: {}." => "Deckenfarbe: {} l: {}.",
+        "Fundo preparador: {} l: {}." => "Grundierung: {} l: {}.",
+        "Requadros" => "Laibungen",
+        "Portas, janelas, vãos e marcenaria descontados; os requadros das janelas do lado do cômodo somados. Paredes de banheiros e lavanderias ficam para o azulejo. As latas são a combinação que sobra menos." => {
+            "Türen, Fenster, Öffnungen und Einbaumöbel abgezogen; die raumseitigen Fensterlaibungen hinzugerechnet. Wände von Bädern und Waschküchen bleiben den Fliesen. Die Eimer sind die Mischung mit dem geringsten Rest."
+        }
+        "Tinta de parede, lata de {} l" => "Wandfarbe, Eimer {} l",
+        "Tinta de teto, lata de {} l" => "Deckenfarbe, Eimer {} l",
+        "Fundo preparador, lata de {} l" => "Grundierung, Eimer {} l",
         "Rodapé" => "Sockelleiste",
         "Nenhum rodapé para calcular: marque os cômodos acima." => {
             "Keine Sockelleiste zu berechnen: Räume oben ankreuzen."

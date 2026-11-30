@@ -825,7 +825,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "what",
                     text(
-                        "What was counted: wallpaper, stretch_ceiling, tiles, skirting, door_trim or curtains",
+                        "What was counted: wallpaper, stretch_ceiling, tiles, skirting, door_trim, curtains or paint",
                     ),
                 ),
                 ("roll", list("Roll [width, length] cm")),
@@ -889,7 +889,7 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                 (
                     "rooms",
                     list(
-                        "skirting: [room, m, inside corners, outside corners, door ends, fixed-unit ends, joints, hidden joints]",
+                        "skirting: [room, m, inside corners, outside corners, door ends, fixed-unit ends, joints, hidden joints]; paint: [room, walls m², reveals m², ceiling m²]",
                     ),
                 ),
                 (
@@ -923,6 +923,15 @@ pub(crate) fn schema(name: &str) -> Option<Value> {
                     "blinds",
                     list("curtains: blinds by size [[w, h] cm, count]"),
                 ),
+                (
+                    "wall_paint",
+                    object("paint: {m2, litres, cans [[litres, count]]} for walls and reveals"),
+                ),
+                (
+                    "ceiling_paint",
+                    object("paint: the ceilings, as wall_paint"),
+                ),
+                ("primer", object("paint: primer under both, as wall_paint")),
                 (
                     "runs",
                     list(

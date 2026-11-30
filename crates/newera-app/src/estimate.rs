@@ -1,6 +1,7 @@
 //! "Quantitativos": every count of what to buy, in one window. Each tab is
 //! one count read from the plan — the wallpaper the rooms take, their
-//! stretch ceilings, tiles, skirting, door trim, curtains and blinds, the boards
+//! stretch ceilings, tiles, skirting, door trim, curtains and blinds and
+//! paint, the boards
 //! the joinery is cut from, the points and lines of the electrical and
 //! plumbing projects — so that what a home takes is found in one place,
 //! whichever count is asked for.
@@ -27,6 +28,8 @@ pub(crate) enum Tab {
     DoorTrim,
     /// Rods, curtains, sheers and blinds for the windows.
     Curtains,
+    /// Paint and primer for walls and ceilings.
+    Paint,
     /// The joinery's boards: the cut list.
     Joinery,
     /// Points and lines of the electrical and plumbing projects.
@@ -34,13 +37,14 @@ pub(crate) enum Tab {
 }
 
 impl Tab {
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Wallpaper,
         Self::Ceiling,
         Self::Tiles,
         Self::Skirting,
         Self::DoorTrim,
         Self::Curtains,
+        Self::Paint,
         Self::Joinery,
         Self::Installations,
     ];
@@ -54,6 +58,7 @@ impl Tab {
             Self::Skirting => crate::i18n::tr("Rodapé"),
             Self::DoorTrim => crate::i18n::tr("Guarnições e batentes"),
             Self::Curtains => crate::i18n::tr("Cortinas e persianas"),
+            Self::Paint => crate::i18n::tr("Pintura"),
             Self::Joinery => crate::i18n::tr("Marcenaria"),
             Self::Installations => crate::i18n::tr("Instalações"),
         }
@@ -70,6 +75,7 @@ pub(crate) struct EstimateWindow {
     pub(crate) skirting: crate::skirting::SkirtingTab,
     pub(crate) door_trim: crate::doortrim::DoorTrimTab,
     pub(crate) curtains: crate::drapes::CurtainsTab,
+    pub(crate) paint: crate::painting::PaintTab,
     pub(crate) cut_list: CutListWindow,
 }
 
@@ -81,6 +87,7 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
     }
     let wallpaper = WallpaperTab::new(app.document.read().home());
     let tiles = crate::tiling::TilesTab::new(app.document.read().home());
+    let paint = crate::painting::PaintTab::new(app.document.read().home());
     app.estimate = Some(EstimateWindow {
         tab,
         wallpaper,
@@ -89,6 +96,7 @@ pub(crate) fn open(app: &mut NewEraApp, tab: Tab) {
         skirting: crate::skirting::SkirtingTab::default(),
         door_trim: crate::doortrim::DoorTrimTab::default(),
         curtains: crate::drapes::CurtainsTab::default(),
+        paint,
         cut_list: CutListWindow::default(),
     });
 }
@@ -104,6 +112,7 @@ pub(crate) fn forget_rooms(app: &mut NewEraApp) {
         window.skirting.forget();
         window.door_trim.forget();
         window.curtains.forget();
+        window.paint.forget();
     }
 }
 
@@ -119,6 +128,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     let mut save_skirting = false;
     let mut save_door_trim = false;
     let mut save_curtains = false;
+    let mut save_paint = false;
     let mut save_cut_list = None;
     egui::Window::new(format!(
         "{} {}",
@@ -155,6 +165,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
             Tab::Curtains => {
                 save_curtains = crate::drapes::body(app, ui, &mut window.curtains);
             }
+            Tab::Paint => save_paint = crate::painting::body(app, ui, &mut window.paint),
             Tab::Joinery => save_cut_list = crate::cutlist::body(app, ui, &mut window.cut_list),
             Tab::Installations => installations(app, ui),
         }
@@ -176,6 +187,9 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
     }
     if save_curtains {
         crate::drapes::export(app, &mut window.curtains);
+    }
+    if save_paint {
+        crate::painting::export(app, &mut window.paint);
     }
     if let Some(format) = save_cut_list {
         crate::cutlist::export(app, &mut window.cut_list, format);

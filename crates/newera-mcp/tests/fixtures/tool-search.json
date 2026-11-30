@@ -82,6 +82,7 @@
     ["how many skirting boards and corners for the bedroom", "quantities"],
     ["door casings and jamb extensions", "quantities"],
     ["curtain rods and fabric for the windows", "quantities"],
+    ["how many litres of paint for the walls", "quantities"],
     ["measure distance", "measure"],
     ["free space around a piece", "measure"],
     ["accept finding as correct", "accept"],

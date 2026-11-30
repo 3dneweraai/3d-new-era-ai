@@ -282,6 +282,15 @@ fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+/// The ceiling's surface over the room, cm²: inside the walls, less a
+/// stair's void, measured on the slope.
+pub(crate) fn ceiling_area(home: &Home, room: &Room) -> f64 {
+    let plan: f64 = under_slab(home, room).iter().map(Area::unsigned_area).sum();
+    let tris = room_ceiling(home, room);
+    let (slope, _, _) = slab(home, room, &tris);
+    plan * slope
+}
+
 /// The room's outline inside its walls, less the void of a stair climbing
 /// through its ceiling to the storey above, as the 3D ceiling cuts it.
 fn under_slab(home: &Home, room: &Room) -> Vec<Polygon<f64>> {

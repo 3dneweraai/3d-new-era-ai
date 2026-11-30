@@ -4852,7 +4852,7 @@
       "readOnlyHint": true,
       "title": "Count wallpaper"
     },
-    "description": "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels with the fewest seams, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. curtains: rods, fabric, blinds per window. cuts=true lists every piece. cut_list counts the joinery's boards.",
+    "description": "Material estimate: what to buy for rooms and how to cut it (reply fields in the output schema). wallpaper: rolls; strips to each wall's height, pieces round doors and windows from offcuts, none behind built-ins, pattern matched. stretch_ceiling: film panels with the fewest seams, profile bars, corners, light platforms, pipe bypasses, the drop. tiles: floor and wall tiles straight, running or diagonal, cuts from offcuts, walls by room, adhesive, grout, spacers, waterproofing. skirting: boards round the walls, stopping at door casings and fixed units, joints hidden; fitted or mitred. door_trim: casings and jamb extensions of every door. curtains: rods, fabric, blinds per window. paint: walls, ceilings, primer, cans. cuts=true lists every piece. cut_list counts the joinery's boards.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -4861,11 +4861,11 @@
           "type": "number"
         },
         "behind_bath": {
-          "description": "For `tiles`: tile under a bathtub and behind it below the rim too",
+          "description": "For `tiles`: under and behind a bathtub too",
           "type": "boolean"
         },
         "behind_built_ins": {
-          "description": "For `wallpaper`, `tiles` and `skirting`: cover behind and under built-in joinery too (default false)",
+          "description": "For `wallpaper`, `tiles`, `skirting` and `paint`: behind built-in joinery too (default false)",
           "type": "boolean"
         },
         "below_ceiling": {
@@ -4897,6 +4897,10 @@
         "casing": {
           "description": "For `skirting` and `door_trim`: door casing width cm (default 7)",
           "type": "number"
+        },
+        "coats": {
+          "description": "For `paint`: coats (default 2)",
+          "type": "integer"
         },
         "cuts": {
           "description": "Also give every piece: wallpaper by roll and strip, profile and skirting by bar",
@@ -4946,7 +4950,7 @@
           "type": "number"
         },
         "from": {
-          "description": "For `wallpaper`: paper from this height up cm, above a dado",
+          "description": "For `wallpaper` and `paint`: from this height up cm",
           "type": "number"
         },
         "joint": {
@@ -5046,21 +5050,22 @@
           "type": "number"
         },
         "walls": {
-          "description": "For `wallpaper`: only these walls of the rooms (an accent wall)",
+          "description": "For `wallpaper`: only these walls (an accent wall)",
           "items": {
             "type": "string"
           },
           "type": "array"
         },
         "what": {
-          "description": "`wallpaper` (default), `stretch_ceiling`, `tiles`, `skirting`, `door_trim` or `curtains`",
+          "description": "`wallpaper` (default), `stretch_ceiling`, `tiles`, `skirting`, `door_trim`, `curtains` or `paint`",
           "enum": [
             "wallpaper",
             "stretch_ceiling",
             "tiles",
             "skirting",
             "door_trim",
-            "curtains"
+            "curtains",
+            "paint"
           ],
           "type": "string"
         }
@@ -5096,6 +5101,9 @@
         },
         "casings": {
           "type": "array"
+        },
+        "ceiling_paint": {
+          "type": "object"
         },
         "ceilings": {
           "type": "array"
@@ -5163,6 +5171,9 @@
         "platforms": {
           "type": "array"
         },
+        "primer": {
+          "type": "object"
+        },
         "rods": {
           "type": "array"
         },
@@ -5210,6 +5221,9 @@
         },
         "tubes": {
           "type": "integer"
+        },
+        "wall_paint": {
+          "type": "object"
         },
         "walls": {
           "type": "object"

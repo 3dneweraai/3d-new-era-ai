@@ -45,7 +45,7 @@ const FIXED: [&str; 6] = [
 
 /// Pieces that cover the wall for wallpaper but stand in front of the
 /// skirting: a wardrobe is set against the wall after the skirting.
-const LOOSE: [&str; 1] = ["wardrobe"];
+pub(crate) const LOOSE: [&str; 1] = ["wardrobe"];
 
 /// Furniture that stands against the wall closed down to the floor, or
 /// near it, and so hides a joint behind it; the skirting runs on behind.

@@ -1077,6 +1077,28 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "{} caixa|{} caixas" => "{} коробка|{} коробки|{} коробок",
         "{} saco|{} sacos" => "{} мешок|{} мешка|{} мешков",
         "{} embalagem|{} embalagens" => "{} упаковка|{} упаковки|{} упаковок",
+        // The paint tab.
+        "Nada para pintar: marque os cômodos e as paredes ou os tetos acima." => {
+            "Нечего красить: отметьте помещения и стены или потолки выше."
+        }
+        "demãos" => "слоя",
+        "Tetos" => "Потолки",
+        "Fundo preparador" => "Грунтовка",
+        "Paredes a partir de" => "Стены от высоты",
+        "Perda" => "Потери",
+        "Pintar os requadros" => "Красить откосы",
+        "Pintar atrás da marcenaria" => "Красить за встроенной мебелью",
+        "{} m² de parede e {} m² de teto" => "{} м² стен и {} м² потолка",
+        "Tinta de parede: {} l: {}." => "Краска для стен: {} л: {}.",
+        "Tinta de teto: {} l: {}." => "Краска для потолка: {} л: {}.",
+        "Fundo preparador: {} l: {}." => "Грунтовка: {} л: {}.",
+        "Requadros" => "Откосы",
+        "Portas, janelas, vãos e marcenaria descontados; os requadros das janelas do lado do cômodo somados. Paredes de banheiros e lavanderias ficam para o azulejo. As latas são a combinação que sobra menos." => {
+            "Двери, окна, проёмы и встроенная мебель вычтены; откосы окон со стороны помещения добавлены. Стены ванных и прачечных остаются под плитку. Банки — набор с наименьшим остатком."
+        }
+        "Tinta de parede, lata de {} l" => "Краска для стен, банка {} л",
+        "Tinta de teto, lata de {} l" => "Краска для потолка, банка {} л",
+        "Fundo preparador, lata de {} l" => "Грунтовка, банка {} л",
         // The curtains tab.
         "Cortinas e persianas" => "Шторы и жалюзи",
         "Nenhuma janela nos cômodos marcados." => "В отмеченных помещениях нет окон.",

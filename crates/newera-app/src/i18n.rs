@@ -852,6 +852,86 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Liste enregistrée dans {}",
             "Список збережено в {}",
         ],
+        // The paint tab.
+        "Nada para pintar: marque os cômodos e as paredes ou os tetos acima." => [
+            "Nothing to paint: tick the rooms and the walls or the ceilings above.",
+            "Nada que pintar: marque las habitaciones y las paredes o los techos arriba.",
+            "Rien à peindre : cochez les pièces et les murs ou les plafonds ci-dessus.",
+            "Нічого фарбувати: позначте приміщення і стіни або стелі вище.",
+        ],
+        "demãos" => ["coats", "manos", "couches", "шари"],
+        "Tetos" => ["Ceilings", "Techos", "Plafonds", "Стелі"],
+        "Fundo preparador" => ["Primer", "Imprimación", "Sous-couche", "Ґрунтовка"],
+        "Paredes a partir de" => [
+            "Walls from",
+            "Paredes desde",
+            "Murs à partir de",
+            "Стіни від висоти",
+        ],
+        "Perda" => ["Loss", "Pérdida", "Perte", "Втрати"],
+        "Pintar os requadros" => [
+            "Paint the reveals",
+            "Pintar los derrames",
+            "Peindre les embrasures",
+            "Фарбувати укоси",
+        ],
+        "Pintar atrás da marcenaria" => [
+            "Paint behind built-in joinery",
+            "Pintar detrás de los muebles empotrados",
+            "Peindre derrière les meubles intégrés",
+            "Фарбувати за вбудованими меблями",
+        ],
+        "{} m² de parede e {} m² de teto" => [
+            "{} m² of wall and {} m² of ceiling",
+            "{} m² de pared y {} m² de techo",
+            "{} m² de murs et {} m² de plafond",
+            "{} м² стін і {} м² стелі",
+        ],
+        "Tinta de parede: {} l: {}." => [
+            "Wall paint: {} l: {}.",
+            "Pintura de pared: {} l: {}.",
+            "Peinture murale : {} l : {}.",
+            "Фарба для стін: {} л: {}.",
+        ],
+        "Tinta de teto: {} l: {}." => [
+            "Ceiling paint: {} l: {}.",
+            "Pintura de techo: {} l: {}.",
+            "Peinture plafond : {} l : {}.",
+            "Фарба для стелі: {} л: {}.",
+        ],
+        "Fundo preparador: {} l: {}." => [
+            "Primer: {} l: {}.",
+            "Imprimación: {} l: {}.",
+            "Sous-couche : {} l : {}.",
+            "Ґрунтовка: {} л: {}.",
+        ],
+        "Requadros" => ["Reveals", "Derrames", "Embrasures", "Укоси"],
+        "Portas, janelas, vãos e marcenaria descontados; os requadros das janelas do lado do cômodo somados. Paredes de banheiros e lavanderias ficam para o azulejo. As latas são a combinação que sobra menos." => {
+            [
+                "Doors, windows, doorways and built-ins taken off; the room's side of the window reveals added. Bathroom and laundry walls are left to their tiles. The cans are the mix that leaves least over.",
+                "Puertas, ventanas, vanos y muebles empotrados descontados; los derrames de las ventanas del lado de la habitación sumados. Las paredes de baños y lavaderos quedan para el azulejo. Las latas son la combinación que deja menos sobrante.",
+                "Portes, fenêtres, baies et meubles intégrés déduits ; les embrasures des fenêtres côté pièce ajoutées. Les murs des salles de bains et buanderies restent au carrelage. Les pots sont la combinaison qui laisse le moins de reste.",
+                "Двері, вікна, прорізи й вбудовані меблі віднято; укоси вікон з боку приміщення додано. Стіни ванних і пралень лишаються під плитку. Банки — набір із найменшим залишком.",
+            ]
+        }
+        "Tinta de parede, lata de {} l" => [
+            "Wall paint, {} l can",
+            "Pintura de pared, lata de {} l",
+            "Peinture murale, pot de {} l",
+            "Фарба для стін, банка {} л",
+        ],
+        "Tinta de teto, lata de {} l" => [
+            "Ceiling paint, {} l can",
+            "Pintura de techo, lata de {} l",
+            "Peinture plafond, pot de {} l",
+            "Фарба для стелі, банка {} л",
+        ],
+        "Fundo preparador, lata de {} l" => [
+            "Primer, {} l can",
+            "Imprimación, lata de {} l",
+            "Sous-couche, pot de {} l",
+            "Ґрунтовка, банка {} л",
+        ],
         // The curtains tab.
         "Cortinas e persianas" => [
             "Curtains and blinds",
