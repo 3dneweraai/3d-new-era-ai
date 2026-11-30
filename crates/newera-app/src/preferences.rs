@@ -37,7 +37,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
         // As tall as it needs up to the screen itself; a shorter screen
         // scrolls it to reach the folders at the bottom.
         egui::ScrollArea::vertical()
-            .max_height(ctx.content_rect().height() - 120.0)
+            .max_height((ctx.content_rect().height() - 120.0).max(120.0))
             .show(ui, |ui| contents(app, ui));
     });
     app.preferences = open;
