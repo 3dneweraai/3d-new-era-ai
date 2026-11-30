@@ -500,6 +500,21 @@ pub(crate) fn quantity_rows(home: &Home) -> Vec<QuantityRow> {
 }
 
 /// Storey selector: pick, add, edit and delete levels.
+/// The most characters of a storey's name the closed selector shows. A name
+/// may be as long as anyone types it; past this the selector would take the
+/// room the tabs scroll in. The open list keeps the whole name.
+const LEVEL_NAME_SHOWN: usize = 20;
+
+/// `name` cut to [`LEVEL_NAME_SHOWN`] characters, an ellipsis marking the cut.
+fn short_name(name: &str) -> String {
+    if name.chars().count() <= LEVEL_NAME_SHOWN {
+        return name.to_owned();
+    }
+    let mut short: String = name.chars().take(LEVEL_NAME_SHOWN - 1).collect();
+    short.push('…');
+    short
+}
+
 fn levels(app: &mut NewEraApp, ui: &mut egui::Ui) {
     let (levels, current) = {
         let doc = app.document.read();
@@ -525,7 +540,7 @@ fn levels(app: &mut NewEraApp, ui: &mut egui::Ui) {
         .map_or_else(String::new, |l| l.name.clone());
     let mut select = None;
     egui::ComboBox::from_id_salt("level_select")
-        .selected_text(format!("{} {current_name}", icon::STACK))
+        .selected_text(format!("{} {}", icon::STACK, short_name(&current_name)))
         .show_ui(ui, |ui| {
             for level in levels.iter().rev() {
                 let label = format!(
@@ -581,6 +596,18 @@ mod tests {
     use newera_core::{Command, Document, Point2, Wall};
 
     use super::*;
+
+    #[test]
+    fn a_long_storey_name_is_cut_in_the_selector() {
+        assert_eq!(short_name("Térreo"), "Térreo");
+        let long = "W".repeat(256);
+        let shown = short_name(&long);
+        assert_eq!(shown.chars().count(), LEVEL_NAME_SHOWN);
+        assert!(shown.ends_with('…'));
+        // Cut on characters, not bytes: an accent never splits.
+        let accents = "é".repeat(30);
+        assert_eq!(short_name(&accents).chars().count(), LEVEL_NAME_SHOWN);
+    }
 
     #[test]
     fn stats_summarize_a_home() {
