@@ -41,10 +41,11 @@ All notable changes to this project are documented here. The format follows
   sets, by the same names.
 - Arquivo › Imprimir… (Ctrl+P): paper (A4, A3, Letter), orientation, the plan fitted or at
   1:50 or 1:100, and what goes in — the storey's plan, its furniture list as a table over as
-  many pages as it takes, the 3D view as on screen. The PDF goes to the system's printing
-  (`lp`/`lpr` through CUPS on Linux and macOS, the shell's print verb on Windows) or, without
-  one, opens in the PDF viewer; "Salvar PDF…" keeps it. In the browser it opens in a new tab
-  for the browser's print. A Sweet Home 3D file's page setup comes up as it was saved.
+  many pages as it takes, and on the desktop the 3D view as on screen (the browser editor
+  prints the plan and the list). The PDF goes to the system's printing (`lp`/`lpr` through
+  CUPS on Linux and macOS, the shell's print verb on Windows) or, without one, opens in the
+  PDF viewer; "Salvar PDF…" keeps it. In the browser it opens in a new tab for the browser's
+  print, or is downloaded when the browser keeps the tab from opening. A Sweet Home 3D file's page setup comes up as it was saved.
 - PDFs (printing and Arquivo › Exportar planta) set their text in Ubuntu Light, the window's
   own font, embedded as a Unicode font: Cyrillic names and headings and the ⅛ to ⅞ of
   imperial lengths print as written instead of as "?", and the text can be searched and

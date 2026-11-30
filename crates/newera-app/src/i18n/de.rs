@@ -1063,6 +1063,12 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         }
         "⚠ Falha ao imprimir: {}" => "⚠ Drucken fehlgeschlagen: {}",
         "Agrupar · Desagrupar" => "Gruppieren · Gruppierung aufheben",
+        "O navegador não abriu a aba nova: o PDF foi baixado; imprima de lá." => {
+            "Der Browser hat den neuen Tab nicht geöffnet: Das PDF wurde heruntergeladen; von dort drucken."
+        }
+        "⚠ Outra tarefa estava em andamento: o PDF não foi salvo. Tente de novo." => {
+            "⚠ Eine andere Aufgabe lief: Das PDF wurde nicht gespeichert. Bitte erneut versuchen."
+        }
         _ => return None,
     })
 }

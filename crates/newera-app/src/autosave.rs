@@ -291,7 +291,9 @@ mod desktop {
         /// Copies left by windows that are gone, newest first: the first is
         /// offered, the rest wait for the next launch.
         pub(crate) found: Vec<Orphan>,
-        /// The copy brought back, kept until the work in it is saved.
+        /// The copy brought back, kept until the work in it is saved — not
+        /// merely written over by this window's autosave, which may by then
+        /// hold another project loaded on top of it.
         pub(crate) restored: Option<Copy>,
     }
 
@@ -400,13 +402,7 @@ mod desktop {
         drop(doc);
         app.autosave.last = Instant::now();
         match write(&path, &snapshot) {
-            Ok(()) => {
-                app.autosave.revision = Some(revision);
-                // This copy holds everything the one brought back did.
-                if let Some(copy) = app.autosave.restored.take() {
-                    copy.remove();
-                }
-            }
+            Ok(()) => app.autosave.revision = Some(revision),
             Err(err) => {
                 tracing::warn!("autosave failed: {err}");
                 app.set_status(crate::i18n::fill("⚠ Não foi possível salvar: {}", &[&err]));
@@ -659,6 +655,30 @@ mod desktop {
                 .load(newera_core::Home::default());
             h.run_steps(2);
             assert!(json.exists(), "kept: the restored work was not saved");
+            // Work on the project loaded over it is autosaved on its own:
+            // that copy does not hold the restored work either.
+            {
+                let document = h.state().document.clone();
+                let mut doc = document.write();
+                let id = doc.new_wall_id();
+                doc.execute(Command::insert(Wall::new(
+                    id,
+                    newera_core::Point2::new(0.0, 0.0),
+                    newera_core::Point2::new(100.0, 0.0),
+                )))
+                .unwrap();
+            }
+            h.state_mut().autosave.last =
+                Instant::now().checked_sub(Duration::from_mins(10)).unwrap();
+            h.run_steps(2);
+            assert!(
+                h.state().autosave.revision.is_some(),
+                "the new work is copied"
+            );
+            assert!(
+                json.exists(),
+                "kept: an autosave of other work is not a save"
+            );
             h.state_mut().autosave.saved();
             assert!(!json.exists(), "saved: the copy goes");
             h.state_mut().autosave.close();

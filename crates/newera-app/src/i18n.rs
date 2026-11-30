@@ -3894,6 +3894,18 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Grouper · Dissocier",
             "Згрупувати · Розгрупувати",
         ],
+        "O navegador não abriu a aba nova: o PDF foi baixado; imprima de lá." => [
+            "The browser did not open the new tab: the PDF was downloaded; print it from there.",
+            "El navegador no abrió la pestaña nueva: el PDF se descargó; imprímalo desde allí.",
+            "Le navigateur n'a pas ouvert le nouvel onglet : le PDF a été téléchargé ; imprimez-le depuis là.",
+            "Браузер не відкрив нову вкладку: PDF завантажено; друкуйте звідти.",
+        ],
+        "⚠ Outra tarefa estava em andamento: o PDF não foi salvo. Tente de novo." => [
+            "⚠ Another task was running: the PDF was not saved. Try again.",
+            "⚠ Había otra tarea en curso: el PDF no se guardó. Inténtelo de nuevo.",
+            "⚠ Une autre tâche était en cours : le PDF n'a pas été enregistré. Réessayez.",
+            "⚠ Виконувалося інше завдання: PDF не збережено. Спробуйте ще раз.",
+        ],
         _ => return None,
     })
 }

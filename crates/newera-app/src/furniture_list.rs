@@ -373,7 +373,7 @@ fn save_csv(app: &mut NewEraApp, rows: &[FurnitureRow]) {
     #[cfg(target_arch = "wasm32")]
     match crate::files::save_bytes("CSV", "csv", &name, move || Ok(bytes)) {
         Ok(Some(path)) => {
-            app.set_status(crate::i18n::fill("Lista de móveis salva em {}", &[&path]))
+            app.set_status(crate::i18n::fill("Lista de móveis salva em {}", &[&path]));
         }
         Ok(None) => {}
         Err(err) => app.set_status(crate::i18n::fill("⚠ Não foi possível salvar: {}", &[&err])),

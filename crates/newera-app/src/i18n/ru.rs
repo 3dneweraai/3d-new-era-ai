@@ -1065,6 +1065,12 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         }
         "⚠ Falha ao imprimir: {}" => "⚠ Не удалось напечатать: {}",
         "Agrupar · Desagrupar" => "Сгруппировать · Разгруппировать",
+        "O navegador não abriu a aba nova: o PDF foi baixado; imprima de lá." => {
+            "Браузер не открыл новую вкладку: PDF скачан; печатайте оттуда."
+        }
+        "⚠ Outra tarefa estava em andamento: o PDF não foi salvo. Tente de novo." => {
+            "⚠ Выполнялась другая задача: PDF не сохранён. Попробуйте ещё раз."
+        }
         _ => return None,
     })
 }

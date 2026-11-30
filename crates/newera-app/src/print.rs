@@ -399,12 +399,19 @@ fn print(app: &mut NewEraApp, sheet: Sheet) {
 }
 
 /// In the browser the PDF opens in a tab of its own, for the browser's print.
+/// It takes the sheet as the desktop one does, which moves it to a thread.
 #[cfg(target_arch = "wasm32")]
+#[allow(clippy::needless_pass_by_value)]
 fn print(app: &mut NewEraApp, sheet: Sheet) {
     let name = format!("{}.pdf", file_stem(&sheet.home.name));
     let bytes = sheet.pdf();
     match crate::files::open_in_tab(&name, &bytes, "application/pdf") {
-        Ok(()) => app.set_status(crate::i18n::tr("O PDF abre numa aba nova; imprima de lá.")),
+        Ok(crate::files::Shown::Tab) => {
+            app.set_status(crate::i18n::tr("O PDF abre numa aba nova; imprima de lá."));
+        }
+        Ok(crate::files::Shown::Downloaded) => app.set_status(crate::i18n::tr(
+            "O navegador não abriu a aba nova: o PDF foi baixado; imprima de lá.",
+        )),
         Err(err) => app.set_status(crate::i18n::fill("⚠ Falha ao imprimir: {}", &[&err])),
     }
 }
@@ -423,9 +430,17 @@ fn save(app: &mut NewEraApp, sheet: Sheet) {
     {
         let dialog = crate::files::save_dialog("PDF", "pdf", &name);
         app.ask_file(dialog, move |app, path| {
-            let Some(mut path) = path.filter(|_| !crate::jobs::busy(app)) else {
+            let Some(mut path) = path else {
                 return;
             };
+            // Something else started while the dialog was open: say so
+            // rather than leave the choice with no PDF and no word.
+            if crate::jobs::busy(app) {
+                app.set_status(crate::i18n::tr(
+                    "⚠ Outra tarefa estava em andamento: o PDF não foi salvo. Tente de novo.",
+                ));
+                return;
+            }
             if path.extension().is_none() {
                 path.set_extension("pdf");
             }
@@ -494,11 +509,13 @@ fn print_file(
             "newera-print-{stem}-{}-{stamp}-{attempt}.pdf",
             std::process::id()
         ));
-        match std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-        {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        // Readable by its owner alone: a shared temporary folder is not a
+        // place to leave somebody's plan open to every account.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        match options.open(&path) {
             Ok(mut file) => {
                 file.write_all(bytes)?;
                 return Ok(path);
@@ -524,6 +541,28 @@ fn powershell_quoted(text: &str) -> String {
     }
     out.push('\'');
     out
+}
+
+/// Starts `program` without waiting for it to end; a thread of its own
+/// collects it when it does. False when it could not be started.
+#[cfg(not(any(target_arch = "wasm32", windows)))]
+fn launched(program: &str, args: &[&std::ffi::OsStr]) -> bool {
+    use std::process::{Command, Stdio};
+    match Command::new(program)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(mut child) => {
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+            true
+        }
+        Err(_) => false,
+    }
 }
 
 /// Where a print went.
@@ -592,7 +631,9 @@ fn spool(file: &std::path::Path) -> Result<Sent, String> {
         } else {
             "xdg-open"
         };
-        if ran(viewer, &[path]) {
+        // Started, not waited for: `xdg-open` can stay as long as the viewer
+        // it opened, and the print job would stay busy with it.
+        if launched(viewer, &[path]) {
             return Ok(Sent::Viewer);
         }
     }
@@ -710,6 +751,28 @@ mod tests {
             powershell_quoted("C:\\Users\\O'Neil\\Joana\u{2019}s.pdf"),
             "'C:\\Users\\O''Neil\\Joana\u{2019}\u{2019}s.pdf'"
         );
+    }
+
+    /// A print file is its owner's alone.
+    #[cfg(unix)]
+    #[test]
+    fn print_files_are_readable_by_their_owner_only() {
+        use std::os::unix::fs::PermissionsExt as _;
+        let file = print_file(&std::env::temp_dir(), "Privada", b"%PDF").unwrap();
+        let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+        let _ = std::fs::remove_file(&file);
+        assert_eq!(mode & 0o777, 0o600);
+    }
+
+    /// A viewer is started, not waited for: a program that runs on returns
+    /// at once, and one that does not exist says so.
+    #[cfg(all(unix, not(target_arch = "wasm32")))]
+    #[test]
+    fn the_viewer_is_not_waited_for() {
+        let started = std::time::Instant::now();
+        assert!(launched("sleep", &["3".as_ref()]));
+        assert!(started.elapsed() < std::time::Duration::from_secs(2));
+        assert!(!launched("newera-no-such-viewer", &[]));
     }
 
     /// File names keep letters and lose separators.

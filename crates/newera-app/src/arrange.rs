@@ -82,8 +82,12 @@ impl NewEraApp {
 
     /// The groups among the picked pieces.
     fn selected_groups(&self) -> Vec<FurnitureId> {
+        // Read before the document is locked here: `selected_pieces` locks
+        // it too, and a lock taken twice on one thread can wait forever on
+        // a writer queued between the two.
+        let pieces = self.selected_pieces();
         let doc = self.document.read();
-        self.selected_pieces()
+        pieces
             .into_iter()
             .filter(|id| {
                 doc.home()

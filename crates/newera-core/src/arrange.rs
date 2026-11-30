@@ -426,10 +426,12 @@ pub fn align_together(
     align(doc, ids, axis, edge, value)
 }
 
-/// Spaces pieces evenly between the two outermost ones along `axis`: the
-/// first and the last stay put, and the gaps between neighbours come out
-/// equal. Pieces are taken in the order they stand along the axis, so the
-/// order of the selection does not matter.
+/// Spaces pieces evenly along `axis`. Pieces are taken in the order of their
+/// centers, so the order of the selection does not matter; the first keeps
+/// its low edge and the last its high edge, and the gaps between neighbours
+/// come out equal. Where the pieces are longer together than that span the
+/// gaps come out negative and they overlap evenly — the two end pieces still
+/// stay where they are.
 ///
 /// # Errors
 /// Fewer than three pieces, or an id that is not a piece on this storey.
@@ -444,12 +446,15 @@ pub fn distribute_evenly(
             "distributing needs at least three pieces".into(),
         ));
     }
-    pieces.sort_by(|a, b| extent(a, axis).0.total_cmp(&extent(b, axis).0));
+    let center = |p: &Furniture| {
+        let (lo, hi) = extent(p, axis);
+        f64::midpoint(lo, hi)
+    };
+    pieces.sort_by(|a, b| center(a).total_cmp(&center(b)));
+    // The same two pieces anchor the run and end it: the first's low edge,
+    // the last's high one.
     let first = extent(&pieces[0], axis).0;
-    let last = pieces
-        .iter()
-        .map(|p| extent(p, axis).1)
-        .fold(f64::MIN, f64::max);
+    let last = extent(&pieces[pieces.len() - 1], axis).1;
     let sizes: f64 = pieces
         .iter()
         .map(|p| {
@@ -836,6 +841,34 @@ mod tests {
         assert!((x(0) - 400.0).abs() < 1e-9, "last stays");
         assert!((x(2) - (20.0 + 165.0 + 10.0)).abs() < 1e-9, "{}", x(2));
         assert!(distribute_evenly(&mut doc, &ids[..2], crate::measure::Axis::X).is_err());
+    }
+
+    /// Overlapping pieces keep both end pieces where they are: the first and
+    /// last by center, not by whichever edge reaches furthest.
+    #[test]
+    fn distributing_overlapping_pieces_keeps_the_end_pieces() {
+        let mut doc = Document::default();
+        let mut ids = Vec::new();
+        // Extents [0,10], [20,120] and [50,60]: centers 5, 70 and 55.
+        for (x, width) in [(5.0, 10.0), (70.0, 100.0), (55.0, 10.0)] {
+            let piece = Furniture {
+                id: doc.new_furniture_id(),
+                catalog: "box".into(),
+                position: Point2::new(x, 0.0),
+                width,
+                depth: 20.0,
+                height: 10.0,
+                ..Furniture::default()
+            };
+            ids.push(piece.id);
+            doc.execute(Command::insert(piece)).unwrap();
+        }
+        distribute_evenly(&mut doc, &ids, crate::measure::Axis::X).unwrap();
+        let x = |i: usize| doc.home().piece(ids[i]).unwrap().position.x;
+        assert!((x(0) - 5.0).abs() < 1e-9, "first by center stays");
+        assert!((x(1) - 70.0).abs() < 1e-9, "last by center stays");
+        // 0..120 holds 120 of pieces: no gap, the small one between them.
+        assert!((x(2) - 15.0).abs() < 1e-9, "{}", x(2));
     }
 
     /// Pieces on two storeys are not lined up or grouped together: that
