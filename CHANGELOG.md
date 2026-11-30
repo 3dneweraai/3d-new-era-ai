@@ -52,7 +52,7 @@ All notable changes to this project are documented here. The format follows
   void to the storey above takes no film and gets profile round it; a pipe gets a bypass only
   if it goes through the film. Parts of a room a band of film crosses apart, like the arms of
   a U, are panels of their own; a last band too narrow to weld shares the width with the one
-  before it, and film goes only where the slab is known. The editor saves the shopping list as CSV.
+  before it when both halves still fit the film, and film goes only where the slab is known. The editor saves the shopping list as CSV.
 - Tiles: `quantities` with `what=tiles` and the "Pisos e azulejos" tab of "Quantitativos…"
   count the floor and wall tiles of the rooms. Each surface is laid as a grid with its joints,
   straight, in a running bond or on the diagonal, squared to the room's longest wall and
