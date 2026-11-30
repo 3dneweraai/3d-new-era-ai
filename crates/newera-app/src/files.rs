@@ -282,7 +282,7 @@ pub(crate) fn save_bytes(
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(crate) use web::{pick, take_picked};
+pub(crate) use web::{open_in_tab, pick, take_picked};
 
 #[cfg(target_arch = "wasm32")]
 mod web {
@@ -325,6 +325,29 @@ mod web {
     /// Files picked since the last call.
     pub(crate) fn take_picked() -> Vec<Picked> {
         PICKED.with(|p| std::mem::take(&mut *p.borrow_mut()))
+    }
+
+    /// Opens `bytes` of `mime` in a tab of their own — a PDF, for the
+    /// browser's print — or downloads them as `name` when the browser keeps
+    /// the tab from opening.
+    pub(crate) fn open_in_tab(name: &str, bytes: &[u8], mime: &str) -> Result<(), String> {
+        let fail = |e: wasm_bindgen::JsValue| format!("{e:?}");
+        let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
+        let options = web_sys::BlobPropertyBag::new();
+        options.set_type(mime);
+        let blob = web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &options)
+            .map_err(fail)?;
+        let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(fail)?;
+        let window = web_sys::window().ok_or("no window")?;
+        // The tab reads the blob while it opens: the address is not taken
+        // back, or the tab would find nothing there.
+        match window.open_with_url_and_target(&url, "_blank") {
+            Ok(Some(_)) => Ok(()),
+            _ => {
+                web_sys::Url::revoke_object_url(&url).map_err(fail)?;
+                download(name, bytes)
+            }
+        }
     }
 
     /// Hands `bytes` to the browser as a download named `name`.
