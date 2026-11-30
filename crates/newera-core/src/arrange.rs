@@ -450,7 +450,9 @@ pub fn distribute_evenly(
         let (lo, hi) = extent(p, axis);
         f64::midpoint(lo, hi)
     };
-    pieces.sort_by(|a, b| center(a).total_cmp(&center(b)));
+    // Pieces centered alike go by id: the order never comes from the
+    // selection.
+    pieces.sort_by(|a, b| center(a).total_cmp(&center(b)).then(a.id.cmp(&b.id)));
     // The same two pieces anchor the run and end it: the first's low edge,
     // the last's high one.
     let first = extent(&pieces[0], axis).0;
@@ -869,6 +871,36 @@ mod tests {
         assert!((x(1) - 70.0).abs() < 1e-9, "last by center stays");
         // 0..120 holds 120 of pieces: no gap, the small one between them.
         assert!((x(2) - 15.0).abs() < 1e-9, "{}", x(2));
+    }
+
+    /// Pieces sharing a center come out the same whichever order they were
+    /// picked in.
+    #[test]
+    fn distributing_ignores_the_order_of_pieces_centered_alike() {
+        let run = |order: [usize; 3]| {
+            let mut doc = Document::default();
+            let mut ids = Vec::new();
+            for (x, width) in [(0.0, 20.0), (0.0, 40.0), (100.0, 20.0)] {
+                let piece = Furniture {
+                    id: doc.new_furniture_id(),
+                    catalog: "box".into(),
+                    position: Point2::new(x, 0.0),
+                    width,
+                    depth: 20.0,
+                    height: 10.0,
+                    ..Furniture::default()
+                };
+                ids.push(piece.id);
+                doc.execute(Command::insert(piece)).unwrap();
+            }
+            let picked: Vec<FurnitureId> = order.iter().map(|&i| ids[i]).collect();
+            distribute_evenly(&mut doc, &picked, crate::measure::Axis::X).unwrap();
+            ids.iter()
+                .map(|id| doc.home().piece(*id).unwrap().position.x)
+                .collect::<Vec<f64>>()
+        };
+        assert_eq!(run([0, 1, 2]), run([1, 0, 2]));
+        assert_eq!(run([0, 1, 2]), run([2, 1, 0]));
     }
 
     /// Pieces on two storeys are not lined up or grouped together: that

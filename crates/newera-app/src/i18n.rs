@@ -3876,12 +3876,14 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Liste des meubles enregistrée dans {}",
             "Список меблів збережено в {}",
         ],
-        "Sem impressora pelo sistema: o PDF abriu no visualizador ({})" => [
-            "No system printer: the PDF opened in the viewer ({})",
-            "Sin impresora del sistema: el PDF se abrió en el visor ({})",
-            "Pas d'imprimante système : le PDF s'est ouvert dans la visionneuse ({})",
-            "Немає системного принтера: PDF відкрито в переглядачі ({})",
-        ],
+        "Sem impressora pelo sistema: o PDF foi entregue ao visualizador de PDF; se ele não abrir, abra o arquivo {}" => {
+            [
+                "No system printer: the PDF was handed to the PDF viewer; if it does not open, open the file {}",
+                "Sin impresora del sistema: el PDF se entregó al visor de PDF; si no se abre, abra el archivo {}",
+                "Pas d'imprimante système : le PDF a été confié à la visionneuse de PDF ; s'il ne s'ouvre pas, ouvrez le fichier {}",
+                "Немає системного принтера: PDF передано переглядачу PDF; якщо він не відкриється, відкрийте файл {}",
+            ]
+        }
         "⚠ Falha ao imprimir: {}" => [
             "⚠ Printing failed: {}",
             "⚠ Error al imprimir: {}",

@@ -1060,8 +1060,8 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "A cada {} min" => "Каждые {} мин",
         "Salvo automaticamente há {} min." => "Автоматически сохранено {} мин назад.",
         "Lista de móveis salva em {}" => "Список мебели сохранён в {}",
-        "Sem impressora pelo sistema: o PDF abriu no visualizador ({})" => {
-            "Нет системного принтера: PDF открыт в программе просмотра ({})"
+        "Sem impressora pelo sistema: o PDF foi entregue ao visualizador de PDF; se ele não abrir, abra o arquivo {}" => {
+            "Нет системного принтера: PDF передан программе просмотра PDF; если он не откроется, откройте файл {}"
         }
         "⚠ Falha ao imprimir: {}" => "⚠ Не удалось напечатать: {}",
         "Agrupar · Desagrupar" => "Сгруппировать · Разгруппировать",

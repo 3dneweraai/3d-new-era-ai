@@ -1058,8 +1058,8 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "A cada {} min" => "Alle {} Min.",
         "Salvo automaticamente há {} min." => "Vor {} Min. automatisch gespeichert.",
         "Lista de móveis salva em {}" => "Möbelliste gespeichert unter {}",
-        "Sem impressora pelo sistema: o PDF abriu no visualizador ({})" => {
-            "Kein Systemdrucker: Das PDF wurde im Betrachter geöffnet ({})"
+        "Sem impressora pelo sistema: o PDF foi entregue ao visualizador de PDF; se ele não abrir, abra o arquivo {}" => {
+            "Kein Systemdrucker: Das PDF wurde an den PDF-Betrachter übergeben; öffnet es sich nicht, die Datei {} öffnen"
         }
         "⚠ Falha ao imprimir: {}" => "⚠ Drucken fehlgeschlagen: {}",
         "Agrupar · Desagrupar" => "Gruppieren · Gruppierung aufheben",

@@ -386,13 +386,17 @@ fn print(app: &mut NewEraApp, sheet: Sheet) {
             let sent = written
                 .map_err(|e| e.to_string())
                 .and_then(|file| spool(&file));
-            Box::new(move |app: &mut NewEraApp| match sent {
+            Box::new(move |app: &mut NewEraApp| {
+                match sent {
                 Ok(Sent::Printer) => app.set_status(crate::i18n::tr("Enviado para a impressora.")),
-                Ok(Sent::Viewer) => app.set_status(crate::i18n::fill(
-                    "Sem impressora pelo sistema: o PDF abriu no visualizador ({})",
+                // Handed over, not known to be open: the viewer is not waited
+            // for, so the file's place is said too, to open it by hand.
+            Ok(Sent::Viewer) => app.set_status(crate::i18n::fill(
+                    "Sem impressora pelo sistema: o PDF foi entregue ao visualizador de PDF; se ele não abrir, abra o arquivo {}",
                     &[&file.display()],
                 )),
                 Err(err) => app.set_status(crate::i18n::fill("⚠ Falha ao imprimir: {}", &[&err])),
+            }
             })
         },
     );
@@ -571,7 +575,8 @@ fn launched(program: &str, args: &[&std::ffi::OsStr]) -> bool {
 enum Sent {
     /// To the system's print queue.
     Printer,
-    /// Into the system's PDF viewer, to be printed from there.
+    /// Handed to the system's PDF viewer, to be printed from there; whether
+    /// it opened is not waited for.
     Viewer,
 }
 
