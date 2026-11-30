@@ -52,13 +52,14 @@ All notable changes to this project are documented here. The format follows
   void to the storey above takes no film and gets profile round it; a pipe gets a bypass only
   if it goes through the film. Parts of a room a band of film crosses apart, like the arms of
   a U, are panels of their own; a last band too narrow to weld shares the width with the one
-  before it, and film goes only where the slab is known. The editor saves the shopping list as CSV.
+  before it when both halves still fit the film, and film goes only where the slab is known. The editor saves the shopping list as CSV.
 - Tiles: `quantities` with `what=tiles` and the "Pisos e azulejos" tab of "Quantitativos…"
   count the floor and wall tiles of the rooms. Each surface is laid as a grid with its joints,
   straight, in a running bond or on the diagonal, squared to the room's longest wall and
   started from the centre or a corner, whichever takes fewer tiles; every cell the surface
   fills is a whole tile and every other one a piece, cut from what earlier cuts left when it
-  fits (two diagonal edge triangles from one tile, when each lies within half of it). Walls are tiled by what the room is: wet
+  fits (two diagonal edge triangles from one tile, when each lies within half of it clear of the
+  saw's cut). Walls are tiled by what the room is: wet
   rooms floor to ceiling, kitchens on the splashback between counter and wall cabinets (each
   stretch of counter up to the cabinet over it, 60 cm where there is none). No
   floor tiles under a bathtub or the parts of fitted joinery standing on the floor or over a
