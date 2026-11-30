@@ -8,6 +8,7 @@ mod ai;
 mod ai_web;
 mod app;
 mod cabinets;
+mod camera_control;
 mod cutlist;
 mod dialogs;
 mod ergonomics;
@@ -22,6 +23,7 @@ mod jobs;
 mod library;
 mod panels;
 mod photo;
+mod preferences;
 #[cfg(target_arch = "wasm32")]
 mod recovery_web;
 mod render_job;

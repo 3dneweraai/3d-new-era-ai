@@ -13,8 +13,11 @@
 //! ceiling hangs below the slab by at least what the profile needs, more
 //! where recessed lights have to fit above the film.
 
-use geo::{Area, BooleanOps, BoundingRect, Contains, LineString, Polygon};
-use newera_core::{Furniture, FurnitureId, Home, Point2, Room, RoomId, room_ceiling};
+use geo::{Area, BooleanOps, BoundingRect, Contains, LineString, MultiPolygon, Polygon};
+use newera_core::{
+    CeilingTriangle, Furniture, FurnitureId, Home, Point2, Room, RoomId, room_ceiling, stair_holes,
+    to_polygon,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -182,13 +185,19 @@ pub fn ceilings(
     let mut out = Vec::new();
     let mut sides: Vec<(RoomId, f64)> = Vec::new();
     let mut fasteners = 0;
+    let mut seen: Vec<RoomId> = Vec::new();
     for id in rooms {
+        // A room named twice is counted once.
+        if seen.contains(id) {
+            continue;
+        }
+        seen.push(*id);
         let room = home
             .rooms
             .iter()
             .find(|r| r.id == *id)
             .ok_or(EstimateError::NoRoom(*id))?;
-        let shapes = inner_outline(home, room);
+        let shapes = under_slab(home, room);
         let rings: Vec<(Vec<Point2>, bool)> = shapes
             .iter()
             .flat_map(|p| {
@@ -212,15 +221,26 @@ pub fn ceilings(
             }
         }
         let plan: f64 = shapes.iter().map(Area::unsigned_area).sum();
-        let (angle, panels, seams) = layout(&shapes, spec.film_width);
-        let flat_film: f64 = panels.iter().map(|p| p.width * p.length).sum();
-        let (slope, low, sloping) = slab(home, room);
-        let (fixtures, pipes, deepest) = on_ceiling(home, room, &shapes, low);
+        let tris = room_ceiling(home, room);
+        let (slope, low, sloping) = slab(home, room, &tris);
+        let (angle, panels, seams) = layout(&shapes, spec.film_width, &gradients(&tris));
+        let film: f64 = panels.iter().map(|p| p.width * p.length).sum();
+        let at = |p: Point2| slab_at(&tris, p).unwrap_or(low);
+        let (fixtures, pipes, deepest) = on_ceiling(home, room, &shapes, &at);
         let (drop, drop_for) = if deepest > spec.drop {
             (deepest, "recessed light")
         } else {
             (spec.drop, "profile")
         };
+        // A pipe needs a bypass only where it goes through the film.
+        let pipes = pipes
+            .into_iter()
+            .filter(|(_, p, (lo, hi))| {
+                let film = at(*p) - drop;
+                *lo < film && *hi > film
+            })
+            .map(|(id, ..)| id)
+            .collect();
         out.push(RoomCeiling {
             room: room.id,
             area: round2(plan * slope / 10_000.0),
@@ -229,7 +249,7 @@ pub fn ceilings(
             outside_corners,
             angle: (angle * 10.0).round() / 10.0,
             panels,
-            film: round2(flat_film * slope / 10_000.0),
+            film: round2(film / 10_000.0),
             seams: round2(seams / 100.0),
             fixtures,
             pipes,
@@ -260,6 +280,80 @@ pub fn ceilings(
 /// Rounded to the hundredth.
 fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
+}
+
+/// The room's outline inside its walls, less the void of a stair climbing
+/// through its ceiling to the storey above, as the 3D ceiling cuts it.
+fn under_slab(home: &Home, room: &Room) -> Vec<Polygon<f64>> {
+    let shapes = inner_outline(home, room);
+    let floor = home.elevation_of(home.resolve_level(room.level));
+    let Some(above) = home
+        .sorted_levels()
+        .into_iter()
+        .find(|l| !l.is_reference() && l.elevation > floor + 1.0)
+        .map(|l| l.id)
+    else {
+        return shapes;
+    };
+    let voids = stair_holes(home, Some(above));
+    if voids.is_empty() {
+        return shapes;
+    }
+    let mut left = MultiPolygon::new(shapes);
+    for void in &voids {
+        left = left.difference(&to_polygon(void));
+    }
+    left.0
+        .into_iter()
+        .filter(|p| p.unsigned_area() > 1.0)
+        .collect()
+}
+
+/// Plan area and slope (rise per cm along x and along y) of each triangle
+/// of the slab.
+fn gradients(tris: &[CeilingTriangle]) -> Vec<(f64, f64, f64)> {
+    tris.iter()
+        .filter_map(|t| {
+            let [a, b, c] = t.points;
+            let [ha, hb, hc] = t.heights;
+            let u = (b.x - a.x, b.y - a.y, hb - ha);
+            let v = (c.x - a.x, c.y - a.y, hc - ha);
+            let n = (
+                u.1 * v.2 - u.2 * v.1,
+                u.2 * v.0 - u.0 * v.2,
+                u.0 * v.1 - u.1 * v.0,
+            );
+            (n.2.abs() > 1e-9).then(|| (n.2.abs() / 2.0, -n.0 / n.2, -n.1 / n.2))
+        })
+        .collect()
+}
+
+/// How much longer a run in the plan direction `angle` (degrees) is on the
+/// slab: 1 on a flat one, averaged over the slab's planes by their area.
+fn stretch(gradients: &[(f64, f64, f64)], angle: f64) -> f64 {
+    let (s, c) = angle.to_radians().sin_cos();
+    let (weight, sum) = gradients
+        .iter()
+        .fold((0.0, 0.0), |(weight, sum), &(area, gx, gy)| {
+            (
+                weight + area,
+                sum + area * (1.0 + (gx * c + gy * s).powi(2)).sqrt(),
+            )
+        });
+    if weight > 0.0 { sum / weight } else { 1.0 }
+}
+
+/// Height of the slab above `p`, cm, from the triangle under it.
+fn slab_at(tris: &[CeilingTriangle], p: Point2) -> Option<f64> {
+    tris.iter()
+        .find(|t| {
+            let [a, b, c] = t.points;
+            let side = |x: Point2, y: Point2| (y.x - x.x) * (p.y - x.y) - (y.y - x.y) * (p.x - x.x);
+            let (d0, d1, d2) = (side(a, b), side(b, c), side(c, a));
+            let tol = 1e-6;
+            (d0 >= -tol && d1 >= -tol && d2 >= -tol) || (d0 <= tol && d1 <= tol && d2 <= tol)
+        })
+        .map(|t| t.height_at(p))
 }
 
 /// A ring's points, the closing one dropped and straight runs joined.
@@ -300,9 +394,14 @@ fn corners(pts: &[Point2], hole: bool) -> (usize, usize) {
 }
 
 /// The panels: along each of the room's wall directions in turn, the one
-/// with the fewest panels, then the least film, then the shortest seams.
-/// Gives the angle, the panels and the seams' length, cm.
-fn layout(shapes: &[Polygon<f64>], film_width: f64) -> (f64, Vec<Panel>, f64) {
+/// with the fewest panels, then the least film, then the shortest seams,
+/// all measured on the slab. Gives the angle, the panels and the seams'
+/// length, cm.
+fn layout(
+    shapes: &[Polygon<f64>],
+    film_width: f64,
+    gradients: &[(f64, f64, f64)],
+) -> (f64, Vec<Panel>, f64) {
     let mut directions: Vec<f64> = Vec::new();
     for poly in shapes {
         for w in poly.exterior().0.windows(2) {
@@ -325,8 +424,18 @@ fn layout(shapes: &[Polygon<f64>], film_width: f64) -> (f64, Vec<Panel>, f64) {
     directions
         .into_iter()
         .map(|angle| {
-            let (panels, seams) = panels_along(shapes, angle, film_width);
-            (angle, panels, seams)
+            // On a slope the film spans less of the plan than its width.
+            let along = stretch(gradients, angle);
+            let across = stretch(gradients, angle + 90.0);
+            let (panels, seams) = panels_along(shapes, angle, film_width / across);
+            let panels: Vec<Panel> = panels
+                .into_iter()
+                .map(|p| Panel {
+                    width: (p.width * across).min(film_width),
+                    length: p.length * along,
+                })
+                .collect();
+            (angle, panels, seams * along)
         })
         .min_by(|a, b| {
             let film = |p: &[Panel]| p.iter().map(|x| x.width * x.length).sum::<f64>();
@@ -339,7 +448,8 @@ fn layout(shapes: &[Polygon<f64>], film_width: f64) -> (f64, Vec<Panel>, f64) {
 }
 
 /// Panels running at `angle`, each a band one roll wide across the room,
-/// as long as the room is within the band; and the seams between them.
+/// as long as the room is within the band; and the seams between them. In
+/// plan, cm, unrounded: what is cut is measured, not what is shown.
 fn panels_along(shapes: &[Polygon<f64>], angle: f64, film_width: f64) -> (Vec<Panel>, f64) {
     let (s, c) = angle.to_radians().sin_cos();
     // Frame: a along the panels, b across.
@@ -402,8 +512,8 @@ fn panels_along(shapes: &[Polygon<f64>], angle: f64, film_width: f64) -> (Vec<Pa
             let length = length_in(b, top);
             if length > 0.5 {
                 panels.push(Panel {
-                    width: (top - b).round(),
-                    length: length.round(),
+                    width: top - b,
+                    length,
                 });
             }
             if top < b1 - 0.5 {
@@ -417,19 +527,18 @@ fn panels_along(shapes: &[Polygon<f64>], angle: f64, film_width: f64) -> (Vec<Pa
 
 /// How much the slab slopes (surface over plan), its lowest height over the
 /// room and whether it slopes at all.
-fn slab(home: &Home, room: &Room) -> (f64, f64, bool) {
+fn slab(home: &Home, room: &Room, tris: &[CeilingTriangle]) -> (f64, f64, bool) {
     let fallback = home
         .resolve_level(room.level)
         .and_then(|id| home.level(id))
         .map_or(home.wall_height, |l| l.height);
-    let tris = room_ceiling(home, room);
     if tris.is_empty() {
         return (1.0, fallback, false);
     }
     let (mut plan, mut surface) = (0.0, 0.0);
     let mut low = f64::MAX;
     let mut high = f64::MIN;
-    for t in &tris {
+    for t in tris {
         let p: Vec<[f64; 3]> = (0..3)
             .map(|i| [t.points[i].x, t.points[i].y, t.heights[i]])
             .collect();
@@ -451,14 +560,16 @@ fn slab(home: &Home, room: &Room) -> (f64, f64, bool) {
     (slope, low, high - low > 1.0)
 }
 
-/// The lights and pipes on the ceiling of the room, and the room the
-/// deepest recessed light needs above the film, cm.
+/// The lights on the ceiling of the room, the pipes in it with where they
+/// stand and the heights they span, and the room the deepest recessed light
+/// needs above the film, cm. `slab` gives the slab's height at a point.
+#[allow(clippy::type_complexity)]
 fn on_ceiling(
     home: &Home,
     room: &Room,
     shapes: &[Polygon<f64>],
-    ceiling: f64,
-) -> (Vec<Fixture>, Vec<FurnitureId>, f64) {
+    slab: &dyn Fn(Point2) -> f64,
+) -> (Vec<Fixture>, Vec<(FurnitureId, Point2, (f64, f64))>, f64) {
     let view = home.level_view(room.level);
     let inside = |p: Point2| {
         shapes
@@ -474,10 +585,10 @@ fn on_ceiling(
                 continue;
             }
             if piece.catalog == "vent-pipe" {
-                pipes.push(piece.id);
+                pipes.push((piece.id, piece.position, piece.height_range()));
                 continue;
             }
-            let Some((platform, depth)) = platform(piece, ceiling) else {
+            let Some((platform, depth)) = platform(piece, slab(piece.position)) else {
                 continue;
             };
             deepest = deepest.max(depth);
@@ -536,7 +647,8 @@ fn cut_bars(sides: &[(RoomId, f64)], bar: f64) -> (Vec<BarPiece>, usize) {
             bars += 1;
         }
         let left = len - whole as f64 * bar;
-        if left > 0.5 {
+        // Even a few millimetres over a bar take a piece of another one.
+        if left > 1e-3 {
             rest.push((room, left));
         }
     }
@@ -676,8 +788,11 @@ mod tests {
             .push(light(21, "downlight", 300.0, [10.0, 10.0, 3.0], 267.0));
         home.furniture
             .push(light(22, "pendant", 200.0, [35.0, 35.0, 90.0], 180.0));
+        // One pipe rises to the slab, the other stops at the skirting.
         home.furniture
-            .push(light(23, "vent-pipe", 380.0, [10.0, 10.0, 10.0], 0.0));
+            .push(light(23, "vent-pipe", 380.0, [10.0, 10.0, 270.0], 0.0));
+        home.furniture
+            .push(light(25, "vent-pipe", 30.0, [10.0, 10.0, 10.0], 0.0));
         home.furniture
             .push(light(24, "sofa-3", 200.0, [200.0, 90.0, 80.0], 0.0));
         let r = count(&home).rooms.remove(0);
@@ -689,7 +804,7 @@ mod tests {
         assert_eq!(rings, 2);
         assert!(r.fixtures.iter().any(|f| f.platform == Platform::Hook));
         assert_eq!(r.fixtures.len(), 3, "the sofa is not on the ceiling");
-        assert_eq!(r.pipes, [FurnitureId(23)]);
+        assert_eq!(r.pipes, [FurnitureId(23)], "only the pipe through the film");
         assert_eq!((r.drop, r.drop_for), (SPOT_DEPTH, "recessed light"));
         assert_eq!(r.height, 263.0);
     }
@@ -730,6 +845,136 @@ mod tests {
     }
 
     /// Outdoor rooms get no ceiling by default; a film too narrow is refused.
+    #[test]
+    fn a_room_named_twice_is_counted_once() {
+        let home = room(400.0, 300.0);
+        let est = ceilings(&home, &[RoomId(10), RoomId(10)], &StretchCeiling::default()).unwrap();
+        assert_eq!(est.rooms.len(), 1);
+        assert_eq!((est.area, est.bars), (12.0, 6));
+    }
+
+    #[test]
+    fn a_stair_to_the_storey_above_leaves_its_void_open() {
+        use newera_core::{Level, LevelId};
+        let mut home = room(400.0, 300.0);
+        home.levels = vec![
+            Level {
+                id: LevelId(1),
+                elevation: 0.0,
+                height: 270.0,
+                ..Default::default()
+            },
+            Level {
+                id: LevelId(2),
+                elevation: 282.0,
+                height: 270.0,
+                ..Default::default()
+            },
+        ];
+        // 100 × 200 inside the 400 × 300 room (inside x 7.5..407.5).
+        home.furniture.push(Furniture {
+            id: FurnitureId(30),
+            catalog: "stairs".into(),
+            name: "Escada".into(),
+            position: Point2::new(300.0, 157.5),
+            width: 100.0,
+            depth: 200.0,
+            height: 282.0,
+            ..Furniture::default()
+        });
+        let r = count(&home).rooms.remove(0);
+        assert!((r.area - 10.0).abs() < 0.01, "{}", r.area);
+        assert!(r.film < 12.0 + 1e-9);
+        // The profile runs round the void too.
+        assert!((r.perimeter - 20.0).abs() < 0.01, "{}", r.perimeter);
+    }
+
+    /// The room of [`room`] with its slab rising from 270 cm over the wall at
+    /// y = 0 to 270 + `rise` over the wall at the far side.
+    fn sloping(w: f64, d: f64, rise: f64) -> Home {
+        let mut home = room(w, d);
+        let high = 270.0 + rise;
+        home.walls[1].height_at_end = Some(high);
+        home.walls[2].height = high;
+        home.walls[3].height = high;
+        home.walls[3].height_at_end = Some(270.0);
+        home.rooms[0].ceiling_flat = false;
+        home
+    }
+
+    #[test]
+    fn panels_are_measured_on_the_slope() {
+        // 300 cm across in plan is about 370 on the slab: no 3.2 m panel
+        // spans it, so two are welded whichever way they run.
+        let r = count(&sloping(400.0, 300.0, 225.0)).rooms.remove(0);
+        assert!(r.sloping);
+        assert_eq!(r.panels.len(), 2, "{:?}", r.panels);
+        assert!(r.panels.iter().all(|p| p.width <= 320.0 + 1e-6));
+        assert!(r.seams > 0.0);
+        assert!(r.film + 1e-9 >= r.area, "{} < {}", r.film, r.area);
+        // Flat, the same room is one seamless panel.
+        assert_eq!(count(&room(400.0, 300.0)).rooms[0].panels.len(), 1);
+    }
+
+    #[test]
+    fn a_light_is_on_the_ceiling_by_the_slab_above_it() {
+        let mut home = sloping(400.0, 300.0, 120.0);
+        let lamp = |id: u64, y: f64, elevation: f64| Furniture {
+            id: FurnitureId(id),
+            catalog: "wall-lamp".into(),
+            name: "Arandela".into(),
+            position: Point2::new(200.0, y),
+            width: 20.0,
+            depth: 15.0,
+            height: 20.0,
+            elevation,
+            light: Some(
+                serde_json::from_value(serde_json::json!({"power": 1.0, "sources": []})).unwrap(),
+            ),
+            ..Furniture::default()
+        };
+        // The slab is about 274 over the first lamp and 381 over the
+        // second: both tops are within 15 cm of the room's lowest slab, only
+        // the first of the slab above it.
+        home.furniture.push(lamp(40, 12.0, 255.0));
+        home.furniture.push(lamp(41, 300.0, 250.0));
+        let r = count(&home).rooms.remove(0);
+        let ids: Vec<FurnitureId> = r.fixtures.iter().map(|f| f.id).collect();
+        assert_eq!(
+            ids,
+            [FurnitureId(40)],
+            "a wall lamp under the high side is no hook"
+        );
+    }
+
+    #[test]
+    fn panels_keep_their_measured_size() {
+        let spec = StretchCeiling {
+            film_width: 320.6,
+            ..StretchCeiling::default()
+        };
+        let r = ceilings(&room(700.0, 320.6), &[RoomId(10)], &spec)
+            .unwrap()
+            .rooms
+            .remove(0);
+        assert_eq!(r.panels.len(), 1);
+        let p = &r.panels[0];
+        assert!(p.width <= 320.6 + 1e-9 && p.width > 320.59, "{p:?}");
+        assert!((p.length - 700.0).abs() < 1e-6, "{p:?}");
+    }
+
+    #[test]
+    fn a_few_millimetres_over_a_bar_take_another_piece() {
+        // Four sides of 250.4: four whole bars and four 4 mm ends, from a
+        // fifth; sides of exactly 250 take a bar each.
+        let est = count(&room(250.4, 250.4));
+        assert_eq!((est.bars, est.bars_at_least), (5, 5));
+        let total: f64 = est.pieces.iter().map(|p| p.length).sum();
+        assert!((total - 1001.6).abs() < 0.5, "{total}");
+        let est = count(&room(250.0, 250.0));
+        assert_eq!((est.bars, est.bars_at_least), (4, 4));
+    }
+
     #[test]
     fn outdoor_rooms_get_none_and_nonsense_is_refused() {
         assert!(!usually_ceiled(&Room::new(RoomId(1), "Quintal", vec![])));

@@ -29,9 +29,9 @@ pub(crate) struct WallpaperTab {
     pub(crate) pattern: Match,
     /// The pattern's repeat, kept while the paper has none, cm.
     pub(crate) repeat: f64,
-    /// Rooms counted; `None` until the user picks, for the rooms usually
-    /// papered.
-    pub(crate) rooms: Option<Vec<RoomId>>,
+    /// The rooms the user ticked or unticked, on any storey; a room never
+    /// touched is counted if it is usually papered.
+    pub(crate) picked: Vec<(RoomId, bool)>,
     read: Option<Cached>,
 }
 
@@ -52,7 +52,7 @@ impl WallpaperTab {
             spec: Wallpaper::local(home),
             pattern: Match::Free,
             repeat: 53.0,
-            rooms: None,
+            picked: Vec::new(),
             read: None,
         }
     }
@@ -80,10 +80,11 @@ impl WallpaperTab {
             .iter()
             .filter(|r| home.resolve_level(r.level) == shown)
             .map(|r| {
-                let counted = match &self.rooms {
-                    Some(ids) => ids.contains(&r.id),
-                    None => newera_quantities::usually_papered(r),
-                };
+                let counted = self
+                    .picked
+                    .iter()
+                    .find(|p| p.0 == r.id)
+                    .map_or_else(|| newera_quantities::usually_papered(r), |p| p.1);
                 (r.id, r.name.clone(), counted)
             })
             .collect()
@@ -163,9 +164,12 @@ pub(crate) fn body(app: &NewEraApp, ui: &mut egui::Ui, window: &mut WallpaperTab
             ui.colored_label(egui::Color32::from_rgb(200, 60, 50), format!("⚠ {err}"));
         }
         Ok(est) if est.faces.is_empty() => {
-            ui.weak(crate::i18n::tr(
-                "Nenhuma parede para revestir: marque os cômodos acima.",
-            ));
+            skipped_walls(ui, &est, &names);
+            if est.skipped.is_empty() {
+                ui.weak(crate::i18n::tr(
+                    "Nenhuma parede para revestir: marque os cômodos acima.",
+                ));
+            }
         }
         Ok(est) => {
             result(ui, &est, &names, &compass);
@@ -208,13 +212,11 @@ fn room_choices(ui: &mut egui::Ui, window: &mut WallpaperTab, rooms: &[(RoomId, 
                 name.clone()
             };
             if ui.checkbox(&mut on, label).changed() {
-                let mut chosen: Vec<RoomId> = rooms
-                    .iter()
-                    .filter(|r| if r.0 == *id { on } else { r.2 })
-                    .map(|r| r.0)
-                    .collect();
-                chosen.sort();
-                window.rooms = Some(chosen);
+                if let Some(p) = window.picked.iter_mut().find(|p| p.0 == *id) {
+                    p.1 = on;
+                } else {
+                    window.picked.push((*id, on));
+                }
             }
         }
     });
@@ -286,12 +288,7 @@ fn result(
 ) {
     let side =
         |face: usize| wall_name(newera_quantities::bearing(est.faces[face].outward, compass));
-    let name = |id: RoomId| {
-        names
-            .iter()
-            .find(|n| n.0 == id)
-            .map_or_else(|| id.to_string(), |n| n.1.clone())
-    };
+    let name = |id: RoomId| room_name(names, id);
     ui.label(
         RichText::new(crate::i18n::count_of("{} rolo|{} rolos", est.rolls as u64))
             .heading()
@@ -310,18 +307,7 @@ fn result(
             )],
         ));
     }
-    for s in &est.skipped {
-        ui.colored_label(
-            egui::Color32::from_rgb(200, 140, 40),
-            format!(
-                "⚠ {}",
-                crate::i18n::fill(
-                    "Parede curva não medida: {} em {}",
-                    &[&s.wall, &name(s.room)]
-                )
-            ),
-        );
-    }
+    skipped_walls(ui, est, names);
     egui::ScrollArea::vertical()
         .max_height(360.0)
         .show(ui, |ui| {
@@ -378,6 +364,30 @@ fn result(
     ui.weak(crate::i18n::tr(
         "Portas, janelas e marcenaria descontadas; os pedaços acima e abaixo das janelas saem das sobras dos rolos.",
     ));
+}
+
+/// A room's name, or its id when it has none here.
+fn room_name(names: &[(RoomId, String)], id: RoomId) -> String {
+    names
+        .iter()
+        .find(|n| n.0 == id)
+        .map_or_else(|| id.to_string(), |n| n.1.clone())
+}
+
+/// The walls that could not be measured, one warning each.
+fn skipped_walls(ui: &mut egui::Ui, est: &Estimate, names: &[(RoomId, String)]) {
+    for s in &est.skipped {
+        ui.colored_label(
+            egui::Color32::from_rgb(200, 140, 40),
+            format!(
+                "⚠ {}",
+                crate::i18n::fill(
+                    "Parede curva não medida: {} em {}",
+                    &[&s.wall, &room_name(names, s.room)]
+                )
+            ),
+        );
+    }
 }
 
 /// The wall a room sees on that side, by the compass: the north wall is
@@ -489,6 +499,27 @@ mod tests {
         let est = window.wallpaper.read(h.state()).unwrap();
         h.state_mut().estimate = Some(window);
         assert_eq!(est.faces.len(), 4, "the bedroom's four walls, no bathroom");
+    }
+
+    /// A room ticked or unticked keeps its choice and every other room keeps
+    /// its own, or the usual default: a pick on another storey changes
+    /// nothing here.
+    #[test]
+    fn each_room_keeps_its_own_pick() {
+        let h = app();
+        let (bedroom, bath) = {
+            let doc = h.state().document.read();
+            let rooms = &doc.home().rooms;
+            (rooms[0].id, rooms[1].id)
+        };
+        let mut tab = WallpaperTab::new(h.state().document.read().home());
+        tab.picked = vec![(RoomId(999), false), (bath, true)];
+        let here = tab.rooms_here(h.state());
+        assert!(
+            here.iter().any(|r| r.0 == bedroom && r.2),
+            "untouched: usually papered"
+        );
+        assert!(here.iter().any(|r| r.0 == bath && r.2), "ticked");
     }
 
     /// A pattern with a long repeat costs rolls, and the count follows the

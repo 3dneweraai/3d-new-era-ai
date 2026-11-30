@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Long version tabs no longer overlap Compare, discipline, layer or storey controls. The
+  controls take the space they need and the tabs scroll in the remaining width. When the
+  catalog leaves a narrow tab row, the plan controls move into their compact menu.
+
 ### Added
 
 - Wallpaper quantities: the new `quantities` tool and the "Papel de parede" tab of
@@ -22,6 +28,16 @@ All notable changes to this project are documented here. The format follows
   paper, and with `cuts` every piece's roll and place; the editor saves the cutting plan as
   CSV. Bathrooms, laundries, balconies and outdoor rooms are left out unless named. The
   usual roll is 0.52 × 10 m in Brazil and 0.53 × 10.05 m elsewhere.
+- The editor speaks Russian: pick "Русский" in Ajuda › Idioma / Language, or let it follow a
+  `ru_*` system locale (`NEWERA_LANG=ru`). Every label and the catalog are translated, and counts
+  agree with their number as in Ukrainian: "1 стена", "3 стены", "5 стен".
+- "Preferências…" (Editar menu, Ctrl+,): one window with everything the editor keeps between
+  runs — language, theme, unit, how furniture is drawn on the plan, error reports — and the
+  folders it reads the model library and plugins from. The Ver and Ajuda menus keep setting
+  them one at a time. These are the window's own: MCP answers in cm whatever the unit shown.
+- GitHub Sponsors: a Sponsor button on the repository (`.github/FUNDING.yml`), sponsor badges
+  and a Sponsors section in both READMEs, and GitHub Sponsors next to Buy Me a Coffee on the
+  support page.
 - Stretch ceilings: `quantities` with `what=stretch_ceiling` and the "Teto tensionado" tab of
   "Quantitativos…" count, for each room inside its walls, the film panels (laid along the
   room's own walls the way that takes the fewest panels, then the least film, then the
@@ -31,8 +47,10 @@ All notable changes to this project are documented here. The format follows
   every light on the ceiling (a ring for a spot, a frame for a panel, a hook plate for a
   pendant or a ceiling light) and a bypass for every pipe through it. The film hangs 5 cm
   below the slab, more where recessed spots (7 cm) or panels (6 cm) need it, and the reply
-  says the finished height; a sloping slab is measured on the slope. The editor saves the
-  shopping list as CSV.
+  says the finished height; on a sloping slab the panels, the seams and the area are measured
+  on the slope, and a light counts as on the ceiling by the slab right above it. A stair's
+  void to the storey above takes no film and gets profile round it; a pipe gets a bypass only
+  if it goes through the film. The editor saves the shopping list as CSV.
 - Tiles: `quantities` with `what=tiles` and the "Pisos e azulejos" tab of "Quantitativos…"
   count the floor and wall tiles of the rooms. Each surface is laid as a grid with its joints,
   straight, in a running bond or on the diagonal, squared to the room's longest wall and

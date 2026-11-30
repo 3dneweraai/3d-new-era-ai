@@ -11,14 +11,15 @@
 use geo::{Area, BooleanOps, Contains, MultiPolygon, Polygon};
 use newera_core::{
     CeilingTriangle, Furniture, FurnitureId, Home, OpeningKind, Point2, Room, RoomId, RunBlock,
-    Wall, WallId, room_ceiling, to_polygon, wall_run,
+    RunObstacle, Wall, WallId, room_ceiling, to_polygon, wall_run,
 };
 use serde::Serialize;
 
 /// A room edge closer than this to a wall face lies on it, cm.
 const ON_FACE: f64 = 3.0;
 /// Gaps up to this between two walls along one room edge are a corner or a
-/// joint, not an opening, cm (the thickest wall there is).
+/// joint, not an opening, cm (the thickest wall there is) — between two
+/// walls only where their footprints meet across it.
 const JOINT: f64 = 45.0;
 /// How far in front of a face a built-in piece may stand and still cover
 /// it, cm.
@@ -34,6 +35,10 @@ pub enum HoleKind {
     Window {
         id: FurnitureId,
     },
+    /// An open passage, without a leaf.
+    Passage {
+        id: FurnitureId,
+    },
     /// Joinery or a fitted cabinet standing against the face.
     BuiltIn {
         id: FurnitureId,
@@ -45,11 +50,14 @@ impl HoleKind {
     /// The element that makes the hole.
     pub fn id(&self) -> FurnitureId {
         match self {
-            Self::Door { id } | Self::Window { id } | Self::BuiltIn { id, .. } => *id,
+            Self::Door { id }
+            | Self::Window { id }
+            | Self::Passage { id }
+            | Self::BuiltIn { id, .. } => *id,
         }
     }
 
-    /// True for a door or a window.
+    /// True for a door, a window or a passage.
     pub fn is_opening(&self) -> bool {
         !matches!(self, Self::BuiltIn { .. })
     }
@@ -199,7 +207,15 @@ pub fn room_faces(home: &Home, room: &Room) -> (Vec<Face>, Vec<Skipped>) {
             }
         }
         spans.sort_by(|a, b| a.0.total_cmp(&b.0));
-        // Close corners and joints, split overlaps halfway.
+        // Wall behind the edge `t` cm along it: a footprint just outside it.
+        let walled = |t: f64| {
+            let at = geo::Point::new(p.x + dir.0 * t - inward.0, p.y + dir.1 * t - inward.1);
+            outlines
+                .iter()
+                .any(|o| o.len() >= 3 && to_polygon(o).contains(&at))
+        };
+        // Close corners and joints, split overlaps halfway; a gap with no
+        // wall behind it is an opening and stays open.
         for k in 0..spans.len() {
             if k == 0 && spans[0].0 <= JOINT {
                 spans[0].0 = 0.0;
@@ -209,8 +225,8 @@ pub fn room_faces(home: &Home, room: &Room) -> (Vec<Face>, Vec<Skipped>) {
             }
             if k + 1 < spans.len() {
                 let (end, next) = (spans[k].1, spans[k + 1].0);
-                if next - end <= JOINT {
-                    let mid = f64::midpoint(end, next);
+                let mid = f64::midpoint(end, next);
+                if next - end <= 1.0 || (next - end <= JOINT && walled(mid)) {
                     spans[k].1 = mid;
                     spans[k + 1].0 = mid;
                 }
@@ -488,8 +504,10 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
     let along = u.0 * face.dir.0 + u.1 * face.dir.1;
     let a0 = (face.start.x - w.start.x) * u.0 + (face.start.y - w.start.y) * u.1;
     let to_x = |a: f64| (a - a0) * along;
+    let mut obstacles = run.obstacles;
+    obstacles.extend(flush(home, w, side, &obstacles));
     let mut out = Vec::new();
-    for o in &run.obstacles {
+    for o in &obstacles {
         let (kind, piece) = match &o.block {
             RunBlock::Opening { id, .. } => {
                 let Some(piece) = find(home, *id) else {
@@ -502,6 +520,7 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
                 }
                 let kind = match piece.opening.as_ref().map(|o| o.kind) {
                     Some(OpeningKind::Door) => HoleKind::Door { id: *id },
+                    Some(OpeningKind::Passage) => HoleKind::Passage { id: *id },
                     _ => HoleKind::Window { id: *id },
                 };
                 (kind, piece)
@@ -530,7 +549,14 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
         if x1 - x0 < 0.5 {
             continue;
         }
-        let (lo, hi) = piece.height_range();
+        // A group covers the wall only where its solid parts do: a cove is as
+        // high as the ceiling, its strips only under it.
+        let parts = if kind.is_opening() {
+            None
+        } else {
+            covering(piece, w, side, o.from, o.to)
+        };
+        let (lo, hi) = parts.unwrap_or_else(|| piece.height_range());
         if out.iter().any(|h: &Hole| {
             h.kind.id() == kind.id() && (h.x[0] - x0).abs() < 1e-6 && (h.x[1] - x1).abs() < 1e-6
         }) {
@@ -544,4 +570,87 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
     }
     out.sort_by(|a, b| a.x[0].total_cmp(&b.x[0]));
     out
+}
+
+/// Built-ins `wall_run` cannot see: it looks from 1 cm off the face so that
+/// the wall's own outline never counts, and so misses a panel thinner than
+/// that fitted flat to the wall. Their stretches along the wall, cm, for
+/// those `found` does not already have.
+fn flush(home: &Home, w: &Wall, side: f64, found: &[RunObstacle]) -> Vec<RunObstacle> {
+    let wl = w.start.distance(w.end);
+    if wl < 1.0 {
+        return Vec::new();
+    }
+    let u = ((w.end.x - w.start.x) / wl, (w.end.y - w.start.y) / wl);
+    let n = (-u.1 * side, u.0 * side);
+    let face = w.thickness / 2.0;
+    let mut out = Vec::new();
+    for top in &home.level_view(w.level).furniture {
+        if top.opening.is_some()
+            || !is_built_in(top)
+            || found
+                .iter()
+                .any(|o| matches!(&o.block, RunBlock::Piece { id, .. } if *id == top.id))
+        {
+            continue;
+        }
+        let (mut from, mut to) = (f64::MAX, f64::MIN);
+        for leaf in top.visible_leaves() {
+            if leaf.opening.is_some() || leaf.height <= 2.0 {
+                continue;
+            }
+            let (mut a0, mut a1, mut b0, mut b1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+            for c in leaf.projected_footprint() {
+                let (dx, dy) = (c.x - w.start.x, c.y - w.start.y);
+                let (a, b) = (dx * u.0 + dy * u.1, dx * n.0 + dy * n.1);
+                (a0, a1) = (a0.min(a), a1.max(a));
+                (b0, b1) = (b0.min(b), b1.max(b));
+            }
+            if b0 <= face + AGAINST && b1 > face + 0.1 && a1 > 0.5 && a0 < wl - 0.5 {
+                from = from.min(a0.max(0.0));
+                to = to.max(a1.min(wl));
+            }
+        }
+        if to - from > 0.5 {
+            out.push(RunObstacle {
+                from,
+                to,
+                block: RunBlock::Piece {
+                    id: top.id,
+                    catalog: top.catalog.clone(),
+                },
+            });
+        }
+    }
+    out
+}
+
+/// Heights the solid parts of `piece` cover against the face `side` of `w`
+/// between `from` and `to` cm along the wall; `None` if none stands there.
+fn covering(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Option<(f64, f64)> {
+    let wl = w.start.distance(w.end).max(1e-9);
+    let u = ((w.end.x - w.start.x) / wl, (w.end.y - w.start.y) / wl);
+    let n = (-u.1 * side, u.0 * side);
+    let face = w.thickness / 2.0;
+    let mut range: Option<(f64, f64)> = None;
+    for leaf in piece.visible_leaves() {
+        if leaf.opening.is_some() || leaf.height <= 2.0 {
+            continue;
+        }
+        let (mut a0, mut a1, mut b0, mut b1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+        for c in leaf.projected_footprint() {
+            let (dx, dy) = (c.x - w.start.x, c.y - w.start.y);
+            let (a, b) = (dx * u.0 + dy * u.1, dx * n.0 + dy * n.1);
+            (a0, a1) = (a0.min(a), a1.max(a));
+            (b0, b1) = (b0.min(b), b1.max(b));
+        }
+        let along = a1 - from > 0.25 && to - a0 > 0.25;
+        let against = b0 <= face + AGAINST && b1 > face + 0.1;
+        if !(along && against) {
+            continue;
+        }
+        let (lo, hi) = leaf.height_range();
+        range = Some(range.map_or((lo, hi), |(l, h)| (l.min(lo), h.max(hi))));
+    }
+    range
 }

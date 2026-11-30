@@ -14,9 +14,9 @@ use crate::icon;
 #[derive(Debug, Default)]
 pub(crate) struct CeilingTab {
     pub(crate) spec: StretchCeiling,
-    /// Rooms counted; `None` until the user picks, for every room under a
-    /// roof.
-    pub(crate) rooms: Option<Vec<RoomId>>,
+    /// The rooms the user ticked or unticked, on any storey; a room never
+    /// touched is counted if it is under a roof.
+    pub(crate) picked: Vec<(RoomId, bool)>,
     read: Option<Cached>,
 }
 
@@ -40,10 +40,11 @@ impl CeilingTab {
             .iter()
             .filter(|r| home.resolve_level(r.level) == shown)
             .map(|r| {
-                let counted = match &self.rooms {
-                    Some(ids) => ids.contains(&r.id),
-                    None => newera_quantities::usually_ceiled(r),
-                };
+                let counted = self
+                    .picked
+                    .iter()
+                    .find(|p| p.0 == r.id)
+                    .map_or_else(|| newera_quantities::usually_ceiled(r), |p| p.1);
                 (r.id, r.name.clone(), counted)
             })
             .collect()
@@ -254,13 +255,11 @@ fn room_choices(ui: &mut egui::Ui, tab: &mut CeilingTab, rooms: &[(RoomId, Strin
                 name.clone()
             };
             if ui.checkbox(&mut on, label).changed() {
-                let mut chosen: Vec<RoomId> = rooms
-                    .iter()
-                    .filter(|r| if r.0 == *id { on } else { r.2 })
-                    .map(|r| r.0)
-                    .collect();
-                chosen.sort();
-                tab.rooms = Some(chosen);
+                if let Some(p) = tab.picked.iter_mut().find(|p| p.0 == *id) {
+                    p.1 = on;
+                } else {
+                    tab.picked.push((*id, on));
+                }
             }
         }
     });
@@ -446,6 +445,15 @@ mod tests {
         let est = window.ceiling.read(h.state()).unwrap();
         h.state_mut().estimate = Some(window);
         assert_eq!(est.rooms[0].height, 263.0, "270 less the spot's 7 cm");
+        // A pick elsewhere (another storey's room) leaves this one counted;
+        // its own untick does not.
+        let mut tab = CeilingTab {
+            picked: vec![(RoomId(999), false)],
+            ..CeilingTab::default()
+        };
+        assert!(tab.rooms_here(h.state())[0].2);
+        tab.picked.push((id, false));
+        assert!(!tab.rooms_here(h.state())[0].2);
     }
 
     /// The shopping list names every part with its quantity.

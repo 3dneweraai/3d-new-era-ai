@@ -162,7 +162,7 @@ fn installations(app: &NewEraApp, ui: &mut egui::Ui) {
         .max_height(520.0)
         .show(ui, |ui| {
             for d in newera_core::Discipline::ALL {
-                ui.strong(d.name());
+                ui.strong(crate::i18n::tr(d.name()));
                 let mine: Vec<_> = rows.iter().filter(|r| r.discipline == d).collect();
                 if mine.is_empty() {
                     ui.weak(crate::i18n::tr("Nenhum ponto"));
