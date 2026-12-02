@@ -3843,7 +3843,6 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             ]
         }
         "Pavimento" => ["Storey", "Planta", "Niveau", "Поверх"],
-        "Cômodo" => ["Room", "Habitación", "Pièce", "Кімната"],
         "Lista de móveis" => [
             "Furniture list",
             "Lista de muebles",

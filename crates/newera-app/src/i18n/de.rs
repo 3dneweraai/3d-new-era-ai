@@ -1046,7 +1046,6 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Bewahrt eine Kopie eines Projekts mit ungespeicherten Änderungen auf; wird das Programm ohne Speichern beendet, wird sie beim nächsten Start angeboten."
         }
         "Pavimento" => "Geschoss",
-        "Cômodo" => "Raum",
         "Lista de móveis" => "Möbelliste",
         "Lista de móveis…" => "Möbelliste…",
         "Todos os pavimentos" => "Alle Geschosse",
