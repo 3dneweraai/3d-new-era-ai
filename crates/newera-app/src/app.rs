@@ -186,8 +186,9 @@ pub(crate) struct NewEraApp {
     pub(crate) ergonomics: Option<crate::ergonomics::ErgonomicsWindow>,
     /// The "Armários na parede" window, while open.
     pub(crate) cabinets: Option<crate::cabinets::CabinetsWindow>,
-    /// The "Lista de corte" window, while open.
-    pub(crate) cut_list: Option<crate::cutlist::CutListWindow>,
+    /// The "Quantitativos" window (wallpaper, cut list, installations),
+    /// while open.
+    pub(crate) estimate: Option<crate::estimate::EstimateWindow>,
     /// The "Lista de móveis" window, while open.
     pub(crate) furniture_list: Option<crate::furniture_list::FurnitureListWindow>,
     /// The "Imprimir" page setup, while open.
@@ -317,7 +318,7 @@ impl NewEraApp {
             video: None,
             ergonomics: None,
             cabinets: None,
-            cut_list: None,
+            estimate: None,
             furniture_list: None,
             print: None,
             #[cfg(not(target_arch = "wasm32"))]
@@ -2011,7 +2012,17 @@ impl NewEraApp {
                     "",
                     true,
                 ) {
-                    self.cut_list.get_or_insert_with(Default::default);
+                    crate::estimate::open(self, crate::estimate::Tab::Joinery);
+                    ui.close();
+                }
+                if menu_item(
+                    ui,
+                    icon::CALCULATOR,
+                    crate::i18n::tr("Quantitativos…"),
+                    "",
+                    true,
+                ) {
+                    crate::estimate::open(self, crate::estimate::Tab::Wallpaper);
                     ui.close();
                 }
                 if menu_item(
@@ -3056,7 +3067,7 @@ impl eframe::App for NewEraApp {
         crate::video::show(self, &ctx);
         crate::ergonomics::show(self, &ctx);
         crate::cabinets::show(self, &ctx);
-        crate::cutlist::show(self, &ctx);
+        crate::estimate::show(self, &ctx);
         crate::furniture_list::show(self, &ctx);
         crate::print::show(self, &ctx);
         crate::preferences::show(self, &ctx);
