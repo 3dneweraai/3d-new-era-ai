@@ -888,11 +888,23 @@ impl NewEraApp {
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         crate::jobs::start(self, crate::i18n::tr("Salvando projeto"), name, move || {
-            let saved = newera_core::save_project(&document.read(), &path);
+            // The revision written, so that an edit made while it was being
+            // written (an MCP call, say) stays unsaved and keeps its
+            // recovery copy.
+            let (saved, written) = {
+                let doc = document.read();
+                (newera_core::save_project(&doc, &path), doc.revision())
+            };
             Box::new(move |app: &mut Self| match saved {
                 Ok(()) => {
-                    app.document.write().mark_saved(&path);
-                    app.autosave.saved();
+                    let current = {
+                        let mut doc = app.document.write();
+                        doc.mark_saved_at(&path, written);
+                        !doc.is_modified()
+                    };
+                    if current {
+                        app.autosave.saved();
+                    }
                     app.remember(&path);
                     app.set_status(crate::i18n::fill("Salvo em {}", &[&path.display()]));
                     if let Some(action) = app.after_save.take() {
