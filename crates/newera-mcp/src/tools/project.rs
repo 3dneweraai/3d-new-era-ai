@@ -261,7 +261,7 @@ impl NewEraMcp {
         Ok(reply)
     }
     #[tool(
-        description = "Start, open or save the project. new: an empty project in place of this one. open {path}: a project (.newera), or a Sweet Home 3D file (.sh3d) imported, in place of this one. save {path?}: writes the project (.newera); path is optional once it was saved."
+        description = "Start, open or save the project. new: an empty plan in place of this one. open {path}: a project (.newera), or a Sweet Home 3D file (.sh3d) imported, in place of this one. save {path?}: writes the project (.newera); path is optional once it was saved."
     )]
     pub(crate) fn file(
         &self,
