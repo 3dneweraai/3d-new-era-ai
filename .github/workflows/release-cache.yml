@@ -69,27 +69,52 @@ jobs:
           CARGO_PROFILE_RELEASE_STRIP: ${{ matrix.strip }}
           CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO: ${{ matrix.split }}
 
-  # A Sentry cron monitor for the weekly run: when it fails, or Friday's run
-  # never happens, Sentry opens an issue, instead of the next release quietly
-  # building everything from scratch. Only the scheduled run reports; pushes
-  # and manual runs do not count against the schedule.
-  check-in:
-    name: Report the weekly run to Sentry
-    needs: warm
-    if: always() && github.event_name == 'schedule'
+
+  # The Sentry cron monitor `release-cache`, for the weekly run: when it fails,
+  # runs too long, or Friday's run never happens, Sentry opens an issue,
+  # instead of the next release quietly building everything from scratch. The
+  # check-in opens when the run starts and closes with the matrix's result, so
+  # Sentry measures the whole warm. Only the scheduled run reports; pushes and
+  # manual runs do not count against the schedule. It signs with the DSN the
+  # released builds use; without it, nothing is sent.
+  check-in-start:
+    name: Tell Sentry the weekly run started
+    if: github.event_name == 'schedule'
     runs-on: ubuntu-latest
+    outputs:
+      id: ${{ steps.start.outputs.id }}
     env:
-      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-      SENTRY_ORG: 3d-new-era-ai
-      SENTRY_PROJECT: 3d-new-era-ai
-      WARM: ${{ needs.warm.result }}
+      NEWERA_SENTRY_DSN: ${{ secrets.NEWERA_SENTRY_DSN }}
     steps:
-      - name: Check in
-        if: env.SENTRY_AUTH_TOKEN != ''
+      - id: start
+        if: env.NEWERA_SENTRY_DSN != ''
+        continue-on-error: true
         shell: bash
         run: |
-          npx --yes @sentry/cli@3.8.0 monitors run release-cache \
-            --schedule "0 6 * * 5" --timezone UTC \
-            --check-in-margin 60 --max-runtime 180 \
-            --failure-issue-threshold 1 --recovery-threshold 1 \
-            -- bash -c '[ "$WARM" = success ]'
+          id="$(cat /proc/sys/kernel/random/uuid)"
+          dsn="$NEWERA_SENTRY_DSN"
+          key="${dsn#*://}"; key="${key%%@*}"
+          rest="${dsn#*@}"; host="${rest%%/*}"; project="${rest##*/}"
+          curl -sf --retry 3 -o /dev/null \
+            "https://$host/api/$project/cron/release-cache/$key/?status=in_progress&check_in_id=$id"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+  check-in-end:
+    name: Tell Sentry how the weekly run ended
+    needs: [check-in-start, warm]
+    if: always() && github.event_name == 'schedule' && needs.check-in-start.outputs.id != ''
+    runs-on: ubuntu-latest
+    env:
+      NEWERA_SENTRY_DSN: ${{ secrets.NEWERA_SENTRY_DSN }}
+      ID: ${{ needs.check-in-start.outputs.id }}
+      WARM: ${{ needs.warm.result }}
+    steps:
+      - shell: bash
+        run: |
+          status=error
+          [ "$WARM" = success ] && status=ok
+          dsn="$NEWERA_SENTRY_DSN"
+          key="${dsn#*://}"; key="${key%%@*}"
+          rest="${dsn#*@}"; host="${rest%%/*}"; project="${rest##*/}"
+          curl -sf --retry 3 -o /dev/null \
+            "https://$host/api/$project/cron/release-cache/$key/?status=$status&check_in_id=$ID"

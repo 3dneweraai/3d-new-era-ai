@@ -42,6 +42,9 @@
     // A placeholder: /ping/sentry takes it out and signs with the real one.
     dsn: 'https://tunnel@3dneweraai.com/0',
     tunnel: '/ping/sentry',
+    // The pieces the SDK loads later (the feedback form) come from this site
+    // too, never from Sentry's CDN.
+    cdnBaseUrl: location.origin,
     release: 'newera-web@__RELEASE__',
     environment: 'production',
     sendDefaultPii: false,
@@ -94,4 +97,13 @@
     },
     initialScope: { tags: { surface: surface } },
   });
+  // Feedback is sent without passing through beforeSend: cut its URLs here.
+  var client = window.Sentry.getClient && window.Sentry.getClient();
+  if (client && client.on) {
+    client.on('beforeSendFeedback', function (event) {
+      var feedback = event.contexts && event.contexts.feedback;
+      if (feedback && typeof feedback.url === 'string') feedback.url = feedback.url.split('?')[0];
+      withoutQuery(event);
+    });
+  }
 })();

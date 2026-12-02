@@ -312,18 +312,16 @@ pub fn init(mode: &str) -> Guard {
     }
     // A build with a DSN posts straight to Sentry, as it always has; one
     // without goes through the endpoint that holds ours.
-    let (dsn, through) = match dsn() {
-        Some(dsn) => (dsn, None),
-        None => {
-            let Some(url) = tunnel_url() else {
-                // A crash reporter must never fall through into the app.
-                if is_crash_reporter() {
-                    std::process::exit(0);
-                }
-                return Guard { _client: None };
-            };
-            (TUNNEL_DSN.to_owned(), Some(url))
+    let (dsn, through) = if let Some(dsn) = dsn() {
+        (dsn, None)
+    } else if let Some(url) = tunnel_url() {
+        (TUNNEL_DSN.to_owned(), Some(url))
+    } else {
+        // A crash reporter must never fall through into the app.
+        if is_crash_reporter() {
+            std::process::exit(0);
         }
+        return Guard { _client: None };
     };
     // `newera telemetry …` answers and exits: not a run of the app, so no
     // session, no timings and no crash reporter of its own.
@@ -552,6 +550,26 @@ fn scrub(event: &mut sentry::protocol::Event<'static>, secret: Option<&str>) {
     for crumb in &mut event.breadcrumbs.values {
         if let Some(message) = crumb.message.as_mut() {
             clean(message, secret);
+        }
+    }
+    // A `feedback` note's fields ride as extra data.
+    for value in event.extra.values_mut() {
+        if let sentry::protocol::Value::String(text) = value {
+            clean(text, secret);
+        }
+    }
+    // The debug images name the executable's path, under the home folder
+    // when the app was installed there; their ids and addresses stay.
+    for image in &mut event.debug_meta.to_mut().images {
+        match image {
+            sentry::protocol::DebugImage::Symbolic(image) => {
+                clean(&mut image.name, secret);
+                if let Some(file) = image.debug_file.as_mut() {
+                    clean(file, secret);
+                }
+            }
+            sentry::protocol::DebugImage::Apple(image) => clean(&mut image.name, secret),
+            _ => {}
         }
     }
 }
@@ -893,6 +911,39 @@ mod tests {
         let mut text = format!("cannot load texture {home}/plans/casa.png with tok-123");
         clean(&mut text, Some("tok-123"));
         assert_eq!(text, "cannot load texture ~/plans/casa.png with [token]");
+
+        // Everywhere in an event: a feedback note's fields and the debug
+        // images' paths too.
+        let mut event = sentry::protocol::Event::default();
+        event
+            .extra
+            .insert("tried".into(), "update(token=tok-123)".into());
+        event
+            .debug_meta
+            .to_mut()
+            .images
+            .push(sentry::protocol::DebugImage::Symbolic(
+                sentry::protocol::SymbolicDebugImage {
+                    name: format!("{home}/.local/bin/newera"),
+                    arch: None,
+                    image_addr: 0_u64.into(),
+                    image_size: 0,
+                    image_vmaddr: 0_u64.into(),
+                    id: sentry::types::DebugId::default(),
+                    code_id: None,
+                    debug_file: Some(format!("{home}/.local/bin/newera.debug")),
+                },
+            ));
+        scrub(&mut event, Some("tok-123"));
+        assert_eq!(event.extra["tried"], "update(token=[token])");
+        let sentry::protocol::DebugImage::Symbolic(image) = &event.debug_meta.images[0] else {
+            unreachable!()
+        };
+        assert_eq!(image.name, "~/.local/bin/newera");
+        assert_eq!(
+            image.debug_file.as_deref(),
+            Some("~/.local/bin/newera.debug")
+        );
     }
 
     /// The noise of #285: other libraries' errors that are no fault of the

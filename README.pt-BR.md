@@ -268,7 +268,9 @@ quantas execuções de cada versão terminam sem queda; os logs do app; e quanto
 ferramenta MCP, só pelo nome. Vem **ligada por padrão** e desliga com um clique em
 **Ajuda → Enviar relatórios de erro** (também em **Editar → Preferências…**) ou com `newera telemetry off`. Nada do projeto é
 enviado — exceto o que a memória das pilhas de um minidump guardar no instante de uma queda
-nativa —, nem o IP nem o nome da máquina; as linhas de log podem citar nomes de arquivo, com a
+nativa, e o que um agente escrever numa nota de `feedback` (o objetivo, a chamada com seus
+argumentos e a resposta, que podem citar cômodos e outros detalhes da planta) —, nem o IP nem
+o nome da máquina; as linhas de log podem citar nomes de arquivo, com a
 pasta pessoal trocada por `~`, e o token do MCP sai de todo relatório. O site e o editor no
 navegador enviam seus erros, tempos de carregamento e gravações de sessão mascaradas do mesmo
 jeito (veja a [política de privacidade](https://3dneweraai.com/privacy/)). Pela mesma chave, abrir o app conta um `app_open` —

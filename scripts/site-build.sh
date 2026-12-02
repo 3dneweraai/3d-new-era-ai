@@ -73,6 +73,22 @@ echo "$sentry_sha256  $out/sentry/bundle.min.js" | shasum -a 256 -c - >/dev/null
   echo "the Sentry browser bundle $sentry_version does not match its hash" >&2
   exit 1
 }
+# The feedback form loads two more pieces when it opens, from
+# <cdnBaseUrl>/<version>/: served from here as well (sentry-init.js points
+# cdnBaseUrl at this site), each checked against its hash.
+mkdir -p "$out/$sentry_version"
+for piece in \
+  "feedback-modal 8ab1f10e44ab7c5cc10c5ce8f3fea4c7c661c18be9ea86b0b47549963d632744" \
+  "feedback-screenshot 9f153700e24b42e1e09def4d60e4106b63663f384837ae3b96533a39652c24b6"; do
+  name="${piece% *}"
+  sum="${piece#* }"
+  curl -sfL --retry 3 -o "$out/$sentry_version/$name.min.js" \
+    "https://browser.sentry-cdn.com/$sentry_version/$name.min.js"
+  echo "$sum  $out/$sentry_version/$name.min.js" | shasum -a 256 -c - >/dev/null || {
+    echo "the Sentry $name $sentry_version does not match its hash" >&2
+    exit 1
+  }
+done
 app_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
 sed "s/__RELEASE__/$app_version/" site/sentry-init.js > "$out/sentry/init.js"
 rm "$out/sentry-init.js"
