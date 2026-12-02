@@ -572,7 +572,16 @@ fn net_area(face: &Face, holes: &[([f64; 2], [f64; 2])], spec: &Wallpaper) -> f6
     }
     // Where a sloping ceiling crosses the top or the foot of the band, the
     // band's height bends: a column edge there keeps it straight between.
-    for k in [spec.to, Some(spec.from)].into_iter().flatten() {
+    // So does it where the ceiling crosses the foot or the top of a hole,
+    // and a centimetre above the top of a hole or the foot of the band,
+    // where the sliver over it starts to take paper: within a column what
+    // shows is then linear in x, and its midpoint is its mean.
+    let mut levels: Vec<f64> = vec![spec.from, spec.from + 1.0];
+    levels.extend(spec.to);
+    for (_, z) in holes {
+        levels.extend([z[0], z[1], z[1] + 1.0]);
+    }
+    for k in levels {
         for w in face.ceiling.windows(2) {
             let (h0, h1) = (w[0].1 - spec.below_ceiling, w[1].1 - spec.below_ceiling);
             if (h0 - k) * (h1 - k) < 0.0 {
@@ -1196,6 +1205,29 @@ mod tests {
             est.pieces.iter().any(|p| p.z == [90.0, 150.0]),
             "the splashback when asked"
         );
+    }
+
+    #[test]
+    fn the_wall_over_an_opening_counts_where_the_ceiling_rises_past_it() {
+        // A 20 cm face under a ceiling rising from 200 to 300 cm, an opening
+        // up to 250 across it: over the right half the wall shows above the
+        // opening, from where it is a centimetre tall.
+        let face = Face {
+            room: RoomId(1),
+            wall: WallId(1),
+            side: 1.0,
+            length: 20.0,
+            start: Point2::new(0.0, 0.0),
+            dir: (1.0, 0.0),
+            outward: (0.0, -1.0),
+            ceiling: vec![(0.0, 200.0), (20.0, 300.0)],
+            holes: Vec::new(),
+        };
+        let holes = [([0.0, 20.0], [0.0, 250.0])];
+        let area = net_area(&face, &holes, &Wallpaper::default());
+        // 5 cm a cm over 250 from x = 10, counted from x = 10.2:
+        // 2.5 × (10² − 0.2²).
+        assert!((area - 249.9).abs() < 1e-6, "{area}");
     }
 
     /// A band above a dado and a bare strip under the ceiling shorten every strip.

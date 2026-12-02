@@ -437,9 +437,9 @@ fn corners(pts: &[Point2], hole: bool) -> (usize, usize) {
 }
 
 /// The panels: along each of the room's wall directions in turn, the one
-/// with the fewest panels, then the least film, then the shortest seams,
-/// all measured on the slab. Gives the angle, the panels and the seams'
-/// length, cm.
+/// with the fewest panels too narrow to weld, then the fewest panels, then
+/// the least film, then the shortest seams, all measured on the slab. Gives
+/// the angle, the panels and the seams' length, cm.
 fn layout(shapes: &[Polygon<f64>], film_width: f64, planes: &[Plane]) -> (f64, Vec<Panel>, f64) {
     let mut directions: Vec<f64> = Vec::new();
     for poly in shapes {
@@ -468,8 +468,12 @@ fn layout(shapes: &[Polygon<f64>], film_width: f64, planes: &[Plane]) -> (f64, V
         })
         .min_by(|a, b| {
             let film = |p: &[Panel]| p.iter().map(|x| x.width * x.length).sum::<f64>();
-            a.1.len()
-                .cmp(&b.1.len())
+            // A layout with a panel no welder can take is no layout: it is
+            // chosen only when every direction has one.
+            let narrow = |p: &[Panel]| p.iter().filter(|x| x.width < MIN_BAND - 1e-6).count();
+            narrow(&a.1)
+                .cmp(&narrow(&b.1))
+                .then(a.1.len().cmp(&b.1.len()))
                 .then(film(&a.1).total_cmp(&film(&b.1)))
                 .then(a.2.total_cmp(&b.2))
         })
@@ -564,12 +568,39 @@ fn panels_along(
                 })
                 .collect()
         };
+        // The film is cut across the panels along these rings, in the frame.
+        let rings: Vec<Vec<(f64, f64)>> = std::iter::once(poly.exterior())
+            .chain(poly.interiors())
+            .map(|r| r.0.iter().map(|p| to_frame(p.x, p.y)).collect())
+            .collect();
+        // The widest band from `lo` whose film, on the steepest plane under
+        // the band itself, is no wider than the roll. The plan width and
+        // the film's are kept apart: the factor grows only where a plane
+        // begins under the band, so between those edges the band ends where
+        // the film does, or at the edge where a steeper plane begins.
+        let reach = |lo: f64| -> f64 {
+            let mut edges: Vec<f64> = planes
+                .iter()
+                .flat_map(|p| p.points.map(|q| -q.x * s + q.y * c))
+                .filter(|&e| e > lo + 1e-6 && e < b1 - 1e-6)
+                .collect();
+            edges.push(b1);
+            edges.sort_by(f64::total_cmp);
+            let mut prev = lo;
+            for e in edges {
+                let hi = lo + film_width / factor(lo, e, across);
+                if hi <= e {
+                    return hi.max(prev);
+                }
+                prev = e;
+            }
+            b1
+        };
         let mut b = b0;
         while b < b1 - 1e-6 {
             // On a slope the film spans less of the plan than its width:
             // as much as the steepest plane under the band lets it.
-            let k = factor(b, b + film_width, across);
-            let mut top = (b + film_width / k).min(b1);
+            let mut top = reach(b);
             // A last band too narrow to weld is not left over: the last two
             // share what is left.
             // — when each half still fits the film on its own slope.
@@ -590,17 +621,45 @@ fn panels_along(
                     });
                 }
             }
+            // The seam runs where the room has film on both sides of the
+            // cut, measured on the cut line itself: a part of the room that
+            // begins just past it is not joined to the seam.
             if top < b1 - 1e-6 {
-                seams += pieces_in(top - 0.5, top + 0.5)
-                    .iter()
-                    .map(|p| p.0)
-                    .sum::<f64>()
-                    * ka;
+                seams += overlap(
+                    &cross_section(&rings, top - 1e-3),
+                    &cross_section(&rings, top + 1e-3),
+                ) * ka;
             }
             b = top;
         }
     }
     (panels, seams)
+}
+
+/// Where a polygon, its rings given in the panels' frame, covers the line
+/// across the panels at `b`: the stretches along them, even-odd.
+fn cross_section(rings: &[Vec<(f64, f64)>], b: f64) -> Vec<(f64, f64)> {
+    let mut xs: Vec<f64> = Vec::new();
+    for ring in rings {
+        for w in ring.windows(2) {
+            let (p, q) = (w[0], w[1]);
+            if (p.1 > b) != (q.1 > b) {
+                xs.push(p.0 + (q.0 - p.0) * (b - p.1) / (q.1 - p.1));
+            }
+        }
+    }
+    xs.sort_by(f64::total_cmp);
+    xs.chunks_exact(2).map(|w| (w[0], w[1])).collect()
+}
+
+/// Length two sets of separate stretches share.
+fn overlap(a: &[(f64, f64)], b: &[(f64, f64)]) -> f64 {
+    a.iter()
+        .flat_map(|x| {
+            b.iter()
+                .map(move |y| (x.1.min(y.1) - x.0.max(y.0)).max(0.0))
+        })
+        .sum()
 }
 
 /// How much the slab slopes (surface over plan), its lowest height over the
@@ -1069,6 +1128,97 @@ mod tests {
         ];
         let (panels, _) = panels_along(std::slice::from_ref(&rect), 0.0, 50.0, &planes);
         assert!(panels.iter().all(|p| p.width <= 50.0 + 1e-6), "{panels:?}");
+    }
+
+    #[test]
+    fn a_band_is_sized_from_the_slab_it_covers() {
+        // 50 cm film over 60 cm: flat for the first 40, stretching 4 times
+        // across the last 20. The first band takes the flat 40 whole; the
+        // slope's 20 are two bands of 10 in plan, 40 of film each. Sized
+        // from a roll's width ahead, the first band would see the slope and
+        // stop at 12.5, leaving panels too narrow to weld.
+        let p = |x: f64, y: f64| geo::Coord { x, y };
+        let rect = Polygon::new(
+            LineString::from(vec![
+                p(0.0, 0.0),
+                p(300.0, 0.0),
+                p(300.0, 60.0),
+                p(0.0, 60.0),
+                p(0.0, 0.0),
+            ]),
+            vec![],
+        );
+        let q = Point2::new;
+        let plane = |points: [Point2; 3], gy: f64| Plane {
+            points,
+            gx: 0.0,
+            gy,
+        };
+        let gy = 15.0_f64.sqrt();
+        let planes = [
+            plane([q(0.0, 0.0), q(300.0, 0.0), q(300.0, 40.0)], 0.0),
+            plane([q(0.0, 0.0), q(300.0, 40.0), q(0.0, 40.0)], 0.0),
+            plane([q(0.0, 40.0), q(300.0, 40.0), q(300.0, 60.0)], gy),
+            plane([q(0.0, 40.0), q(300.0, 60.0), q(0.0, 60.0)], gy),
+        ];
+        let (panels, _) = panels_along(std::slice::from_ref(&rect), 0.0, 50.0, &planes);
+        assert_eq!(panels.len(), 3, "{panels:?}");
+        assert!(
+            panels.iter().all(|p| (p.width - 40.0).abs() < 1e-6),
+            "{panels:?}"
+        );
+    }
+
+    #[test]
+    fn a_seam_is_measured_on_the_cut_line() {
+        // The U's arms cross the cut at y = 320; its base begins a quarter
+        // of a centimetre past it and is no part of the seam: two arms of
+        // 100 cm, not the 500 cm of the base.
+        let p = |x: f64, y: f64| geo::Coord { x, y };
+        let u = Polygon::new(
+            LineString::from(vec![
+                p(0.0, 0.0),
+                p(100.0, 0.0),
+                p(100.0, 320.25),
+                p(400.0, 320.25),
+                p(400.0, 0.0),
+                p(500.0, 0.0),
+                p(500.0, 500.0),
+                p(0.0, 500.0),
+                p(0.0, 0.0),
+            ]),
+            vec![],
+        );
+        let (_, seams) = panels_along(std::slice::from_ref(&u), 0.0, 320.0, &[]);
+        assert!((seams - 200.0).abs() < 1e-6, "{seams}");
+    }
+
+    #[test]
+    fn a_layout_with_a_panel_too_narrow_to_weld_is_passed_over() {
+        // A U open upwards: a 700 × 100 base, its left arm up to y = 330,
+        // its right one up to 600. Along x the second band takes the left
+        // arm's last 10 cm as a panel of its own, three panels and the least
+        // film; along y there are three panels too, none under 20 cm.
+        let p = |x: f64, y: f64| geo::Coord { x, y };
+        let u = Polygon::new(
+            LineString::from(vec![
+                p(0.0, 0.0),
+                p(700.0, 0.0),
+                p(700.0, 600.0),
+                p(600.0, 600.0),
+                p(600.0, 100.0),
+                p(100.0, 100.0),
+                p(100.0, 330.0),
+                p(0.0, 330.0),
+                p(0.0, 0.0),
+            ]),
+            vec![],
+        );
+        let (along_x, _) = panels_along(std::slice::from_ref(&u), 0.0, 320.0, &[]);
+        assert!(along_x.iter().any(|q| q.width < MIN_BAND), "{along_x:?}");
+        let (angle, panels, _) = layout(std::slice::from_ref(&u), 320.0, &[]);
+        assert!((angle - 90.0).abs() < 0.1, "{angle}: {panels:?}");
+        assert!(panels.iter().all(|q| q.width >= MIN_BAND), "{panels:?}");
     }
 
     #[test]
