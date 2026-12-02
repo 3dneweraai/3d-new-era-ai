@@ -819,6 +819,7 @@ impl NewEraApp {
     /// Starts afresh on a project just put into the document: nothing
     /// picked, nothing half drawn, both views framed on it.
     pub(crate) fn after_load(&mut self) {
+        crate::estimate::forget_rooms(self);
         self.selection.clear();
         self.plan.cancel();
         self.plan.request_fit();

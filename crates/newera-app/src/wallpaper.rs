@@ -71,6 +71,12 @@ impl WallpaperTab {
         }
     }
 
+    /// Drops the rooms picked and the count made, for another project.
+    pub(crate) fn forget(&mut self) {
+        self.picked.clear();
+        self.read = None;
+    }
+
     /// The rooms of the storey on screen, `(id, name, counted)`.
     fn rooms_here(&self, app: &NewEraApp) -> Vec<(RoomId, String, bool)> {
         let doc = app.document.read();
@@ -187,6 +193,21 @@ pub(crate) fn body(app: &NewEraApp, ui: &mut egui::Ui, window: &mut WallpaperTab
         }
     }
     save_plan
+}
+
+/// The shopping list: the rolls, by their size.
+pub(crate) fn rows(est: &Estimate) -> Vec<crate::estimate::Row> {
+    if est.rolls == 0 {
+        return Vec::new();
+    }
+    vec![(
+        crate::i18n::fill(
+            "Papel de parede, rolo de {} × {} cm",
+            &[&num(est.spec.roll_width), &num(est.spec.roll_length)],
+        ),
+        est.rolls.to_string(),
+        "un",
+    )]
 }
 
 /// Saves the cutting plan [`body`] asked for.
@@ -392,7 +413,7 @@ fn skipped_walls(ui: &mut egui::Ui, est: &Estimate, names: &[(RoomId, String)]) 
 
 /// The wall a room sees on that side, by the compass: the north wall is
 /// the one standing north of the room.
-fn wall_name(bearing: f64) -> String {
+pub(crate) fn wall_name(bearing: f64) -> String {
     let b = (bearing + 45.0).rem_euclid(360.0);
     let name = if b < 90.0 {
         "Parede norte"
