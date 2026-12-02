@@ -22,6 +22,8 @@ All notable changes to this project are documented here. The format follows
   Sentry. A tenth of visits, and every visit with an error, also send a session replay. In the
   editor, all text and fields are masked. Reports go through the site's own endpoint, so no
   visitor IP address reaches Sentry, and the SDK is served from the site itself.
+- The weekly run that warms the release build cache reports to a Sentry cron monitor. If it
+  fails or does not run, Sentry opens an issue.
 
 ### Fixed
 

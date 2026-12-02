@@ -68,3 +68,28 @@ jobs:
           CARGO_PROFILE_RELEASE_DEBUG: line-tables-only
           CARGO_PROFILE_RELEASE_STRIP: ${{ matrix.strip }}
           CARGO_PROFILE_RELEASE_SPLIT_DEBUGINFO: ${{ matrix.split }}
+
+  # A Sentry cron monitor for the weekly run: when it fails, or Friday's run
+  # never happens, Sentry opens an issue, instead of the next release quietly
+  # building everything from scratch. Only the scheduled run reports; pushes
+  # and manual runs do not count against the schedule.
+  check-in:
+    name: Report the weekly run to Sentry
+    needs: warm
+    if: always() && github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: 3d-new-era-ai
+      SENTRY_PROJECT: 3d-new-era-ai
+      WARM: ${{ needs.warm.result }}
+    steps:
+      - name: Check in
+        if: env.SENTRY_AUTH_TOKEN != ''
+        shell: bash
+        run: |
+          npx --yes @sentry/cli@3.8.0 monitors run release-cache \
+            --schedule "0 6 * * 5" --timezone UTC \
+            --check-in-margin 60 --max-runtime 180 \
+            --failure-issue-threshold 1 --recovery-threshold 1 \
+            -- bash -c '[ "$WARM" = success ]'
