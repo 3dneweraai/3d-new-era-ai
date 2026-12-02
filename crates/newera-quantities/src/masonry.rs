@@ -497,7 +497,8 @@ mod tests {
         home.walls[0].arc_extent = Some(180.0);
         let est = masonry(&home, &Masonry::default()).unwrap();
         assert_eq!(est.walls.len(), 1, "the curved wall is counted");
-        assert_eq!(est.walls[0].length, 6.28);
+        // Metres to the centimetre: 2π rounded, which clippy would take for τ.
+        assert_eq!(est.walls[0].length * 100.0, 628.0);
         assert_eq!(est.walls[0].gross, 16.96);
     }
 
