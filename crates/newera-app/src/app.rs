@@ -52,6 +52,9 @@ pub(crate) struct Settings {
     /// Whether the docked Camera Control side panel stays open across runs.
     #[serde(default)]
     camera_panel: bool,
+    /// Minutes between autosaves of unsaved work, 0 for none (desktop).
+    #[serde(default)]
+    pub(crate) autosave: crate::autosave::Interval,
 }
 
 /// Plan drawing of furniture.
@@ -183,8 +186,16 @@ pub(crate) struct NewEraApp {
     pub(crate) ergonomics: Option<crate::ergonomics::ErgonomicsWindow>,
     /// The "Armários na parede" window, while open.
     pub(crate) cabinets: Option<crate::cabinets::CabinetsWindow>,
-    /// The "Lista de corte" window, while open.
-    pub(crate) cut_list: Option<crate::cutlist::CutListWindow>,
+    /// The "Quantitativos" window (wallpaper, cut list, installations),
+    /// while open.
+    pub(crate) estimate: Option<crate::estimate::EstimateWindow>,
+    /// The "Lista de móveis" window, while open.
+    pub(crate) furniture_list: Option<crate::furniture_list::FurnitureListWindow>,
+    /// The "Imprimir" page setup, while open.
+    pub(crate) print: Option<crate::print::PrintWindow>,
+    /// Autosaves of unsaved work, and the one a crash left behind.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub(crate) autosave: crate::autosave::State,
     /// Docked Camera Control side panel.
     pub(crate) camera_control: crate::camera_control::CameraControlPanel,
     /// Whether the "Preferências" window is open.
@@ -307,7 +318,11 @@ impl NewEraApp {
             video: None,
             ergonomics: None,
             cabinets: None,
-            cut_list: None,
+            estimate: None,
+            furniture_list: None,
+            print: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            autosave: crate::autosave::State::new(crate::autosave::default_dir().as_deref()),
             camera_control: crate::camera_control::CameraControlPanel {
                 open: camera_panel,
                 ..Default::default()
@@ -547,6 +562,10 @@ impl NewEraApp {
                 });
             }
             Pending::Quit => {
+                // Saved or let go: either way the autosave has nothing
+                // left to bring back.
+                #[cfg(not(target_arch = "wasm32"))]
+                self.autosave.close();
                 self.allow_close = true;
                 self.pending = Some(Pending::Quit);
             }
@@ -797,7 +816,9 @@ impl NewEraApp {
             .then_some(crate::view::scene::Visitor { camera: current.1 });
     }
 
-    fn after_load(&mut self) {
+    /// Starts afresh on a project just put into the document: nothing
+    /// picked, nothing half drawn, both views framed on it.
+    pub(crate) fn after_load(&mut self) {
         self.selection.clear();
         self.plan.cancel();
         self.plan.request_fit();
@@ -900,10 +921,23 @@ impl NewEraApp {
             .file_name()
             .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
         crate::jobs::start(self, crate::i18n::tr("Salvando projeto"), name, move || {
-            let saved = newera_core::save_project(&document.read(), &path);
+            // The revision written, so that an edit made while it was being
+            // written (an MCP call, say) stays unsaved and keeps its
+            // recovery copy.
+            let (saved, written) = {
+                let doc = document.read();
+                (newera_core::save_project(&doc, &path), doc.revision())
+            };
             Box::new(move |app: &mut Self| match saved {
                 Ok(()) => {
-                    app.document.write().mark_saved(&path);
+                    let current = {
+                        let mut doc = app.document.write();
+                        doc.mark_saved_at(&path, written);
+                        !doc.is_modified()
+                    };
+                    if current {
+                        app.autosave.saved();
+                    }
                     app.remember(&path);
                     app.set_status(crate::i18n::fill("Salvo em {}", &[&path.display()]));
                     if let Some(action) = app.after_save.take() {
@@ -1337,7 +1371,8 @@ impl NewEraApp {
         self.selection = new_ids.into_iter().collect();
     }
 
-    fn select_all(&mut self) {
+    /// Picks everything on the storey on show.
+    pub(crate) fn select_all(&mut self) {
         let doc = self.document.read();
         let view = doc.home().level_view(doc.home().current_level());
         self.selection = view
@@ -1391,6 +1426,14 @@ impl NewEraApp {
             doc.switch_variant(next)
         });
         self.after_variant_change();
+    }
+
+    /// Opens the page setup, starting from the one the home brought with it.
+    pub(crate) fn open_print(&mut self) {
+        if self.print.is_none() {
+            let setup = crate::print::PrintWindow::for_home(self.document.read().home());
+            self.print = Some(setup);
+        }
     }
 
     fn open_home_settings(&mut self) {
@@ -1467,6 +1510,9 @@ impl NewEraApp {
         if pressed(cmd, Key::Comma) {
             self.preferences = !self.preferences;
         }
+        if pressed(cmd, Key::P) {
+            self.open_print();
+        }
         if pressed(cmd_shift, Key::S) {
             self.save(true);
         } else if pressed(cmd, Key::S) {
@@ -1496,6 +1542,11 @@ impl NewEraApp {
         if pressed(cmd, Key::D) {
             let selected = self.selected_elements();
             self.paste(selected);
+        }
+        if pressed(cmd_shift, Key::G) {
+            self.ungroup_selection();
+        } else if pressed(cmd, Key::G) {
+            self.group_selection();
         }
         if pressed(cmd, Key::Equals) || pressed(cmd, Key::Plus) {
             self.plan.zoom_by(self.plan_rect, 1.25);
@@ -1775,6 +1826,16 @@ impl NewEraApp {
                         }
                     },
                 );
+                if menu_item(
+                    ui,
+                    icon::PRINTER,
+                    crate::i18n::tr("Imprimir…"),
+                    "Ctrl+P",
+                    true,
+                ) {
+                    self.open_print();
+                    ui.close();
+                }
                 ui.separator();
                 if menu_item(ui, icon::SIGN_OUT, crate::i18n::tr("Sair"), "", true) {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
@@ -1852,6 +1913,8 @@ impl NewEraApp {
                 ) {
                     self.delete_selection();
                 }
+                ui.separator();
+                crate::arrange::menu(self, ui);
                 ui.separator();
                 if menu_item(
                     ui,
@@ -2010,7 +2073,17 @@ impl NewEraApp {
                     "",
                     true,
                 ) {
-                    self.cut_list.get_or_insert_with(Default::default);
+                    crate::estimate::open(self, crate::estimate::Tab::Joinery);
+                    ui.close();
+                }
+                if menu_item(
+                    ui,
+                    icon::CALCULATOR,
+                    crate::i18n::tr("Quantitativos…"),
+                    "",
+                    true,
+                ) {
+                    crate::estimate::open(self, crate::estimate::Tab::Wallpaper);
                     ui.close();
                 }
                 if menu_item(
@@ -2148,6 +2221,16 @@ impl NewEraApp {
                     true,
                 ) {
                     self.video.get_or_insert_with(Default::default);
+                    ui.close();
+                }
+                if menu_item(
+                    ui,
+                    icon::TABLE,
+                    crate::i18n::tr("Lista de móveis…"),
+                    "",
+                    true,
+                ) {
+                    self.furniture_list.get_or_insert_with(Default::default);
                     ui.close();
                 }
                 ui.separator();
@@ -3045,8 +3128,12 @@ impl eframe::App for NewEraApp {
         crate::video::show(self, &ctx);
         crate::ergonomics::show(self, &ctx);
         crate::cabinets::show(self, &ctx);
-        crate::cutlist::show(self, &ctx);
+        crate::estimate::show(self, &ctx);
+        crate::furniture_list::show(self, &ctx);
+        crate::print::show(self, &ctx);
         crate::preferences::show(self, &ctx);
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::autosave::tick(self, &ctx);
 
         self.follow_theme(&ctx);
         self.shortcuts(&ctx);
@@ -3137,7 +3224,14 @@ impl eframe::App for NewEraApp {
             self.selection.retain(|id| doc.home().contains(*id));
         }
 
-        if let Some(dialog) = self.dialog.take() {
+        // Work a crash took away is offered back before anything else asks.
+        #[cfg(not(target_arch = "wasm32"))]
+        let recovering = crate::autosave::ask(self, &ctx);
+        #[cfg(target_arch = "wasm32")]
+        let recovering = false;
+        if recovering {
+            // Nothing else asks until it is answered.
+        } else if let Some(dialog) = self.dialog.take() {
             match crate::dialogs::show(self, &ctx, dialog) {
                 DialogOutcome::Keep(dialog) => {
                     if self.dialog.is_none() {

@@ -14,6 +14,59 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- Wallpaper quantities: the new `quantities` tool and the "Papel de parede" tab of
+  "Quantitativos…" in the editor (Planta menu) count the rolls the rooms take and say how to
+  cut them. Each wall face the room sees is measured corner to corner, whether the room was
+  drawn on the walls' centerlines or on their faces, with its ceiling height (sloping ceilings
+  too); strips one roll wide are cut to that height plus a trim allowance, and a strip lying
+  wholly over a window or a door becomes the short pieces above and below it. Built-in joinery and fitted
+  cabinets hide the wall behind them, and the splashback between base and wall cabinets is
+  left bare, unless asked. A pattern is matched straight or half-drop: every piece starts on
+  the roll where the pattern is at its phase on the wall, and the pieces are cut longest
+  first, each from the stretch of paper that loses least, so the short ones come from the
+  offcuts. The reply gives the rolls, the least they could be with no waste, m² of wall and of
+  paper, and with `cuts` every piece's roll and place; the editor saves the cutting plan as
+  CSV. Bathrooms, laundries, balconies and outdoor rooms are left out unless named. The
+  usual roll is 0.52 × 10 m in Brazil and 0.53 × 10.05 m elsewhere.
+- "Lista de móveis…" (Ver menu): every piece of the storey on show, or of every storey with
+  their storey in a column, in a table that sorts by name, catalog id, width, depth, height,
+  elevation, angle, color, room, brand or price. A click picks the piece on the plan and a
+  piece picked on the plan lights its row up; a double click opens its dialog. "Exportar
+  CSV…" writes the table as the cut list writes its own (`;`, decimal comma, with a UTF-8
+  byte order mark and names a spreadsheet would run as formulas kept as text), from the
+  same rows `newera_core::inventory` gives the printed list. Picking a piece on another
+  storey brings that storey up, as its tab does.
+- Autosave and crash recovery on the desktop: unsaved work is copied to the app's own folder
+  every 5 minutes (Preferências › Salvamento automático: 1 to 30 minutes, or off), each
+  window to a file of its own that it holds locked while it runs; the copy goes once the
+  project is saved or the window closed. A copy whose window is gone is offered back at the
+  next launch — never one of a window still running, and not while a project opens —
+  and "Recuperar" brings it back unsaved, with its file and assets where they were; that
+  copy stays until the work it held is saved. The browser editor keeps mirroring every change, as it did.
+- Editar › Agrupar (Ctrl+G) and Desagrupar (Ctrl+Shift+G) group the pieces picked on the plan
+  and put a group's parts back, each one undo step — what MCP `arrange` already did.
+- Editar › Alinhar e distribuir: line two or more picked pieces up on their left, right, top
+  or bottom edges or their centers, and even out the gaps between three or more, horizontally
+  or vertically, the outer ones staying put. One undo step each. Grouping, aligning and
+  distributing (MCP `arrange` too) refuse pieces on different storeys.
+- "Materiais do modelo" in the furniture dialog of an imported model: its named materials,
+  each with the file's color or one set over it, an image over it (desktop) and how often
+  that image repeats, and "Restaurar" back to the file — what MCP `edit_model action=material`
+  sets, by the same names.
+- Arquivo › Imprimir… (Ctrl+P): paper (A4, A3, Letter), orientation, the plan fitted or at
+  1:50 or 1:100, and what goes in — the storey's plan, its furniture list as a table over as
+  many pages as it takes, and on the desktop the 3D view as on screen (the browser editor
+  prints the plan and the list). The PDF goes to the system's printing (`lp`/`lpr` through
+  CUPS on Linux and macOS, the shell's print verb on Windows) or, without one, opens in the
+  PDF viewer; "Salvar PDF…" keeps it. In the browser it opens in a new tab for the browser's
+  print, or is downloaded when the browser keeps the tab from opening. A Sweet Home 3D file's page setup comes up as it was saved.
+- PDFs (printing and Arquivo › Exportar planta) set their text in Ubuntu Light, the window's
+  own font, embedded as a Unicode font: Cyrillic names and headings and the ⅛ to ⅞ of
+  imperial lengths print as written instead of as "?", and the text can be searched and
+  copied. Bold text is the same font stroked.
+- The room dialog slopes the ceiling ("Teto inclinado": it follows the walls' profile, gables
+  and lean-tos, instead of staying flat), and a lamp's dialog sets the color of its light
+  beside its power; picking a color replaces the lamp's color temperature.
 - Stairs from parameters: straight, L (on a quarter landing or three winders), U (on a half
   landing) and spiral, in the catalog (Estrutura) as "Escada reta", "Escada em L",
   "Escada em U" and "Escada caracol". Their dialog sets the shape, risers (automatic: none
@@ -48,6 +101,14 @@ All notable changes to this project are documented here. The format follows
 - GitHub Sponsors: a Sponsor button on the repository (`.github/FUNDING.yml`), sponsor badges
   and a Sponsors section in both READMEs, and GitHub Sponsors next to Buy Me a Coffee on the
   support page.
+
+### Changed
+
+- "Quantitativos…" (Planta menu) is one window for every count of what to buy, a tab each:
+  "Papel de parede", "Marcenaria" (the cut list, as "Lista de corte…" had it) and
+  "Instalações" (the electrical and plumbing points and line lengths the "Quantitativos"
+  button of the projects bar showed in a dialog). "Lista de corte…" and that button open it
+  on their tab.
 
 ## [3.4.1] - 2026-11-26
 

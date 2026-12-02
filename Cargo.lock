@@ -1159,9 +1159,9 @@ dependencies = [
 
 [[package]]
 name = "cookie"
-version = "0.18.2"
+version = "0.18.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a373e3602691c3cdea496d2f0ee5935151e6168fe87739483c463db1b2f2f87"
+checksum = "d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a"
 dependencies = [
  "percent-encoding",
  "time",
@@ -3465,6 +3465,7 @@ dependencies = [
  "newera-joinery",
  "newera-mcp",
  "newera-plugins",
+ "newera-quantities",
  "newera-render",
  "newera-sh3d",
  "newera-telemetry",
@@ -3593,6 +3594,7 @@ dependencies = [
  "newera-ergonomics",
  "newera-joinery",
  "newera-plugins",
+ "newera-quantities",
  "newera-render",
  "newera-sh3d",
  "newera-telemetry",
@@ -3619,6 +3621,17 @@ name = "newera-plugins"
 version = "3.4.1"
 dependencies = [
  "newera-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "newera-quantities"
+version = "3.4.1"
+dependencies = [
+ "geo",
+ "newera-core",
+ "schemars",
  "serde",
  "serde_json",
 ]

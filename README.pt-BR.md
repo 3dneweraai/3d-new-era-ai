@@ -214,6 +214,11 @@ fotos com path tracing. Todas as imagens saíram do próprio editor.
 - **Marcenaria que a oficina consegue fazer.** Armários, guarda-roupas, painéis ripados,
   bancadas com recortes exatos de cuba e cooktop, sancas com LED e sofás modulares, com
   lista de corte em CSV ou DXF/SVG.
+- **O que comprar, num lugar só.** `quantities` (e *Planta → Quantitativos…*, uma janela
+  para todas as contas: papel de parede, lista de corte da marcenaria, pontos de elétrica e
+  hidráulica) calcula os rolos de papel de parede de cada cômodo: faixas na altura de cada
+  parede, pedaços acima de portas e janelas tirados das sobras, encaixe da estampa (reto ou
+  desencontrado), nada atrás da marcenaria, e o plano de corte rolo a rolo em CSV.
 - **Conferido para quem vai morar.** Revisão de ergonomia (circulação, camas e banheiros
   por pessoa, triângulo da cozinha, giro de cadeira de rodas) e lux por cômodo por
   fotometria, cada achado ligado à [norma de origem](docs/STANDARDS.md) e com a correção
@@ -223,6 +228,10 @@ fotos com path tracing. Todas as imagens saíram do próprio editor.
 - **Imagens que vendem o projeto.** Planta humanizada, elevações e cortes, vista aérea em
   corte, fotos com o sol da bússola e as luzes que você colocou, e vídeos por um caminho de
   câmera. Tudo renderiza na CPU, até num servidor sem tela.
+- **Os hábitos de editor do Sweet Home 3D.** Lista de móveis ordenável com exportação em
+  CSV, impressão (planta, lista de móveis e vista 3D em A4, A3 ou Carta), agrupar e
+  desagrupar, alinhar e distribuir, cor e imagem por material nos modelos importados e
+  salvamento automático com recuperação após falha.
 - **Telhados e estrutura.** Telhados de quatro, duas ou uma água gerados sobre as paredes,
   com claraboias e as paredes acompanhando; escadas reta, em L, em U e caracol a partir dos
   parâmetros; a planta sai também em DXF, por camadas, para o CAD.

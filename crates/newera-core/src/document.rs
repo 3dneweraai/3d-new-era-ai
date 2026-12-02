@@ -590,6 +590,14 @@ impl Document {
         self.path = Some(path.into());
     }
 
+    /// Marks the state at `revision` as saved to `path`: a save written in
+    /// the background holds the revision it read, and an edit made while it
+    /// was being written stays unsaved.
+    pub fn mark_saved_at(&mut self, path: impl Into<PathBuf>, revision: u64) {
+        self.saved_revision = revision;
+        self.path = Some(path.into());
+    }
+
     pub fn path(&self) -> Option<&Path> {
         self.path.as_deref()
     }
@@ -621,6 +629,12 @@ impl Document {
     /// True when there are changes since the last save or load.
     pub fn is_modified(&self) -> bool {
         self.revision != self.saved_revision
+    }
+
+    /// Counts the current state as not saved anywhere: a project brought
+    /// back from an autosave holds work its file does not have yet.
+    pub fn mark_unsaved(&mut self) {
+        self.saved_revision = self.revision.wrapping_sub(1);
     }
 }
 
@@ -705,6 +719,43 @@ mod tests {
         doc.mark_saved("/tmp/x.newera");
         doc.add_variant(None, true);
         assert!(doc.is_modified());
+    }
+
+    /// A project brought back from an autosave counts as unsaved until it is
+    /// saved again.
+    #[test]
+    fn a_recovered_project_is_unsaved_until_saved() {
+        let mut doc = Document::default();
+        doc.load(Home::default());
+        assert!(!doc.is_modified());
+        doc.mark_unsaved();
+        assert!(doc.is_modified());
+        doc.mark_saved("/tmp/x.newera");
+        assert!(!doc.is_modified());
+    }
+
+    /// A save written in the background marks only what it wrote as saved:
+    /// an edit made in the meantime is still unsaved.
+    #[test]
+    fn an_edit_made_while_saving_stays_unsaved() {
+        let mut doc = Document::default();
+        doc.load(Home::default());
+        doc.mark_unsaved();
+        let written = doc.revision();
+        doc.mark_unsaved();
+        doc.mark_saved_at("/tmp/x.newera", written);
+        assert!(!doc.is_modified());
+        doc.execute(Command::insert(crate::Level {
+            id: crate::LevelId(7),
+            name: "Mezanino".into(),
+            ..crate::Level::default()
+        }))
+        .unwrap();
+        let edited = doc.revision();
+        doc.mark_saved_at("/tmp/x.newera", written);
+        assert_ne!(edited, written);
+        assert!(doc.is_modified());
+        assert_eq!(doc.path(), Some(std::path::Path::new("/tmp/x.newera")));
     }
 
     /// A room 400 × 400 with walls 280 tall and its ceiling at the storey
