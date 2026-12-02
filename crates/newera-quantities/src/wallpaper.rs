@@ -251,6 +251,7 @@ pub enum EstimateError {
 }
 
 impl std::fmt::Display for EstimateError {
+    /// The error in words, for a reply.
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::NoRoom(id) => write!(f, "no room {id}"),
@@ -400,10 +401,12 @@ pub fn estimate_faces(
     })
 }
 
+/// Rounded to the hundredth.
 fn round2(v: f64) -> f64 {
     (v * 100.0).round() / 100.0
 }
 
+/// Refuses a roll, repeat or allowance that makes no sense.
 fn check(spec: &Wallpaper) -> Result<(), EstimateError> {
     if !(spec.roll_width >= 10.0 && spec.roll_width <= 500.0) {
         return Err(EstimateError::Spec("roll_width must be 10 to 500 cm"));
@@ -456,7 +459,9 @@ fn hiding(face: &Face, spec: &Wallpaper) -> Vec<([f64; 2], [f64; 2])> {
         .filter(|h| h.kind.is_opening() || !spec.behind_built_ins)
         .map(|h| (h.x, h.z))
         .collect();
-    if !spec.splashback && !spec.behind_built_ins {
+    // The splashback is the tiles' whether or not the wall behind the
+    // cabinets is papered.
+    if !spec.splashback {
         let built: Vec<&Hole> = face.holes.iter().filter(|h| !h.kind.is_opening()).collect();
         for base in built.iter().filter(|h| h.z[1] <= BASE_TOP) {
             for upper in built.iter().filter(|h| h.z[0] >= WALL_BOTTOM) {
@@ -530,6 +535,7 @@ fn needed(
     out
 }
 
+/// Overlapping intervals merged, sorted.
 fn union(mut v: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
     v.sort_by(|a, b| a[0].total_cmp(&b[0]));
     let mut out: Vec<[f64; 2]> = Vec::new();
@@ -542,6 +548,7 @@ fn union(mut v: Vec<[f64; 2]>) -> Vec<[f64; 2]> {
     out
 }
 
+/// What two sets of intervals share.
 fn intersect(a: &[[f64; 2]], b: &[[f64; 2]]) -> Vec<[f64; 2]> {
     let mut out = Vec::new();
     for x in a {
@@ -563,26 +570,53 @@ fn net_area(face: &Face, holes: &[([f64; 2], [f64; 2])], spec: &Wallpaper) -> f6
     for (hx, _) in holes {
         xs.extend(hx.iter().copied().filter(|e| *e > 0.0 && *e < face.length));
     }
+    // Where a sloping ceiling crosses the top or the foot of the band, the
+    // band's height bends: a column edge there keeps it straight between.
+    // So does it where the ceiling crosses the foot or the top of a hole,
+    // and a centimetre above the top of a hole or the foot of the band,
+    // where the sliver over it starts to take paper: within a column what
+    // shows is then linear in x, and its midpoint is its mean.
+    let mut levels: Vec<f64> = vec![spec.from, spec.from + 1.0];
+    levels.extend(spec.to);
+    for (_, z) in holes {
+        levels.extend([z[0], z[1], z[1] + 1.0]);
+    }
+    for k in levels {
+        for w in face.ceiling.windows(2) {
+            let (h0, h1) = (w[0].1 - spec.below_ceiling, w[1].1 - spec.below_ceiling);
+            if (h0 - k) * (h1 - k) < 0.0 {
+                xs.push(w[0].0 + (k - h0) / (h1 - h0) * (w[1].0 - w[0].0));
+            }
+        }
+    }
     xs.sort_by(f64::total_cmp);
     xs.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
     xs.windows(2)
         .map(|w| {
+            // Exact for a straight ceiling over the column: the visible
+            // height is linear in x, so its midpoint is its mean.
             let mid = f64::midpoint(w[0], w[1]);
             let ceiling = face.ceiling_at(mid) - spec.below_ceiling;
             let top = spec.to.map_or(ceiling, |t| t.min(ceiling));
-            let band = (top - spec.from).max(0.0);
-            let hidden: f64 = union(
+            let hidden = union(
                 holes
                     .iter()
                     .filter(|(hx, _)| hx[0] <= mid && mid <= hx[1])
                     .map(|(_, z)| [z[0].max(spec.from), z[1].min(top)])
                     .filter(|z| z[1] > z[0])
                     .collect(),
-            )
-            .iter()
-            .map(|z| z[1] - z[0])
-            .sum();
-            (band - hidden).max(0.0) * (w[1] - w[0])
+            );
+            // What shows between them, as the cut plan sees it: a sliver
+            // under a centimetre takes no piece and counts no paper.
+            let mut shown = 0.0;
+            let mut z = spec.from;
+            for h in hidden.iter().chain(std::iter::once(&[top, top])) {
+                if h[0] - z >= 1.0 {
+                    shown += h[0] - z;
+                }
+                z = z.max(h[1]);
+            }
+            shown * (w[1] - w[0])
         })
         .sum()
 }
@@ -688,6 +722,7 @@ fn cut(
     Ok(placed.into_iter().flatten().collect())
 }
 
+/// Rounded to the tenth.
 fn round1(v: f64) -> f64 {
     (v * 10.0).round() / 10.0
 }
@@ -696,6 +731,7 @@ fn round1(v: f64) -> f64 {
 #[allow(clippy::float_cmp)] // the figures compared are exact by construction
 mod tests {
     use super::*;
+    use crate::faces::HoleKind;
     use newera_core::{Furniture, FurnitureId, Opening, OpeningKind, Point2, Wall};
 
     /// A wall 15 cm thick and 270 cm high between two centerline points.
@@ -757,6 +793,7 @@ mod tests {
         estimate(home, &[RoomId(10)], &[], spec).unwrap()
     }
 
+    /// Each face is measured between the room's inside corners, with its ceiling and its compass side.
     #[test]
     fn the_faces_are_the_inside_lengths_corner_to_corner() {
         let home = room();
@@ -786,6 +823,194 @@ mod tests {
         );
     }
 
+    /// With no pattern, a roll gives three 280 cm strips.
+    #[test]
+    fn an_open_passage_is_a_passage_not_a_window() {
+        let mut home = room();
+        home.furniture
+            .push(opening(22, OpeningKind::Passage, 200.0, 90.0, [0.0, 210.0]));
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        assert_eq!(
+            north.holes.iter().map(|h| &h.kind).collect::<Vec<_>>(),
+            [&HoleKind::Passage {
+                id: FurnitureId(22)
+            }]
+        );
+        assert!(north.holes[0].kind.is_opening());
+    }
+
+    #[test]
+    fn a_thin_panel_flat_on_the_wall_covers_it() {
+        // A 1 cm panel, 100 cm wide and full height, on the north face
+        // (y = 7.5).
+        let mut home = room();
+        home.furniture.push(Furniture {
+            id: FurnitureId(23),
+            catalog: "panel".into(),
+            name: "Painel".into(),
+            position: Point2::new(207.5, 8.0),
+            width: 100.0,
+            depth: 1.0,
+            height: 270.0,
+            ..Furniture::default()
+        });
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        assert_eq!(north.holes.len(), 1, "{:?}", north.holes);
+        let hole = &north.holes[0];
+        assert_eq!(hole.kind.id(), FurnitureId(23));
+        assert!((hole.x[1] - hole.x[0] - 100.0).abs() < 0.5, "{hole:?}");
+        assert!((hole.z[1] - 270.0).abs() < 1e-6, "{hole:?}");
+        // Furniture standing off the wall still does not count.
+        home.furniture[0].position.y = 30.0;
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        assert!(north.holes.is_empty(), "{:?}", north.holes);
+    }
+
+    #[test]
+    fn two_thin_panels_of_a_group_leave_the_wall_between_them_bare() {
+        // A slatted group: two 53 cm panels 1 cm thick on the north face,
+        // 53 cm apart.
+        let mut home = room();
+        let panel = |id: u64, x: f64| Furniture {
+            id: FurnitureId(id),
+            catalog: "panel".into(),
+            position: Point2::new(x, 8.0),
+            width: 53.0,
+            depth: 1.0,
+            height: 270.0,
+            ..Furniture::default()
+        };
+        let mut group = Furniture {
+            id: FurnitureId(30),
+            name: "Ripado".into(),
+            position: Point2::new(137.0, 8.0),
+            width: 159.0,
+            depth: 1.0,
+            height: 270.0,
+            children: vec![panel(31, 84.0), panel(32, 190.0)],
+            ..Furniture::default()
+        };
+        group
+            .properties
+            .insert("joinery:kind".into(), "slats".into());
+        home.furniture.push(group);
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        let widths: Vec<f64> = north
+            .holes
+            .iter()
+            .map(|h| (h.x[1] - h.x[0]).round())
+            .collect();
+        assert_eq!(widths, [53.0, 53.0], "{:?}", north.holes);
+    }
+
+    #[test]
+    fn a_wall_stopping_short_of_the_corner_leaves_the_end_open() {
+        // Wall 1 starts 45 cm along: 37.5 cm of the room's north edge has
+        // no wall, within JOINT but with nothing behind it.
+        let mut home = room();
+        home.walls[0].start = Point2::new(45.0, 0.0);
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        assert!((north.length - 362.5).abs() < 0.5, "{}", north.length);
+    }
+
+    #[test]
+    fn a_group_s_parts_above_one_another_and_flat_beside_are_each_a_hole() {
+        // One fitted group: a base cabinet 0..90, a wall cabinet 150..220
+        // over it, and a 1 cm panel flat on the wall beside them.
+        let mut home = room();
+        let part = |id: u64, x: f64, w: f64, d: f64, z: [f64; 2]| Furniture {
+            id: FurnitureId(id),
+            catalog: "box".into(),
+            position: Point2::new(x, 7.5 + d / 2.0),
+            width: w,
+            depth: d,
+            elevation: z[0],
+            height: z[1] - z[0],
+            ..Furniture::default()
+        };
+        let mut group = Furniture {
+            id: FurnitureId(40),
+            name: "Cozinha".into(),
+            position: Point2::new(160.0, 37.5),
+            width: 240.0,
+            depth: 60.0,
+            height: 220.0,
+            children: vec![
+                part(41, 100.0, 100.0, 60.0, [0.0, 90.0]),
+                part(42, 100.0, 100.0, 35.0, [150.0, 220.0]),
+                part(43, 230.0, 50.0, 1.0, [0.0, 270.0]),
+            ],
+            ..Furniture::default()
+        };
+        group
+            .properties
+            .insert("joinery:kind".into(), "cabinet".into());
+        home.furniture.push(group);
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        let mut zs: Vec<[f64; 2]> = north.holes.iter().map(|h| h.z).collect();
+        zs.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
+        assert_eq!(
+            zs,
+            [[0.0, 90.0], [0.0, 270.0], [150.0, 220.0]],
+            "{:?}",
+            north.holes
+        );
+    }
+
+    #[test]
+    fn parts_side_by_side_keep_their_own_heights() {
+        // One group: a base 0..90 at 50..156 cm along the wall and, touching
+        // it, a wall cabinet 150..220 at 156..262.
+        let mut home = room();
+        let part = |id: u64, x0: f64, x1: f64, d: f64, z: [f64; 2]| Furniture {
+            id: FurnitureId(id),
+            catalog: "box".into(),
+            position: Point2::new(7.5 + f64::midpoint(x0, x1), 7.5 + d / 2.0),
+            width: x1 - x0,
+            depth: d,
+            elevation: z[0],
+            height: z[1] - z[0],
+            ..Furniture::default()
+        };
+        let mut group = Furniture {
+            id: FurnitureId(50),
+            name: "Cozinha".into(),
+            position: Point2::new(7.5 + 156.0, 37.5),
+            width: 212.0,
+            depth: 60.0,
+            height: 220.0,
+            children: vec![
+                part(51, 50.0, 156.0, 60.0, [0.0, 90.0]),
+                part(52, 156.0, 262.0, 35.0, [150.0, 220.0]),
+            ],
+            ..Furniture::default()
+        };
+        group
+            .properties
+            .insert("joinery:kind".into(), "cabinet".into());
+        home.furniture.push(group);
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let north = faces.iter().find(|f| f.wall == WallId(1)).unwrap();
+        let mut holes: Vec<([i64; 2], [i64; 2])> = north
+            .holes
+            .iter()
+            .map(|h| (h.x.map(|v| v.round() as i64), h.z.map(|v| v.round() as i64)))
+            .collect();
+        holes.sort_unstable();
+        assert_eq!(
+            holes,
+            [([50, 156], [0, 90]), ([156, 262], [150, 220])],
+            "{:?}",
+            north.holes
+        );
+    }
+
     #[test]
     fn a_plain_paper_takes_three_strips_a_roll() {
         // 8 + 6 + 8 + 6 strips of 270 + 2 × 5 cm; three come out of 10.05 m.
@@ -797,6 +1022,7 @@ mod tests {
         assert!((est.area - 14.0 * 2.7).abs() < 0.01, "{}", est.area);
     }
 
+    /// A strip wholly over a window becomes the pieces below and above it, cut from offcuts.
     #[test]
     fn a_strip_over_a_window_becomes_pieces_cut_from_offcuts() {
         let mut home = room();
@@ -838,6 +1064,7 @@ mod tests {
         );
     }
 
+    /// Only a strip wholly over a door is shortened to the piece above it.
     #[test]
     fn a_door_hides_the_strips_it_spans_and_no_more() {
         let mut home = room();
@@ -850,6 +1077,7 @@ mod tests {
         assert_eq!(over[0].z, [210.0, 270.0]);
     }
 
+    /// Every piece starts on the roll at its pattern phase, shifted every other strip for a half-drop.
     #[test]
     fn a_pattern_is_cut_at_its_phase() {
         let spec = Wallpaper {
@@ -882,6 +1110,7 @@ mod tests {
         );
     }
 
+    /// A long repeat leaves room for fewer strips per roll.
     #[test]
     fn a_large_repeat_costs_rolls() {
         // A 120 cm repeat: 280 cm pieces start every 360 cm, so a roll
@@ -895,6 +1124,7 @@ mod tests {
         assert!(est.waste > 0.3);
     }
 
+    /// Built-in cabinets hide the wall and the splashback, unless asked otherwise.
     #[test]
     fn built_ins_save_the_wall_behind_and_the_splashback() {
         let mut home = room();
@@ -930,12 +1160,36 @@ mod tests {
             face0.iter().all(|p| p.z == [220.0, 270.0]),
             "only above the wall cabinets"
         );
+        // Behind the cabinets, but the splashback between them stays the
+        // tiles'.
         let with = Wallpaper {
             behind_built_ins: true,
             ..Wallpaper::default()
         };
+        let est = count(&home, &with);
+        let over: Vec<&Piece> = est
+            .pieces
+            .iter()
+            .filter(|p| {
+                let strip = &est.strips[p.strip];
+                strip.wall == WallId(1) && strip.x[0] > 100.0 && strip.x[1] < 215.0
+            })
+            .collect();
+        assert!(
+            over.iter().any(|p| p.z == [0.0, 90.0]),
+            "behind the base: {over:?}"
+        );
+        assert!(
+            !over.iter().any(|p| p.z[0] < 120.0 && p.z[1] > 120.0),
+            "{over:?}"
+        );
+        let all = Wallpaper {
+            behind_built_ins: true,
+            splashback: true,
+            ..Wallpaper::default()
+        };
         assert_eq!(
-            count(&home, &with)
+            count(&home, &all)
                 .pieces
                 .iter()
                 .filter(|p| p.length < 280.0)
@@ -954,6 +1208,64 @@ mod tests {
     }
 
     #[test]
+    fn the_wall_over_an_opening_counts_where_the_ceiling_rises_past_it() {
+        // A 20 cm face under a ceiling rising from 200 to 300 cm, an opening
+        // up to 250 across it: over the right half the wall shows above the
+        // opening, from where it is a centimetre tall.
+        let face = Face {
+            room: RoomId(1),
+            wall: WallId(1),
+            side: 1.0,
+            length: 20.0,
+            start: Point2::new(0.0, 0.0),
+            dir: (1.0, 0.0),
+            outward: (0.0, -1.0),
+            ceiling: vec![(0.0, 200.0), (20.0, 300.0)],
+            holes: Vec::new(),
+        };
+        let holes = [([0.0, 20.0], [0.0, 250.0])];
+        let area = net_area(&face, &holes, &Wallpaper::default());
+        // 5 cm a cm over 250 from x = 10, counted from x = 10.2:
+        // 2.5 × (10² − 0.2²).
+        assert!((area - 249.9).abs() < 1e-6, "{area}");
+    }
+
+    /// A band above a dado and a bare strip under the ceiling shorten every strip.
+    #[test]
+    fn a_sliver_takes_no_paper_and_a_slope_is_cut_where_it_crosses_the_band() {
+        // 0.8 cm under the ceiling: nothing to cut, nothing counted.
+        let spec = Wallpaper {
+            from: 269.2,
+            ..Wallpaper::default()
+        };
+        let est = count(&room(), &spec);
+        assert_eq!((est.rolls, est.area), (0, 0.0));
+        // A wall rising from 230 to 270 over its 300 cm, papered to 250:
+        // the band is the ceiling up to where it crosses 250, then 250.
+        let mut home = room();
+        home.walls[1].height = 230.0;
+        home.walls[1].height_at_end = Some(270.0);
+        home.walls[0].height = 230.0;
+        home.walls[2].height = 270.0;
+        home.rooms[0].ceiling_flat = false;
+        let spec = Wallpaper {
+            to: Some(250.0),
+            ..Wallpaper::default()
+        };
+        let faces = room_faces(&home, &home.rooms[0]).0;
+        let east = faces.iter().find(|f| f.wall == WallId(2)).unwrap();
+        let area = net_area(east, &[], &spec);
+        // Exactly: under the cap the ceiling's average, above it 250.
+        let exact: f64 = (0..3000)
+            .map(|k| {
+                let x = (f64::from(k) + 0.5) / 10.0;
+                east.ceiling_at(x).min(250.0) * 0.1
+            })
+            .sum();
+        assert!((area - exact).abs() < 1.0, "{area} vs {exact}");
+    }
+
+    #[test]
     fn a_band_and_a_cornice_shorten_every_strip() {
         let spec = Wallpaper {
             from: 90.0,
@@ -966,6 +1278,7 @@ mod tests {
         assert_eq!(est.rolls, 6);
     }
 
+    /// One wall can be counted alone, and a spare roll is added.
     #[test]
     fn one_wall_alone_and_a_spare() {
         let spec = Wallpaper {
@@ -977,6 +1290,7 @@ mod tests {
         assert_eq!(est.rolls, 3 + 1);
     }
 
+    /// A room drawn on the walls' centerlines is measured inside them.
     #[test]
     fn a_room_drawn_on_the_centerlines_is_measured_inside_the_walls() {
         let mut home = room();
@@ -993,6 +1307,7 @@ mod tests {
         assert_eq!(count(&home, &Wallpaper::default()).rolls, 10);
     }
 
+    /// Under a sloping ceiling each strip has its own height.
     #[test]
     fn a_sloping_ceiling_cuts_each_strip_to_its_own_height() {
         let mut home = room();
@@ -1016,6 +1331,7 @@ mod tests {
         );
     }
 
+    /// Wet rooms are left out by default, and the CSV lists the pieces roll by roll.
     #[test]
     fn wet_rooms_are_not_papered_and_the_plan_is_written_roll_by_roll() {
         let mut bath = Room::new(RoomId(1), "Banheiro social", vec![]);
@@ -1031,6 +1347,7 @@ mod tests {
         assert!(lines[1].starts_with("1,0,280,r10,w"), "{}", lines[1]);
     }
 
+    /// A roll of no width and an unknown room are refused.
     #[test]
     fn a_room_named_twice_is_counted_once() {
         let home = room();

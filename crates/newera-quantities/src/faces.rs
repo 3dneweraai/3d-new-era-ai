@@ -8,10 +8,10 @@
 //! centerline). Stretches of an edge with no wall behind them, an opening
 //! between two rooms, are left out.
 
-use geo::{Area, BooleanOps, Contains, MultiPolygon};
+use geo::{Area, BooleanOps, Contains, MultiPolygon, Polygon};
 use newera_core::{
     CeilingTriangle, Furniture, FurnitureId, Home, OpeningKind, Point2, Room, RoomId, RunBlock,
-    Wall, WallId, room_ceiling, to_polygon, wall_run,
+    RunObstacle, Wall, WallId, room_ceiling, to_polygon, wall_run,
 };
 use serde::Serialize;
 
@@ -35,6 +35,10 @@ pub enum HoleKind {
     Window {
         id: FurnitureId,
     },
+    /// An open passage, without a leaf.
+    Passage {
+        id: FurnitureId,
+    },
     /// Joinery or a fitted cabinet standing against the face.
     BuiltIn {
         id: FurnitureId,
@@ -46,11 +50,14 @@ impl HoleKind {
     /// The element that makes the hole.
     pub fn id(&self) -> FurnitureId {
         match self {
-            Self::Door { id } | Self::Window { id } | Self::BuiltIn { id, .. } => *id,
+            Self::Door { id }
+            | Self::Window { id }
+            | Self::Passage { id }
+            | Self::BuiltIn { id, .. } => *id,
         }
     }
 
-    /// True for a door or a window.
+    /// True for a door, a window or a passage.
     pub fn is_opening(&self) -> bool {
         !matches!(self, Self::BuiltIn { .. })
     }
@@ -124,6 +131,16 @@ impl Face {
     pub fn at(&self, x: f64) -> Point2 {
         Point2::new(self.start.x + self.dir.0 * x, self.start.y + self.dir.1 * x)
     }
+}
+
+/// Whether the home is in Brazil, by its compass's country: what is sold
+/// there comes in its own packs.
+pub(crate) fn in_brazil(home: &Home) -> bool {
+    home.compass.country.as_deref().is_some_and(|c| {
+        c.eq_ignore_ascii_case("BR")
+            || c.eq_ignore_ascii_case("Brasil")
+            || c.eq_ignore_ascii_case("Brazil")
+    })
 }
 
 /// A plan direction as a bearing, clockwise from geographic north in
@@ -210,10 +227,17 @@ pub fn room_faces(home: &Home, room: &Room) -> (Vec<Face>, Vec<Skipped>) {
         // Close corners and joints, split overlaps halfway; a gap with no
         // wall behind it is an opening and stays open.
         for k in 0..spans.len() {
-            if k == 0 && spans[0].0 <= JOINT {
+            // To the edge's end only where a wall meets it there: a wall
+            // stopping short of the corner leaves an open end.
+            let start = spans[0].0;
+            if k == 0 && start <= JOINT && (start <= 1.0 || walled(start / 2.0)) {
                 spans[0].0 = 0.0;
             }
-            if k + 1 == spans.len() && len - spans[k].1 <= JOINT {
+            let end = spans[k].1;
+            if k + 1 == spans.len()
+                && len - end <= JOINT
+                && (len - end <= 1.0 || walled(f64::midpoint(end, len)))
+            {
                 spans[k].1 = len;
             }
             if k + 1 < spans.len() {
@@ -263,11 +287,15 @@ pub fn room_faces(home: &Home, room: &Room) -> (Vec<Face>, Vec<Skipped>) {
     (faces, skipped)
 }
 
-/// The room's outline less the walls: the edges of what is left run along
-/// the wall faces the room sees, whether the room was drawn on the walls'
-/// centerlines or on their faces. Each edge comes with the unit direction
-/// pointing into the room. Collinear edges in a row are joined.
-fn inner_edges(room: &Room, outlines: &[Vec<Point2>]) -> Vec<(Point2, Point2, (f64, f64))> {
+/// The floor of a room inside its walls: the room's outline less the
+/// walls' outlines, slivers left outside the walls dropped. What a floor or a
+/// ceiling covers.
+pub fn inner_outline(home: &Home, room: &Room) -> Vec<Polygon<f64>> {
+    inner_shape(room, &home.level_view(room.level).wall_outlines())
+}
+
+/// [`inner_outline`] with the storey's wall outlines already at hand.
+fn inner_shape(room: &Room, outlines: &[Vec<Point2>]) -> Vec<Polygon<f64>> {
     if room.points.len() < 3 {
         return Vec::new();
     }
@@ -279,15 +307,24 @@ fn inner_edges(room: &Room, outlines: &[Vec<Point2>]) -> Vec<(Point2, Point2, (f
             .map(|o| to_polygon(o))
             .collect(),
     );
-    let inside = shape.difference(&walls);
     let total = shape.unsigned_area().max(1.0);
+    shape
+        .difference(&walls)
+        .into_iter()
+        .filter(|poly| {
+            let area = poly.unsigned_area();
+            area >= 2000.0 || area >= total * 0.05
+        })
+        .collect()
+}
+
+/// The room's outline less the walls: the edges of what is left run along
+/// the wall faces the room sees, whether the room was drawn on the walls'
+/// centerlines or on their faces. Each edge comes with the unit direction
+/// pointing into the room. Collinear edges in a row are joined.
+fn inner_edges(room: &Room, outlines: &[Vec<Point2>]) -> Vec<(Point2, Point2, (f64, f64))> {
     let mut out = Vec::new();
-    for poly in &inside {
-        // Slivers outside the walls when the room was drawn past them.
-        let area = poly.unsigned_area();
-        if area < 2000.0 && area < total * 0.05 {
-            continue;
-        }
+    for poly in &inner_shape(room, outlines) {
         for ring in std::iter::once(poly.exterior()).chain(poly.interiors()) {
             let mut pts: Vec<Point2> = ring.0.iter().map(|c| Point2::new(c.x, c.y)).collect();
             if pts.len() > 1 && pts[0].distance(pts[pts.len() - 1]) < 1e-6 {
@@ -318,7 +355,7 @@ fn inner_edges(room: &Room, outlines: &[Vec<Point2>]) -> Vec<(Point2, Point2, (f
 }
 
 /// Drops the vertices that sit on a straight line between their neighbours.
-fn join_collinear(mut pts: Vec<Point2>) -> Vec<Point2> {
+pub(crate) fn join_collinear(mut pts: Vec<Point2>) -> Vec<Point2> {
     let mut changed = true;
     while changed && pts.len() > 3 {
         changed = false;
@@ -422,6 +459,7 @@ pub fn is_built_in(piece: &Furniture) -> bool {
 
 /// A piece anywhere in the home, groups included.
 fn find(home: &Home, id: FurnitureId) -> Option<&Furniture> {
+    /// Depth-first search for `id` among `list` and its groups.
     fn walk(list: &[Furniture], id: FurnitureId) -> Option<&Furniture> {
         list.iter().find_map(|f| {
             if f.id == id {
@@ -432,6 +470,43 @@ fn find(home: &Home, id: FurnitureId) -> Option<&Furniture> {
         })
     }
     walk(&home.furniture, id)
+}
+
+/// Top-level pieces standing against `face` that `keep` picks, as the
+/// stretch `[x0, x1]` of the face they cover and the piece.
+pub fn pieces_against<'a>(
+    home: &'a Home,
+    face: &Face,
+    keep: &dyn Fn(&Furniture) -> bool,
+) -> Vec<([f64; 2], &'a Furniture)> {
+    let Some(w) = home.walls.iter().find(|w| w.id == face.wall) else {
+        return Vec::new();
+    };
+    let Some(run) = wall_run(home, w.id, face.side, AGAINST, (0.0, 100_000.0), &|f| {
+        f.opening.is_some() || !keep(f)
+    }) else {
+        return Vec::new();
+    };
+    let wl = w.start.distance(w.end).max(1e-9);
+    let u = ((w.end.x - w.start.x) / wl, (w.end.y - w.start.y) / wl);
+    let along = u.0 * face.dir.0 + u.1 * face.dir.1;
+    let a0 = (face.start.x - w.start.x) * u.0 + (face.start.y - w.start.y) * u.1;
+    let to_x = |a: f64| (a - a0) * along;
+    let mut out: Vec<([f64; 2], &Furniture)> = Vec::new();
+    for o in &run.obstacles {
+        let RunBlock::Piece { id, .. } = &o.block else {
+            continue;
+        };
+        let Some(piece) = home.furniture.iter().find(|f| f.id == *id) else {
+            continue;
+        };
+        let (a, b) = (to_x(o.from), to_x(o.to));
+        let x = [a.min(b).max(0.0), a.max(b).min(face.length)];
+        if x[1] - x[0] >= 0.5 && !out.iter().any(|(_, p)| p.id == piece.id) {
+            out.push((x, piece));
+        }
+    }
+    out
 }
 
 /// Doors, windows and built-ins on the face, in its frame.
@@ -446,8 +521,10 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
     let along = u.0 * face.dir.0 + u.1 * face.dir.1;
     let a0 = (face.start.x - w.start.x) * u.0 + (face.start.y - w.start.y) * u.1;
     let to_x = |a: f64| (a - a0) * along;
+    let mut obstacles = run.obstacles;
+    obstacles.extend(flush(home, w, side, &obstacles));
     let mut out = Vec::new();
-    for o in &run.obstacles {
+    for o in &obstacles {
         let (kind, piece) = match &o.block {
             RunBlock::Opening { id, .. } => {
                 let Some(piece) = find(home, *id) else {
@@ -460,6 +537,7 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
                 }
                 let kind = match piece.opening.as_ref().map(|o| o.kind) {
                     Some(OpeningKind::Door) => HoleKind::Door { id: *id },
+                    Some(OpeningKind::Passage) => HoleKind::Passage { id: *id },
                     _ => HoleKind::Window { id: *id },
                 };
                 (kind, piece)
@@ -488,37 +566,200 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
         if x1 - x0 < 0.5 {
             continue;
         }
-        // A group covers the wall only where its solid parts do: a cove is as
-        // high as the ceiling, its strips only under it.
-        let parts = if kind.is_opening() {
-            None
+        let spans: Vec<Covered> = if kind.is_opening() {
+            vec![((o.from, o.to), vec![piece.height_range()])]
         } else {
-            covering(piece, w, side, o.from, o.to)
+            covered(piece, w, side, o.from, o.to)
         };
-        let (lo, hi) = parts.unwrap_or_else(|| piece.height_range());
-        if out.iter().any(|h: &Hole| {
-            h.kind.id() == kind.id() && (h.x[0] - x0).abs() < 1e-6 && (h.x[1] - x1).abs() < 1e-6
-        }) {
-            continue;
+        for ((from, to), ranges) in spans {
+            let (x0, x1) = {
+                let (a, b) = (to_x(from), to_x(to));
+                (a.min(b).max(x0), a.max(b).min(x1))
+            };
+            if x1 - x0 < 0.5 {
+                continue;
+            }
+            for (lo, hi) in ranges {
+                // What is below the floor takes nothing: clipped first, so
+                // that a part wholly under it leaves no hole to stand for
+                // the one above it.
+                let z = [lo.max(0.0), hi];
+                if z[1] - z[0] < 0.5 {
+                    continue;
+                }
+                if out.iter().any(|h: &Hole| {
+                    h.kind.id() == kind.id()
+                        && (h.x[0] - x0).abs() < 1e-6
+                        && (h.x[1] - x1).abs() < 1e-6
+                        && (h.z[0] - z[0]).abs() < 1e-6
+                        && (h.z[1] - z[1]).abs() < 1e-6
+                }) {
+                    continue;
+                }
+                out.push(Hole {
+                    x: [x0, x1],
+                    z,
+                    kind: kind.clone(),
+                });
+            }
         }
-        out.push(Hole {
-            x: [x0, x1],
-            z: [lo.max(0.0), hi],
-            kind,
-        });
     }
     out.sort_by(|a, b| a.x[0].total_cmp(&b.x[0]));
     out
 }
 
+/// Built-ins `wall_run` cannot see: it looks from 1 cm off the face so that
+/// the wall's own outline never counts, and so misses a panel thinner than
+/// that fitted flat to the wall. Their stretches along the wall, cm, for
+/// those `found` does not already have.
+fn flush(home: &Home, w: &Wall, side: f64, found: &[RunObstacle]) -> Vec<RunObstacle> {
+    let wl = w.start.distance(w.end);
+    if wl < 1.0 {
+        return Vec::new();
+    }
+    let u = ((w.end.x - w.start.x) / wl, (w.end.y - w.start.y) / wl);
+    let n = (-u.1 * side, u.0 * side);
+    let face = w.thickness / 2.0;
+    let mut out = Vec::new();
+    for top in &home.level_view(w.level).furniture {
+        if top.opening.is_some() || !is_built_in(top) {
+            continue;
+        }
+        // What `wall_run` found of this group already; its other parts may
+        // still be flat on the wall beyond.
+        let seen: Vec<(f64, f64)> = found
+            .iter()
+            .filter(|o| matches!(&o.block, RunBlock::Piece { id, .. } if *id == top.id))
+            .map(|o| (o.from, o.to))
+            .collect();
+        // Each solid part its own stretch, merged only where they touch:
+        // two panels with a gap between them leave the gap bare.
+        let mut spans: Vec<(f64, f64)> = Vec::new();
+        for leaf in top.visible_leaves() {
+            if leaf.opening.is_some() || leaf.height <= 2.0 {
+                continue;
+            }
+            let (mut a0, mut a1, mut b0, mut b1) = (f64::MAX, f64::MIN, f64::MAX, f64::MIN);
+            for c in leaf.projected_footprint() {
+                let (dx, dy) = (c.x - w.start.x, c.y - w.start.y);
+                let (a, b) = (dx * u.0 + dy * u.1, dx * n.0 + dy * n.1);
+                (a0, a1) = (a0.min(a), a1.max(a));
+                (b0, b1) = (b0.min(b), b1.max(b));
+            }
+            if b0 <= face + AGAINST && b1 > face + 0.1 && a1 > 0.5 && a0 < wl - 0.5 {
+                spans.push((a0.max(0.0), a1.min(wl)));
+            }
+        }
+        spans.sort_by(|p, q| p.0.total_cmp(&q.0));
+        let mut merged: Vec<(f64, f64)> = Vec::new();
+        for (from, to) in spans {
+            match merged.last_mut() {
+                Some(last) if from <= last.1 + 0.5 => last.1 = last.1.max(to),
+                _ => merged.push((from, to)),
+            }
+        }
+        for (from, to) in merged.into_iter().flat_map(|span| less(span, &seen)) {
+            if to - from > 0.5 {
+                out.push(RunObstacle {
+                    from,
+                    to,
+                    block: RunBlock::Piece {
+                        id: top.id,
+                        catalog: top.catalog.clone(),
+                    },
+                });
+            }
+        }
+    }
+    out
+}
+
+/// `span` less every stretch of `cut`.
+fn less(span: (f64, f64), cut: &[(f64, f64)]) -> Vec<(f64, f64)> {
+    let mut out = vec![span];
+    for &(c0, c1) in cut {
+        out = out
+            .into_iter()
+            .flat_map(|(a, b)| {
+                if c1 <= a || c0 >= b {
+                    vec![(a, b)]
+                } else {
+                    [(a, c0), (c1, b)]
+                        .into_iter()
+                        .filter(|(x, y)| y - x > 0.5)
+                        .collect()
+                }
+            })
+            .collect();
+    }
+    out
+}
+
+/// A stretch along the wall, cm, and the heights covered over it.
+type Covered = ((f64, f64), Vec<(f64, f64)>);
+
+/// What the solid parts of the group `piece` cover of the face `side` of `w`
+/// between `from` and `to` cm along the wall. A group covers the wall only
+/// where its solid parts do: a cove is as high as the ceiling, its strips
+/// only under it. Along the wall it is cut where its parts start and end, so
+/// parts side by side keep their own heights; one above another with wall
+/// between them, a hole each; a gap between two parts, none.
+fn covered(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Vec<Covered> {
+    let mut cuts = vec![from, to];
+    cuts.extend(
+        part_edges(piece, w)
+            .into_iter()
+            .filter(|a| *a > from + 0.5 && *a < to - 0.5),
+    );
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+    let mut spans: Vec<Covered> = Vec::new();
+    for c in cuts.windows(2) {
+        let ranges = covering(piece, w, side, c[0], c[1]);
+        match spans.last_mut() {
+            Some(last) if last.1 == ranges => last.0.1 = c[1],
+            _ => spans.push(((c[0], c[1]), ranges)),
+        }
+    }
+    // A piece the run found but none of whose parts this reads as against
+    // the wall is taken whole, as high as it stands, rather than lost.
+    if spans.iter().all(|(_, ranges)| ranges.is_empty()) {
+        return vec![((from, to), vec![piece.height_range()])];
+    }
+    spans
+}
+
+/// Where the solid parts of `piece` start and end along `w`, cm from its
+/// start.
+fn part_edges(piece: &Furniture, w: &Wall) -> Vec<f64> {
+    let wl = w.start.distance(w.end).max(1e-9);
+    let u = ((w.end.x - w.start.x) / wl, (w.end.y - w.start.y) / wl);
+    let mut out = Vec::new();
+    for leaf in piece.visible_leaves() {
+        if leaf.opening.is_some() || leaf.height <= 2.0 {
+            continue;
+        }
+        let along: Vec<f64> = leaf
+            .projected_footprint()
+            .iter()
+            .map(|c| (c.x - w.start.x) * u.0 + (c.y - w.start.y) * u.1)
+            .collect();
+        out.push(along.iter().copied().fold(f64::MAX, f64::min));
+        out.push(along.iter().copied().fold(f64::MIN, f64::max));
+    }
+    out
+}
+
 /// Heights the solid parts of `piece` cover against the face `side` of `w`
-/// between `from` and `to` cm along the wall; `None` if none stands there.
-fn covering(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Option<(f64, f64)> {
+/// between `from` and `to` cm along the wall, merged only where they touch
+/// (a base and a wall cabinet leave the wall between them); none if no part
+/// stands there.
+fn covering(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Vec<(f64, f64)> {
     let wl = w.start.distance(w.end).max(1e-9);
     let u = ((w.end.x - w.start.x) / wl, (w.end.y - w.start.y) / wl);
     let n = (-u.1 * side, u.0 * side);
     let face = w.thickness / 2.0;
-    let mut range: Option<(f64, f64)> = None;
+    let mut ranges: Vec<(f64, f64)> = Vec::new();
     for leaf in piece.visible_leaves() {
         if leaf.opening.is_some() || leaf.height <= 2.0 {
             continue;
@@ -531,12 +772,59 @@ fn covering(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Optio
             (b0, b1) = (b0.min(b), b1.max(b));
         }
         let along = a1 - from > 0.25 && to - a0 > 0.25;
-        let against = b0 <= face + AGAINST && b1 >= face + 1.0;
+        let against = b0 <= face + AGAINST && b1 > face + 0.1;
         if !(along && against) {
             continue;
         }
-        let (lo, hi) = leaf.height_range();
-        range = Some(range.map_or((lo, hi), |(l, h)| (l.min(lo), h.max(hi))));
+        ranges.push(leaf.height_range());
     }
-    range
+    ranges.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut merged: Vec<(f64, f64)> = Vec::new();
+    for (lo, hi) in ranges {
+        match merged.last_mut() {
+            Some(last) if lo <= last.1 + 1.0 => last.1 = last.1.max(hi),
+            _ => merged.push((lo, hi)),
+        }
+    }
+    merged
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A gap between two strips of a cove leaves the wall in it bare: it
+    /// does not take the group's whole height.
+    #[test]
+    fn a_gap_between_parts_covers_nothing() {
+        let mut wall = Wall::new(WallId(1), Point2::new(0.0, 0.0), Point2::new(400.0, 0.0));
+        wall.thickness = 15.0;
+        wall.height = 270.0;
+        // Strips 20 cm high under a 270 cm ceiling, against the wall's left
+        // face (y = 7.5): 50 to 150 cm along it and 160 to 250.
+        let strip = |id: u64, x: f64, width: f64| Furniture {
+            id: FurnitureId(id),
+            position: Point2::new(x, 17.5),
+            width,
+            depth: 20.0,
+            height: 20.0,
+            elevation: 250.0,
+            ..Furniture::default()
+        };
+        let mut cove = Furniture {
+            id: FurnitureId(50),
+            position: Point2::new(150.0, 17.5),
+            width: 200.0,
+            depth: 20.0,
+            height: 270.0,
+            children: vec![strip(51, 100.0, 100.0), strip(52, 205.0, 90.0)],
+            ..Furniture::default()
+        };
+        cove.properties.insert("joinery:kind".into(), "cove".into());
+        let spans = covered(&cove, &wall, 1.0, 50.0, 250.0);
+        assert_eq!(spans.len(), 3, "{spans:?}");
+        assert_eq!(spans[0].1, vec![(250.0, 270.0)]);
+        assert!(spans[1].1.is_empty(), "{spans:?}");
+        assert_eq!(spans[2].1, vec![(250.0, 270.0)]);
+    }
 }
