@@ -326,7 +326,7 @@ pub fn init(mode: &str) -> Guard {
     // `newera telemetry …` answers and exits: not a run of the app, so no
     // session, no timings and no crash reporter of its own.
     let app_run = mode != "cli";
-    let secret = std::env::var("NEWERA_TOKEN").ok().filter(|t| !t.is_empty());
+    let secret = mcp_token();
     let mut options = sentry::ClientOptions::default();
     options.release = Some(concat!("newera@", env!("CARGO_PKG_VERSION")).into());
     options.environment = Some(
@@ -503,6 +503,27 @@ pub fn test_event() -> String {
 #[cfg(target_arch = "wasm32")]
 pub fn test_event() -> String {
     String::new()
+}
+
+/// The MCP token of this run, to keep out of every report.
+#[cfg(not(target_arch = "wasm32"))]
+fn mcp_token() -> Option<String> {
+    std::env::var("NEWERA_TOKEN").ok().filter(|t| !t.is_empty())
+}
+
+/// A note's title: the first line of what would help, cleaned before it is
+/// cut to 120 characters, so a token that crosses the cut is not left half
+/// there.
+#[cfg(not(target_arch = "wasm32"))]
+fn title(note: &Note, secret: Option<&str>) -> String {
+    let mut first_line = note
+        .would_help
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_owned();
+    clean(&mut first_line, secret);
+    first_line.chars().take(120).collect()
 }
 
 /// The person's home folder, as text, when it is long enough to be worth
@@ -847,8 +868,7 @@ fn send(note: &Note) -> Delivery {
     if !client.is_enabled() {
         return Delivery::Kept;
     }
-    let first_line = note.would_help.lines().next().unwrap_or_default();
-    let title: String = first_line.chars().take(120).collect();
+    let title = title(note, mcp_token().as_deref());
     sentry::with_scope(
         |scope| {
             scope.set_tag("note.kind", &note.kind);
@@ -962,6 +982,20 @@ mod tests {
             image.debug_file.as_deref(),
             Some("~/.local/bin/newera.debug")
         );
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_token_across_the_title_cut_is_removed_before_the_cut() {
+        let token = "tok-0123456789abcdef";
+        let note = Note {
+            would_help: format!("{}{token} and more", "x".repeat(110)),
+            ..Note::default()
+        };
+        let title = title(&note, Some(token));
+        assert!(!title.contains("tok-0123"), "{title}");
+        assert!(title.ends_with("[token] and m"), "{title}");
+        assert_eq!(title.chars().count(), 120);
     }
 
     /// The noise of #285: other libraries' errors that are no fault of the
