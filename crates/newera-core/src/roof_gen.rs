@@ -396,11 +396,36 @@ struct Piece {
 /// side with): a gable end there is an outer wall, not a step in the roof.
 fn on_outline(a: Point2, b: Point2, outline: &[Point2]) -> bool {
     let n = outline.len();
+    let d = (b.x - a.x, b.y - a.y);
     (0..=8).all(|k| {
         let t = f64::from(k) / 8.0;
-        let q = Point2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
-        (0..n).any(|i| q.distance_to_segment(outline[i], outline[(i + 1) % n]) < GRID_MERGE)
+        let q = Point2::new(a.x + d.0 * t, a.y + d.1 * t);
+        (0..n).any(|i| along(q, outline[i], outline[(i + 1) % n], d))
     })
+}
+
+/// Whether `q`, on a side running in direction `d`, lies along the outline
+/// side `p`–`r`: that side parallel to it, `q` between its ends and within
+/// the grid merge of its line. A point merely near the end of a side that
+/// turns away — the wall of an inner wing a centimetre or two off — does
+/// not count, so the end it is on is not taken for an outer gable end.
+fn along(q: Point2, p: Point2, r: Point2, d: (f64, f64)) -> bool {
+    let (ex, ey) = (r.x - p.x, r.y - p.y);
+    let e = ex.hypot(ey);
+    let len = d.0.hypot(d.1);
+    if e < 1e-9 {
+        return false;
+    }
+    if len < 1e-9 {
+        return q.distance_to_segment(p, r) < GRID_MERGE;
+    }
+    // Parallel to within about a degree.
+    if (d.0 * ey - d.1 * ex).abs() / (len * e) > 0.02 {
+        return false;
+    }
+    let s = ((q.x - p.x) * ex + (q.y - p.y) * ey) / e;
+    let off = ((q.x - p.x) * ey - (q.y - p.y) * ex).abs() / e;
+    (-0.01..=e + 0.01).contains(&s) && off < GRID_MERGE
 }
 
 /// The planes of a piece: rising from every side (hip); or for a gable,
@@ -1222,6 +1247,31 @@ mod tests {
         assert!((h(999.0, 300.0) - 300.0).abs() < 3.0, "{}", h(999.0, 300.0));
         assert!((h(999.0, 150.0) - 150.0).abs() < 3.0, "{}", h(999.0, 150.0));
         assert!((h(1.0, 300.0) - 300.0).abs() < 3.0, "{}", h(1.0, 300.0));
+    }
+
+    /// A wing 1.5 cm off the line of a sample point does not make the end
+    /// it meets an outer gable end: that end is hipped, and the roof has no
+    /// step where the wing meets it.
+    #[test]
+    fn an_end_an_inner_wing_meets_is_not_a_gable() {
+        let winged = ring(&[
+            (0.0, 0.0),
+            (700.0, 0.0),
+            (700.0, 73.5),
+            (1000.0, 73.5),
+            (1000.0, 140.0),
+            (700.0, 140.0),
+            (700.0, 600.0),
+            (0.0, 600.0),
+        ]);
+        let faces = roof_faces(&winged, &plain(RoofKind::Gable)).unwrap();
+        let h = |x: f64, y: f64| height(&faces, 1.0, Point2::new(x, y)).unwrap();
+        assert!(
+            (h(699.0, 100.0) - h(701.0, 100.0)).abs() < 3.0,
+            "{} {}",
+            h(699.0, 100.0),
+            h(701.0, 100.0)
+        );
     }
 
     /// A stepped building — a 1000 × 300 wing and a 700 × 600 one from the
