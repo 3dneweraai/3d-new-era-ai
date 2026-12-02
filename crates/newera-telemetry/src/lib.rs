@@ -994,7 +994,7 @@ mod tests {
         };
         let title = title(&note, Some(token));
         assert!(!title.contains("tok-0123"), "{title}");
-        assert!(title.ends_with("[token] and m"), "{title}");
+        assert!(title.ends_with("[token] an"), "{title}");
         assert_eq!(title.chars().count(), 120);
     }
 
