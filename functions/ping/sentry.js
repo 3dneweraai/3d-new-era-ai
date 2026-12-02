@@ -1,4 +1,5 @@
-// Crash reports from builds that hold no key: https://3dneweraai.com/ping/sentry
+// Crash reports from builds that hold no key, and from the site and the web
+// editor: https://3dneweraai.com/ping/sentry
 //
 // Sentry's own client posts an envelope straight to the ingest host, signed
 // with the DSN baked into the binary. A build made from a clone of this
@@ -13,8 +14,13 @@
 // Environment (Pages project, Production and Preview):
 //   NEWERA_SENTRY_DSN   the same DSN the released builds are built with
 
-/** Crash reports are small; an envelope far over this is not one of ours. */
-const MAX_BODY = 1024 * 1024;
+/**
+ * The largest envelope forwarded. A panic's report is a few kilobytes; a
+ * native crash carries a minidump (the stacks of every thread, a few
+ * megabytes), and a session replay from the site a few hundred kilobytes.
+ * Anything far over this is not one of ours.
+ */
+export const MAX_BODY = 20 * 1024 * 1024;
 
 const NEWLINE = 0x0a;
 

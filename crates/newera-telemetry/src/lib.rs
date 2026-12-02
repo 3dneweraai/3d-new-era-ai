@@ -17,9 +17,14 @@
 //! seen too. A build to work on and CI stay out of it either way.
 //!
 //! What is sent: panics with their backtrace, `error!` logs as events, and the
-//! `warn!`/`info!` before them as breadcrumbs; the OS and app version. What is
-//! not: IP addresses and hostnames (`send_default_pii` off), the MCP token,
-//! and the plan itself.
+//! `warn!`/`info!` before them as breadcrumbs and as logs; the OS and app
+//! version; one session per run, so each release has a crash-free rate; how
+//! long each MCP tool took (the tool's name, never its arguments); and, when
+//! the process itself dies (a driver, a stack overflow, an abort), a minidump
+//! of its threads taken by a crash reporter process of its own. What is not:
+//! IP addresses and hostnames (`send_default_pii` off), the MCP token, and the
+//! plan itself — except what a minidump holds, which is the memory of the
+//! threads' stacks at the moment of the crash.
 //!
 //! [`analytics`] rides the same switch and counts one thing: that the app was
 //! opened, and on what. It goes through the same endpoint, for the same
@@ -27,6 +32,8 @@
 
 #[cfg(not(target_arch = "wasm32"))]
 pub mod analytics;
+#[cfg(not(target_arch = "wasm32"))]
+mod gate;
 #[cfg(not(target_arch = "wasm32"))]
 mod tunnel;
 #[cfg(not(target_arch = "wasm32"))]
@@ -113,6 +120,34 @@ fn load() {
 pub fn enabled() -> bool {
     load();
     ENABLED.load(Ordering::Relaxed)
+}
+
+/// The choice as the settings file has it now, not as this process read it
+/// when it started.
+#[cfg(not(target_arch = "wasm32"))]
+fn chosen_on_disk() -> bool {
+    std::fs::read_to_string(settings_path())
+        .ok()
+        .and_then(|raw| serde_json::from_str::<Settings>(&raw).ok())
+        .and_then(|s| s.telemetry)
+        .unwrap_or(true)
+        && !off_by_environment()
+}
+
+/// The environment variable that marks the crash reporter process.
+#[cfg(not(target_arch = "wasm32"))]
+const CRASH_REPORTER: &str = "NEWERA_CRASH_REPORTER";
+
+/// Whether anything may leave this process now. The crash reporter reads the
+/// settings file again: the switch was flipped in the app's process, not in
+/// its own.
+#[cfg(not(target_arch = "wasm32"))]
+fn sending() -> bool {
+    if std::env::var_os(CRASH_REPORTER).is_some() {
+        chosen_on_disk()
+    } else {
+        ENABLED.load(Ordering::Relaxed)
+    }
 }
 
 /// Turns telemetry on or off, now and for the next runs.
@@ -222,6 +257,12 @@ impl std::fmt::Debug for Guard {
 /// Starts reporting, when this build has a DSN. Call first thing in `main`
 /// and keep the guard until the program ends. `mode` names how the program
 /// runs (`gui`, `serve`, `mcp`) so reports can be told apart.
+///
+/// For a run of the app (any mode but `cli`) with telemetry on, this also
+/// starts the crash reporter: the same executable, started again with the
+/// same arguments, which never gets past this call — it waits for this
+/// process to crash, writes the minidump and sends it. So nothing before
+/// this call may have an effect of its own.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn init(mode: &str) -> Guard {
     load();
@@ -234,6 +275,9 @@ pub fn init(mode: &str) -> Guard {
             None => return Guard { _client: None },
         },
     };
+    // `newera telemetry …` answers and exits: not a run of the app, so no
+    // session, no timings and no crash reporter of its own.
+    let app_run = mode != "cli";
     let secret = std::env::var("NEWERA_TOKEN").ok().filter(|t| !t.is_empty());
     let mut options = sentry::ClientOptions::default();
     options.release = Some(concat!("newera@", env!("CARGO_PKG_VERSION")).into());
@@ -249,11 +293,12 @@ pub fn init(mode: &str) -> Guard {
     options.send_default_pii = false;
     options.server_name = None;
     options.attach_stacktrace = true;
+    let event_secret = secret.clone();
     options.before_send = Some(std::sync::Arc::new(move |mut event| {
-        if !ENABLED.load(Ordering::Relaxed) {
+        if !sending() {
             return None;
         }
-        if let Some(secret) = &secret {
+        if let Some(secret) = &event_secret {
             scrub(&mut event, secret);
         }
         Some(event)
@@ -261,14 +306,65 @@ pub fn init(mode: &str) -> Guard {
     options.before_breadcrumb = Some(std::sync::Arc::new(|crumb| {
         ENABLED.load(Ordering::Relaxed).then_some(crumb)
     }));
-    if let Some(url) = through {
-        options.transport = Some(std::sync::Arc::new(tunnel::Factory { url }));
+    options.before_send_log = Some(std::sync::Arc::new(move |mut log| {
+        if !ENABLED.load(Ordering::Relaxed) {
+            return None;
+        }
+        if let Some(secret) = &secret
+            && log.body.contains(secret.as_str())
+        {
+            log.body = log.body.replace(secret.as_str(), "[token]");
+        }
+        Some(log)
+    }));
+    // Whatever goes out — events, sessions, logs, timings — goes through the
+    // switch first (see `gate.rs`).
+    let inner: std::sync::Arc<dyn sentry::TransportFactory> = match through {
+        Some(url) => std::sync::Arc::new(tunnel::Factory { url }),
+        None => std::sync::Arc::new(sentry::transports::DefaultTransportFactory),
+    };
+    options.transport = Some(std::sync::Arc::new(gate::Factory { inner }));
+    if app_run {
+        // Release health: one session per run, marked crashed when it ends in
+        // a panic, so each release has its crash-free rate.
+        options.auto_session_tracking = true;
+        options.session_mode = sentry::SessionMode::Application;
+        // Every MCP tool call is timed (see `ToolCall`); there are few enough
+        // to keep them all.
+        options = options.traces_sample_rate(1.0);
+        if enabled() {
+            options = options.add_integration(crash_reporter());
+        }
     }
     let client = sentry::init((dsn, options));
-    sentry::configure_scope(|scope| scope.set_tag("mode", mode));
+    set_tag("mode", mode);
     Guard {
         _client: Some(client),
     }
+}
+
+/// Native crashes — a fault in a graphics driver, a stack overflow, an abort
+/// — end the process before any panic handler runs. A second process, the
+/// crash reporter, watches this one and writes a minidump when it dies.
+///
+/// It is this executable started again with the same arguments and
+/// [`CRASH_REPORTER`] set; its standard streams are closed, so in `mcp` mode
+/// it never touches the protocol on stdout and the client sees the end of
+/// the stream when this process ends.
+#[cfg(not(target_arch = "wasm32"))]
+fn crash_reporter() -> sentry::integrations::minidump::MinidumpIntegration {
+    sentry::integrations::minidump::MinidumpIntegration::new()
+        .server_env_var(CRASH_REPORTER)
+        .process_name("3D New Era AI crash reporter")
+        .on_process(|command| {
+            command
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null());
+        })
+        .before_capture(|scope, _| scope.set_tag("crash", "native"))
+        // A minidump is larger than a panic's report; give it the time.
+        .flush_timeout(std::time::Duration::from_secs(15))
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -276,10 +372,70 @@ pub fn init(_mode: &str) -> Guard {
     Guard {}
 }
 
-/// Tags every report from here on, e.g. with the GPU backend in use.
+/// Tags every report from here on, e.g. with the GPU backend in use — the
+/// crash reporter's too, so a native crash carries the same tags.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn set_tag(key: &str, value: &str) {
     sentry::configure_scope(|scope| scope.set_tag(key, value));
+    sentry::with_integration(
+        |reporter: &sentry::integrations::minidump::MinidumpIntegration, _| {
+            reporter.set_tag(key.to_owned(), Some(value.to_owned()));
+        },
+    );
+}
+
+/// The timing of one MCP tool call: started when the call comes in,
+/// finished with how it went. Only the tool's name is recorded.
+pub struct ToolCall {
+    #[cfg(not(target_arch = "wasm32"))]
+    transaction: sentry::Transaction,
+}
+
+impl std::fmt::Debug for ToolCall {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ToolCall").finish_non_exhaustive()
+    }
+}
+
+/// How a tool call ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Outcome {
+    /// It answered.
+    Ok,
+    /// It refused what it was asked, and said why.
+    Refused,
+    /// It failed: a protocol error, not an answer.
+    Failed,
+}
+
+impl ToolCall {
+    /// Starts timing a call to `tool`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn start(tool: &str) -> Self {
+        let context = sentry::TransactionContext::new(tool, "mcp.tool");
+        let transaction = sentry::start_transaction(context);
+        transaction.set_tag("mcp.tool", tool);
+        Self { transaction }
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn start(_tool: &str) -> Self {
+        Self {}
+    }
+
+    /// Ends the timing with how the call went.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn finish(self, outcome: Outcome) {
+        self.transaction.set_status(match outcome {
+            Outcome::Ok => sentry::protocol::SpanStatus::Ok,
+            Outcome::Refused => sentry::protocol::SpanStatus::InvalidArgument,
+            Outcome::Failed => sentry::protocol::SpanStatus::InternalError,
+        });
+        self.transaction.finish();
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    pub fn finish(self, _outcome: Outcome) {}
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -357,12 +513,21 @@ where
         use tracing_log::NormalizeEvent as _;
         let normalized = event.normalized_metadata();
         let meta = normalized.as_ref().unwrap_or_else(|| event.metadata());
-        match filter(*meta.level(), meta.target()) {
+        let goes = filter(*meta.level(), meta.target());
+        if goes == Goes::Ignore {
+            return;
+        }
+        let mut message = Message::default();
+        event.record(&mut message);
+        // Every line that is kept is also a log of its own, searchable in
+        // Sentry with the ones around it, crash or no crash.
+        if let Some(body) = &message.0 {
+            log(*meta.level(), meta.target(), body);
+        }
+        match goes {
             Goes::Report => self.errors.on_event(event, ctx),
             Goes::Breadcrumb => {
-                let mut message = Message::default();
-                event.record(&mut message);
-                sentry::add_breadcrumb(sentry::Breadcrumb {
+                let crumb = sentry::Breadcrumb {
                     category: Some(meta.target().to_owned()),
                     ty: "log".into(),
                     level: match *meta.level() {
@@ -372,11 +537,42 @@ where
                     },
                     message: message.0,
                     ..sentry::Breadcrumb::default()
-                });
+                };
+                // The crash reporter keeps its own trail, for a native crash.
+                sentry::with_integration(
+                    |reporter: &sentry::integrations::minidump::MinidumpIntegration, _| {
+                        reporter.add_breadcrumb(crumb.clone());
+                    },
+                );
+                sentry::add_breadcrumb(crumb);
             }
             Goes::Ignore => {}
         }
     }
+}
+
+/// One line as a Sentry log, with the target it was written under.
+#[cfg(not(target_arch = "wasm32"))]
+fn log(level: tracing::Level, target: &str, body: &str) {
+    let mut attributes = sentry::protocol::Map::new();
+    attributes.insert(
+        "logger.name".to_owned(),
+        sentry::protocol::LogAttribute(target.into()),
+    );
+    sentry::Hub::current().capture_log(sentry::protocol::Log {
+        level: match level {
+            tracing::Level::ERROR => sentry::protocol::LogLevel::Error,
+            tracing::Level::WARN => sentry::protocol::LogLevel::Warn,
+            tracing::Level::INFO => sentry::protocol::LogLevel::Info,
+            tracing::Level::DEBUG => sentry::protocol::LogLevel::Debug,
+            tracing::Level::TRACE => sentry::protocol::LogLevel::Trace,
+        },
+        body: body.to_owned(),
+        trace_id: None,
+        timestamp: std::time::SystemTime::now(),
+        severity_number: None,
+        attributes,
+    });
 }
 
 /// The `message` field of a line, as text, for its breadcrumb.
@@ -412,24 +608,39 @@ enum Goes {
 }
 
 /// Where a log line goes: `error!` is a report, `warn!` and `info!` are
-/// breadcrumbs. Some errors are not faults of the app and stay breadcrumbs:
-/// the clipboard logs as an error a paste that finds nothing it can read (an
-/// empty clipboard, an image where text was asked); the MCP server, a client
-/// that hung up before its answer was sent; wgpu, a Vulkan driver that fails
-/// to start, after which it tries the next backend.
+/// breadcrumbs.
+///
+/// An error is a report when it is this app's, or comes from the few
+/// libraries whose errors are the app failing: eframe (the window could not
+/// start), egui-wgpu and wgpu (the GPU), rmcp (the MCP transport). Any other
+/// library's error stays a breadcrumb: the clipboard of X11 or Wayland losing
+/// its connection, the desktop's settings portal answering late, winit's
+/// event loop on its way out — dozens of reports a week, none of them a fault
+/// the app can fix. Among the libraries kept, some errors are not faults
+/// either and stay breadcrumbs: the clipboard logs as an error a paste that
+/// finds nothing it can read (an empty clipboard, an image where text was
+/// asked); the MCP server, a client that hung up before its answer was sent;
+/// wgpu, a Vulkan driver that fails to start, after which it tries the next
+/// backend.
 #[cfg(not(target_arch = "wasm32"))]
 fn filter(level: tracing::Level, target: &str) -> Goes {
+    const FAULTS: [&str; 6] = ["newera", "eframe", "egui_wgpu", "wgpu", "naga", "rmcp"];
     const NOT_FAULTS: [&str; 3] = [
         "egui_winit::clipboard",
         "rmcp::service",
         "wgpu_hal::vulkan::instance",
     ];
+    let module = |prefix: &&str| {
+        target
+            .strip_prefix(*prefix)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with("::") || rest.starts_with('_'))
+    };
     match level {
         tracing::Level::ERROR if NOT_FAULTS.iter().any(|t| target.starts_with(t)) => {
             Goes::Breadcrumb
         }
-        tracing::Level::ERROR => Goes::Report,
-        tracing::Level::WARN | tracing::Level::INFO => Goes::Breadcrumb,
+        tracing::Level::ERROR if FAULTS.iter().any(module) => Goes::Report,
+        tracing::Level::ERROR | tracing::Level::WARN | tracing::Level::INFO => Goes::Breadcrumb,
         _ => Goes::Ignore,
     }
 }
@@ -599,6 +810,38 @@ mod tests {
         assert_eq!(filter(Level::ERROR, "rmcp::transport"), Goes::Report);
         assert_eq!(filter(Level::ERROR, "eframe::native::run"), Goes::Report);
         assert_eq!(filter(Level::DEBUG, "newera_app"), Goes::Ignore);
+    }
+
+    /// The noise of #285: other libraries' errors that are no fault of the
+    /// app stay breadcrumbs; the app's own, and the GPU's, are reports.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn only_the_apps_own_errors_and_the_gpus_are_reports() {
+        use tracing::Level;
+        for noise in [
+            "arboard::platform::linux::x11",
+            "sctk_adwaita::config",
+            "winit::platform_impl::linux::wayland::event_loop",
+            "winit::platform_impl::macos::event_handler",
+            "smithay_clipboard",
+        ] {
+            assert_eq!(filter(Level::ERROR, noise), Goes::Breadcrumb, "{noise}");
+        }
+        for fault in [
+            "newera_app::gpu",
+            "newera",
+            "newera_mcp::tools",
+            "eframe::native::run",
+            "egui_wgpu::winit",
+            "wgpu_core::device",
+            "wgpu::backend::wgpu_core",
+            "naga::front",
+        ] {
+            assert_eq!(filter(Level::ERROR, fault), Goes::Report, "{fault}");
+        }
+        // A name that only begins like one of ours is not ours.
+        assert_eq!(filter(Level::ERROR, "neweraish"), Goes::Breadcrumb);
+        assert_eq!(filter(Level::WARN, "newera_app"), Goes::Breadcrumb);
     }
 
     /// egui-winit, wgpu-hal and others log through the `log` crate, which

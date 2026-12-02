@@ -60,6 +60,28 @@ cp site/favicon.svg "$out/viewer/favicon.svg"
 
 # The host takes no file over 25 MiB: say which one, here, instead of at the
 # end of the publish run.
+# Sentry for the pages (site/sentry-init.js): the browser SDK, served from this
+# site rather than Sentry's CDN so a visitor's browser asks nobody else for it,
+# at a pinned version whose hash is checked. Both scripts are deferred: the page
+# never waits for them.
+sentry_version="11.23.0"
+sentry_sha256="d4ecf3b0b2788c9dde91e7876662e178408c63c1c7eec5b4101334570597d5b6"
+mkdir -p "$out/sentry"
+curl -sfL --retry 3 -o "$out/sentry/bundle.min.js" \
+  "https://browser.sentry-cdn.com/$sentry_version/bundle.tracing.replay.min.js"
+echo "$sentry_sha256  $out/sentry/bundle.min.js" | shasum -a 256 -c - >/dev/null || {
+  echo "the Sentry browser bundle $sentry_version does not match its hash" >&2
+  exit 1
+}
+app_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+sed "s/__RELEASE__/$app_version/" site/sentry-init.js > "$out/sentry/init.js"
+rm "$out/sentry-init.js"
+sentry_tags='<script defer src="/sentry/bundle.min.js"></script><script defer src="/sentry/init.js"></script>'
+find "$out" -name '*.html' -print0 | while IFS= read -r -d '' page; do
+  grep -q '</head>' "$page" || continue
+  sed -i.bak "0,/<\/head>/s##$sentry_tags</head>#" "$page" && rm "$page.bak"
+done
+
 too_big="$(find "$out" -type f -size +25M)"
 if [ -n "$too_big" ]; then
   echo "over the host's 25 MiB per file: $too_big" >&2

@@ -6,6 +6,30 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Crash reports now cover native crashes. A graphics driver, a stack overflow or an abort
+  ends the process before a panic handler runs. A small crash reporter process now writes a
+  minidump when the app dies and sends it. Panics and native crashes carry the debug-file ids
+  that Sentry matches against the uploaded symbols, so each frame shows a function name and a
+  line.
+- Each release gets a crash-free rate. Every run of the app is a session that ends healthy or
+  crashed. Each release is created in Sentry with its commits and deploy, so a new issue can
+  name the change that likely caused it.
+- Sentry now receives the app's log lines and the timing of every MCP tool call. Only the tool's
+  name is sent, never its arguments. This shows which tools are slow or refuse most often.
+- The site, the browser editor and the viewer report their errors and page load times to
+  Sentry. A tenth of visits, and every visit with an error, also send a session replay. In the
+  editor, all text and fields are masked. Reports go through the site's own endpoint, so no
+  visitor IP address reaches Sentry, and the SDK is served from the site itself.
+
+### Fixed
+
+- Errors logged by other libraries no longer reach Sentry as crash reports: the X11 and
+  Wayland clipboard losing its connection, the desktop settings portal answering late, and
+  winit's event loop shutting down. They stay as breadcrumbs. Errors from the app itself and
+  from the window, GPU and MCP layers are still reported (#285).
+
 ## [3.5.0] - 2026-12-02
 
 Thank you to everyone who built this release with us: Eugene Vereshchagin
