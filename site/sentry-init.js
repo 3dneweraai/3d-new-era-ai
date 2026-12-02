@@ -13,6 +13,10 @@
 // names and notes never leave the browser. One visit in ten is recorded, and
 // every visit that hits an error. Copies of the site served from elsewhere — a
 // local build, the end-to-end checks — report nothing.
+//
+// The editor and the viewer also show a small "report a problem" button: what
+// the person writes goes to Sentry's user feedback, with the replay of what
+// led to it, and a screenshot only if they choose to attach one.
 (function () {
   'use strict';
   var host = location.hostname;
@@ -20,6 +24,7 @@
   var path = location.pathname;
   var surface = /^\/app\//.test(path) ? 'editor' : /^\/viewer\//.test(path) ? 'viewer' : 'site';
   var privateText = surface !== 'site';
+  var pt = /^pt\b/i.test(navigator.language || '');
   window.Sentry.init({
     // A placeholder: /ping/sentry takes it out and signs with the real one.
     dsn: 'https://tunnel@3dneweraai.com/0',
@@ -34,7 +39,32 @@
         maskAllInputs: true,
         blockAllMedia: privateText,
       }),
-    ],
+    ].concat(
+      privateText
+        ? [
+            window.Sentry.feedbackIntegration({
+              colorScheme: 'system',
+              showBranding: false,
+              showName: false,
+              showEmail: true,
+              isEmailRequired: false,
+              enableScreenshot: true,
+              triggerLabel: pt ? 'Relatar problema' : 'Report a problem',
+              formTitle: pt ? 'Relatar um problema' : 'Report a problem',
+              messageLabel: pt ? 'O que aconteceu?' : 'What happened?',
+              messagePlaceholder: pt
+                ? 'O que você fez, o que esperava e o que viu.'
+                : 'What you did, what you expected and what you saw.',
+              emailLabel: pt ? 'E-mail (opcional, para respondermos)' : 'Email (optional, so we can reply)',
+              submitButtonLabel: pt ? 'Enviar' : 'Send',
+              cancelButtonLabel: pt ? 'Cancelar' : 'Cancel',
+              addScreenshotButtonLabel: pt ? 'Anexar captura da tela' : 'Attach a screenshot',
+              removeScreenshotButtonLabel: pt ? 'Remover captura' : 'Remove screenshot',
+              successMessageText: pt ? 'Obrigado! Recebemos o relato.' : 'Thank you! We got your report.',
+            }),
+          ]
+        : []
+    ),
     tracesSampleRate: 1.0,
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,

@@ -65,10 +65,10 @@ cp site/favicon.svg "$out/viewer/favicon.svg"
 # at a pinned version whose hash is checked. Both scripts are deferred: the page
 # never waits for them.
 sentry_version="11.23.0"
-sentry_sha256="d4ecf3b0b2788c9dde91e7876662e178408c63c1c7eec5b4101334570597d5b6"
+sentry_sha256="df335b17d3f3abb44931f14cb66c8c7771fdd89f0db376d137a47e663700e34e"
 mkdir -p "$out/sentry"
 curl -sfL --retry 3 -o "$out/sentry/bundle.min.js" \
-  "https://browser.sentry-cdn.com/$sentry_version/bundle.tracing.replay.min.js"
+  "https://browser.sentry-cdn.com/$sentry_version/bundle.tracing.replay.feedback.min.js"
 echo "$sentry_sha256  $out/sentry/bundle.min.js" | shasum -a 256 -c - >/dev/null || {
   echo "the Sentry browser bundle $sentry_version does not match its hash" >&2
   exit 1
