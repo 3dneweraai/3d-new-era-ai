@@ -100,6 +100,8 @@ pub(crate) struct AcceptParams {
     /// reviews list — from all of them at once.
     #[serde(default)]
     prune: bool,
+    /// `variants` index, 0-based (not a revision); made active.
+    v: Option<usize>,
 }
 
 /// Families whose keys name a pair or a set of ids, sorted: the layout
@@ -225,6 +227,7 @@ impl NewEraMcp {
             ));
         }
         let mut doc = self.document.write();
+        super::reply::on_variant(&mut doc, p.v)?;
         let before = doc.home().accepted.clone();
         let mut accepted = before.clone();
         if p.prune {

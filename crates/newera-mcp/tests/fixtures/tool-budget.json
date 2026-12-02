@@ -1,10 +1,10 @@
 {
-  "total": 132600,
+  "total": 133072,
   "tools": {
     "accept": {
-      "total": 1360,
+      "total": 1455,
       "description": 441,
-      "input": 458,
+      "input": 553,
       "output": 262
     },
     "annotations": {
@@ -56,9 +56,9 @@
       "output": 337
     },
     "delete": {
-      "total": 1096,
+      "total": 1191,
       "description": 312,
-      "input": 291,
+      "input": 386,
       "output": 294
     },
     "disciplines": {
@@ -98,9 +98,9 @@
       "output": 785
     },
     "edit_history": {
-      "total": 1272,
+      "total": 1367,
       "description": 400,
-      "input": 248,
+      "input": 343,
       "output": 403
     },
     "edit_home": {
@@ -110,9 +110,9 @@
       "output": 203
     },
     "edit_levels": {
-      "total": 1729,
+      "total": 1824,
       "description": 575,
-      "input": 749,
+      "input": 844,
       "output": 203
     },
     "edit_library": {
@@ -188,8 +188,8 @@
       "output": 110
     },
     "file": {
-      "total": 919,
-      "description": 254,
+      "total": 916,
+      "description": 251,
       "input": 261,
       "output": 203
     },
@@ -260,9 +260,9 @@
       "output": 666
     },
     "move": {
-      "total": 2214,
+      "total": 2309,
       "description": 223,
-      "input": 1003,
+      "input": 1098,
       "output": 793
     },
     "place": {

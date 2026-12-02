@@ -12,7 +12,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 
 use super::NewEraMcp;
-use super::reply::{core, invalid, ok, write_action};
+use super::reply::{core, invalid, ok, on_variant, write_action};
 use crate::compact;
 
 #[derive(Debug, Default, Deserialize, JsonSchema)]
@@ -33,6 +33,8 @@ pub(crate) struct LevelsParams {
     /// checks and ergonomics leave it alone even when it sits at the same
     /// elevation as the storey being designed.
     reference: Option<bool>,
+    /// `variants` index, 0-based (not a revision); made active.
+    v: Option<usize>,
 }
 #[tool_router(router = levels_router, vis = "pub(crate)")]
 impl NewEraMcp {
@@ -66,6 +68,7 @@ impl NewEraMcp {
         Parameters(p): Parameters<LevelsParams>,
     ) -> Result<String, ErrorData> {
         let mut doc = self.document.write();
+        on_variant(&mut doc, p.v)?;
         let id = || -> Result<newera_core::LevelId, ErrorData> {
             p.id.as_deref()
                 .ok_or_else(|| invalid("`id` is required"))?
