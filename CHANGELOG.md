@@ -141,14 +141,6 @@ All notable changes to this project are documented here. The format follows
   button of the projects bar showed in a dialog). "Lista de corte…" and that button open it
   on their tab.
 
-### Changed
-
-- "Quantitativos…" (Planta menu) is one window for every count of what to buy, a tab each:
-  "Papel de parede", "Marcenaria" (the cut list, as "Lista de corte…" had it) and
-  "Instalações" (the electrical and plumbing points and line lengths the "Quantitativos"
-  button of the projects bar showed in a dialog). "Lista de corte…" and that button open it
-  on their tab.
-
 ## [3.4.1] - 2026-11-26
 
 ### Fixed

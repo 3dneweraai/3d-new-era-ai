@@ -649,7 +649,7 @@ fn cross_section(rings: &[Vec<(f64, f64)>], b: f64) -> Vec<(f64, f64)> {
         }
     }
     xs.sort_by(f64::total_cmp);
-    xs.chunks_exact(2).map(|w| (w[0], w[1])).collect()
+    xs.as_chunks::<2>().0.iter().map(|&[a, b]| (a, b)).collect()
 }
 
 /// Length two sets of separate stretches share.
