@@ -271,7 +271,7 @@ enviado — exceto o que a memória das pilhas de um minidump guardar no instant
 nativa, e o que um agente escrever numa nota de `feedback` (o objetivo, a chamada com seus
 argumentos e a resposta, que podem citar cômodos e outros detalhes da planta) —, nem o IP nem
 o nome da máquina; as linhas de log podem citar nomes de arquivo, com a
-pasta pessoal trocada por `~`, e o token do MCP sai de todo relatório. O site e o editor no
+pasta pessoal trocada por `~`, e o token do MCP sai de todo relatório (menos da memória de um minidump, que vai como estava). O site e o editor no
 navegador enviam seus erros, tempos de carregamento e gravações de sessão mascaradas do mesmo
 jeito (veja a [política de privacidade](https://3dneweraai.com/privacy/)). Pela mesma chave, abrir o app conta um `app_open` —
 id sorteado da instalação, versão, sistema, arquitetura e modo —, o pedido de apoio conta um

@@ -32,6 +32,11 @@ env:
 jobs:
   warm:
     name: Warm ${{ matrix.target }}
+    # After the scheduled run's check-in opens, so Sentry times all of it. On
+    # a push or a manual run that job is skipped, and the warm still runs; a
+    # failed check-in never holds it back either.
+    needs: check-in-start
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:

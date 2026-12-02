@@ -396,7 +396,7 @@ hold at the moment of a native crash, and what an agent writes in a `feedback` n
 the call it made with its arguments and the answer, which can name rooms and other details of
 the plan) — nor the IP address or the machine's name. Log lines may
 name files, with the home folder replaced by `~`, and the MCP token is removed from every
-report. The site and the browser editor report their errors,
+report (a minidump's stack memory aside, which is sent as it was). The site and the browser editor report their errors,
 load times and masked session replays the same way (see the [privacy policy](https://3dneweraai.com/privacy/)). Notes are always kept locally in the config
 folder (`notes.jsonl`).
 

@@ -552,12 +552,26 @@ fn scrub(event: &mut sentry::protocol::Event<'static>, secret: Option<&str>) {
             clean(message, secret);
         }
     }
-    // A `feedback` note's fields ride as extra data.
+    // A `feedback` note's fields ride as extra data, its tool as a tag, and
+    // the start of what would help in the fingerprint.
     for value in event.extra.values_mut() {
         if let sentry::protocol::Value::String(text) = value {
             clean(text, secret);
         }
     }
+    for value in event.tags.values_mut() {
+        clean(value, secret);
+    }
+    let fingerprint: Vec<std::borrow::Cow<'static, str>> = event
+        .fingerprint
+        .iter()
+        .map(|part| {
+            let mut text = part.to_string();
+            clean(&mut text, secret);
+            text.into()
+        })
+        .collect();
+    event.fingerprint = fingerprint.into();
     // The debug images name the executable's path, under the home folder
     // when the app was installed there; their ids and addresses stay.
     for image in &mut event.debug_meta.to_mut().images {
@@ -918,6 +932,8 @@ mod tests {
         event
             .extra
             .insert("tried".into(), "update(token=tok-123)".into());
+        event.tags.insert("note.tool".into(), "tok-123".into());
+        event.fingerprint = vec!["note".into(), "idea".into(), "use tok-123".into()].into();
         event
             .debug_meta
             .to_mut()
@@ -936,6 +952,8 @@ mod tests {
             ));
         scrub(&mut event, Some("tok-123"));
         assert_eq!(event.extra["tried"], "update(token=[token])");
+        assert_eq!(event.tags["note.tool"], "[token]");
+        assert_eq!(event.fingerprint[2], "use [token]");
         let sentry::protocol::DebugImage::Symbolic(image) = &event.debug_meta.images[0] else {
             unreachable!()
         };
