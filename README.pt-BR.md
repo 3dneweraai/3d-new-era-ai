@@ -300,6 +300,28 @@ Uma ⭐ no repositório e uma indicação para um amigo ajudam do mesmo jeito. V
 Obrigado a todo mundo que mantém o 3D New Era AI gratuito. Seu nome ou logo pode ser o
 primeiro aqui: [seja um apoiador](https://github.com/sponsors/leandrodaf).
 
+## Agradecimento especial
+
+O 3D New Era AI é melhor porque estas pessoas dedicaram seu tempo a ele — código, traduções,
+relatos de bugs e ideias. Muito obrigado:
+
+- [Eugene Vereshchagin](https://github.com/eugene-vereshchagin) — quantitativos (papel de
+  parede, forro tensionado, revestimentos, rodapés, guarnições, cortinas, pintura, contrapiso e
+  concreto, alvenaria), escadas paramétricas, telhados gerados a partir das paredes, exportação
+  DXF, impressão, salvamento automático, lista de móveis, plano de corte nas chapas da
+  marcenaria, biblioteca de modelos e o editor em russo.
+- [Rafael Franco](https://github.com/rfoel) — eixos na vista 3D, paredes rebaixadas para mostrar
+  os cômodos e correções na barra de ferramentas.
+- [Illia Kusik](https://github.com/IKQR) — o editor em ucraniano.
+- [Mcgee1704](https://github.com/Mcgee1704) — o editor em alemão.
+- [Winston](https://github.com/vingchung) — aceleração Metal opcional para fotos e vídeos.
+- [Kadon Dev](https://github.com/kadon-dev) — o painel lateral de controle de câmera e as ideias
+  por trás dele.
+- [Emile Silvis](https://github.com/emilesilvis) — abas de versão que não cobrem mais os
+  controles da planta.
+
+E a todo mundo que abre uma issue, testa uma versão ou indica o projeto: obrigado também.
+
 ## Contribuir
 
 Contribuições são bem-vindas. O guia está em [CONTRIBUTING.md](CONTRIBUTING.md) (em

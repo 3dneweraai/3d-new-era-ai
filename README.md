@@ -431,6 +431,28 @@ A ⭐ on the repository and a word to a friend help just as much. See
 Thank you to everyone who keeps 3D New Era AI free. Your name or logo can be the first one
 here: [become a sponsor](https://github.com/sponsors/leandrodaf).
 
+## Special thanks
+
+3D New Era AI is better because these people gave it their time — code, translations, bug
+reports and ideas. Thank you:
+
+- [Eugene Vereshchagin](https://github.com/eugene-vereshchagin) — quantity take-offs (wallpaper,
+  stretch ceilings, tiles, skirting, door trim, curtains, paint, screed and concrete, masonry),
+  parametric stairs, roofs generated from the walls, DXF export, printing, autosave, the
+  furniture list, the cut list on the workshop's sheets, the model library and the Russian
+  editor.
+- [Rafael Franco](https://github.com/rfoel) — axes in the 3D view, walls brought down to show
+  the rooms, and toolbar fixes.
+- [Illia Kusik](https://github.com/IKQR) — the Ukrainian editor.
+- [Mcgee1704](https://github.com/Mcgee1704) — the German editor.
+- [Winston](https://github.com/vingchung) — opt-in Metal acceleration for photos and videos.
+- [Kadon Dev](https://github.com/kadon-dev) — the docked camera control panel and the ideas
+  behind it.
+- [Emile Silvis](https://github.com/emilesilvis) — version tabs that no longer cover the plan
+  controls.
+
+And to everyone who opens an issue, tries a release or tells a friend: thank you too.
+
 ## Contributing
 
 Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md); `make check` runs the
