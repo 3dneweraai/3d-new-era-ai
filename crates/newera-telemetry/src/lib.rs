@@ -126,6 +126,9 @@ pub fn enabled() -> bool {
 /// when it started.
 #[cfg(not(target_arch = "wasm32"))]
 fn chosen_on_disk() -> bool {
+    if off_marker().exists() {
+        return false;
+    }
     std::fs::read_to_string(settings_path())
         .ok()
         .and_then(|raw| serde_json::from_str::<Settings>(&raw).ok())
@@ -137,6 +140,15 @@ fn chosen_on_disk() -> bool {
 /// The environment variable that marks the crash reporter process.
 #[cfg(not(target_arch = "wasm32"))]
 const CRASH_REPORTER: &str = "NEWERA_CRASH_REPORTER";
+
+/// A second record of an opt-out, in the temporary folder, for the crash
+/// reporter: should the settings file fail to be written and the message to
+/// the reporter be lost, this one still says off. The app clears it when it
+/// starts with telemetry on.
+#[cfg(not(target_arch = "wasm32"))]
+fn off_marker() -> PathBuf {
+    std::env::temp_dir().join("3d-new-era-ai-telemetry-off")
+}
 
 /// The tag the app sets on the crash reporter's scope when telemetry is
 /// turned off; a crash captured with it is dropped there, never sent.
@@ -171,6 +183,14 @@ pub fn set_enabled(on: bool) -> std::io::Result<()> {
     ENABLED.store(on, Ordering::Relaxed);
     // The crash reporter is told first, over its own channel: a settings file
     // that cannot be written must not leave it sending after an opt-out.
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if on {
+            let _ = std::fs::remove_file(off_marker());
+        } else {
+            let _ = std::fs::write(off_marker(), b"off");
+        }
+    }
     #[cfg(not(target_arch = "wasm32"))]
     sentry::with_integration(
         |reporter: &sentry::integrations::minidump::MinidumpIntegration, _| {
@@ -286,20 +306,24 @@ impl std::fmt::Debug for Guard {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn init(mode: &str) -> Guard {
     load();
+    // A run that starts with telemetry on was not opted out since.
+    if !is_crash_reporter() && enabled() {
+        let _ = std::fs::remove_file(off_marker());
+    }
     // A build with a DSN posts straight to Sentry, as it always has; one
     // without goes through the endpoint that holds ours.
     let (dsn, through) = match dsn() {
         Some(dsn) => (dsn, None),
-        None => match tunnel_url() {
-            Some(url) => (TUNNEL_DSN.to_owned(), Some(url)),
-            None => {
+        None => {
+            let Some(url) = tunnel_url() else {
                 // A crash reporter must never fall through into the app.
                 if is_crash_reporter() {
                     std::process::exit(0);
                 }
                 return Guard { _client: None };
-            }
-        },
+            };
+            (TUNNEL_DSN.to_owned(), Some(url))
+        }
     };
     // `newera telemetry …` answers and exits: not a run of the app, so no
     // session, no timings and no crash reporter of its own.
