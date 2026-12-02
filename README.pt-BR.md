@@ -251,6 +251,9 @@ fotos com path tracing. Todas as imagens saíram do próprio editor.
   CSV, impressão (planta, lista de móveis e vista 3D em A4, A3 ou Carta), agrupar e
   desagrupar, alinhar e distribuir, cor e imagem por material nos modelos importados e
   salvamento automático com recuperação após falha.
+- **Telhados e estrutura.** Telhados de quatro, duas ou uma água gerados sobre as paredes,
+  com claraboias e as paredes acompanhando; escadas reta, em L, em U e caracol a partir dos
+  parâmetros; a planta sai também em DXF, por camadas, para o CAD.
 - **Alternativas sem medo.** Duplique a planta numa aba nova, mude e compare lado a lado.
 
 A lista completa de ferramentas MCP, os modos de linha de comando e como compilar estão no
