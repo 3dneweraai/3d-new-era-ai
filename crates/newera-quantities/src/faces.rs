@@ -566,34 +566,10 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
         if x1 - x0 < 0.5 {
             continue;
         }
-        // A group covers the wall only where its solid parts do: a cove is as
-        // high as the ceiling, its strips only under it. Along the wall it is
-        // cut where its parts start and end, so parts side by side keep
-        // their own heights; one above another with wall between them, a
-        // hole each.
         let spans: Vec<Covered> = if kind.is_opening() {
             vec![((o.from, o.to), vec![piece.height_range()])]
         } else {
-            let mut cuts = vec![o.from, o.to];
-            cuts.extend(
-                part_edges(piece, w)
-                    .into_iter()
-                    .filter(|a| *a > o.from + 0.5 && *a < o.to - 0.5),
-            );
-            cuts.sort_by(f64::total_cmp);
-            cuts.dedup_by(|a, b| (*a - *b).abs() < 0.5);
-            let mut spans: Vec<Covered> = Vec::new();
-            for c in cuts.windows(2) {
-                let mut ranges = covering(piece, w, side, c[0], c[1]);
-                if ranges.is_empty() {
-                    ranges = vec![piece.height_range()];
-                }
-                match spans.last_mut() {
-                    Some(last) if last.1 == ranges => last.0.1 = c[1],
-                    _ => spans.push(((c[0], c[1]), ranges)),
-                }
-            }
-            spans
+            covered(piece, w, side, o.from, o.to)
         };
         for ((from, to), ranges) in spans {
             let (x0, x1) = {
@@ -604,12 +580,19 @@ fn holes(home: &Home, w: &Wall, side: f64, face: &Face) -> Vec<Hole> {
                 continue;
             }
             for (lo, hi) in ranges {
+                // What is below the floor takes nothing: clipped first, so
+                // that a part wholly under it leaves no hole to stand for
+                // the one above it.
                 let z = [lo.max(0.0), hi];
+                if z[1] - z[0] < 0.5 {
+                    continue;
+                }
                 if out.iter().any(|h: &Hole| {
                     h.kind.id() == kind.id()
                         && (h.x[0] - x0).abs() < 1e-6
                         && (h.x[1] - x1).abs() < 1e-6
                         && (h.z[0] - z[0]).abs() < 1e-6
+                        && (h.z[1] - z[1]).abs() < 1e-6
                 }) {
                     continue;
                 }
@@ -715,6 +698,37 @@ fn less(span: (f64, f64), cut: &[(f64, f64)]) -> Vec<(f64, f64)> {
 /// A stretch along the wall, cm, and the heights covered over it.
 type Covered = ((f64, f64), Vec<(f64, f64)>);
 
+/// What the solid parts of the group `piece` cover of the face `side` of `w`
+/// between `from` and `to` cm along the wall. A group covers the wall only
+/// where its solid parts do: a cove is as high as the ceiling, its strips
+/// only under it. Along the wall it is cut where its parts start and end, so
+/// parts side by side keep their own heights; one above another with wall
+/// between them, a hole each; a gap between two parts, none.
+fn covered(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Vec<Covered> {
+    let mut cuts = vec![from, to];
+    cuts.extend(
+        part_edges(piece, w)
+            .into_iter()
+            .filter(|a| *a > from + 0.5 && *a < to - 0.5),
+    );
+    cuts.sort_by(f64::total_cmp);
+    cuts.dedup_by(|a, b| (*a - *b).abs() < 0.5);
+    let mut spans: Vec<Covered> = Vec::new();
+    for c in cuts.windows(2) {
+        let ranges = covering(piece, w, side, c[0], c[1]);
+        match spans.last_mut() {
+            Some(last) if last.1 == ranges => last.0.1 = c[1],
+            _ => spans.push(((c[0], c[1]), ranges)),
+        }
+    }
+    // A piece the run found but none of whose parts this reads as against
+    // the wall is taken whole, as high as it stands, rather than lost.
+    if spans.iter().all(|(_, ranges)| ranges.is_empty()) {
+        return vec![((from, to), vec![piece.height_range()])];
+    }
+    spans
+}
+
 /// Where the solid parts of `piece` start and end along `w`, cm from its
 /// start.
 fn part_edges(piece: &Furniture, w: &Wall) -> Vec<f64> {
@@ -773,4 +787,44 @@ fn covering(piece: &Furniture, w: &Wall, side: f64, from: f64, to: f64) -> Vec<(
         }
     }
     merged
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A gap between two strips of a cove leaves the wall in it bare: it
+    /// does not take the group's whole height.
+    #[test]
+    fn a_gap_between_parts_covers_nothing() {
+        let mut wall = Wall::new(WallId(1), Point2::new(0.0, 0.0), Point2::new(400.0, 0.0));
+        wall.thickness = 15.0;
+        wall.height = 270.0;
+        // Strips 20 cm high under a 270 cm ceiling, against the wall's left
+        // face (y = 7.5): 50 to 150 cm along it and 160 to 250.
+        let strip = |id: u64, x: f64, width: f64| Furniture {
+            id: FurnitureId(id),
+            position: Point2::new(x, 17.5),
+            width,
+            depth: 20.0,
+            height: 20.0,
+            elevation: 250.0,
+            ..Furniture::default()
+        };
+        let mut cove = Furniture {
+            id: FurnitureId(50),
+            position: Point2::new(150.0, 17.5),
+            width: 200.0,
+            depth: 20.0,
+            height: 270.0,
+            children: vec![strip(51, 100.0, 100.0), strip(52, 205.0, 90.0)],
+            ..Furniture::default()
+        };
+        cove.properties.insert("joinery:kind".into(), "cove".into());
+        let spans = covered(&cove, &wall, 1.0, 50.0, 250.0);
+        assert_eq!(spans.len(), 3, "{spans:?}");
+        assert_eq!(spans[0].1, vec![(250.0, 270.0)]);
+        assert!(spans[1].1.is_empty(), "{spans:?}");
+        assert_eq!(spans[2].1, vec![(250.0, 270.0)]);
+    }
 }

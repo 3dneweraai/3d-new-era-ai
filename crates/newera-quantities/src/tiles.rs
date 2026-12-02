@@ -344,13 +344,14 @@ pub fn tiles(home: &Home, rooms: &[RoomId], spec: &Tiles) -> Result<TileEstimate
             .find(|r| r.id == *id)
             .ok_or(EstimateError::NoRoom(*id))?;
         let shapes = inner_outline(home, room);
-        // The floor there is: a stair's void has none to waterproof.
+        // The floor there is: a stair's void has none to waterproof. Voids
+        // that overlap are joined first, or their overlap would come back.
         let voids = stair_voids(home, room);
         let floor_area: f64 = if voids.is_empty() {
             shapes.iter().map(Area::unsigned_area).sum()
         } else {
             MultiPolygon::new(shapes.clone())
-                .difference(&MultiPolygon::new(voids))
+                .difference(&union_all(voids))
                 .unsigned_area()
         };
         if let Some(layout) = &spec.floor {
@@ -590,8 +591,11 @@ struct Need {
     whole: bool,
     /// The piece's size in the tile's frame, cm.
     size: [f64; 2],
-    /// A diagonal edge triangle: two come from one tile.
-    half: bool,
+    /// A diagonal edge triangle: whether it lies within a half of its cell
+    /// cut along the diagonal `u + v = 1` and along `u = v` (`u`, `v` the
+    /// cell's sides as shares). Two come from one tile cut along a diagonal
+    /// both lie by.
+    half: [bool; 2],
 }
 
 /// Lays `region` (plan or face coordinates) with the grid turned `angle`
@@ -707,7 +711,7 @@ fn lay(
                     out.push(Need {
                         whole: true,
                         size: [w, h],
-                        half: false,
+                        half: [false; 2],
                     });
                 }
                 continue;
@@ -723,7 +727,7 @@ fn lay(
                 out.push(Need {
                     whole: true,
                     size: [w, h],
-                    half: false,
+                    half: [false; 2],
                 });
                 continue;
             }
@@ -734,9 +738,11 @@ fn lay(
             // Two edge pieces come from one tile cut along its diagonal only
             // when each lies within half of it, as the edge triangles of a
             // diagonal layout do; a small square in a corner does not.
-            let half = layout.bond == Bond::Diagonal
-                && area <= tile_area * (0.5 + 1e-4)
-                && within_half(&piece, [x, y, w, h]);
+            let half = if layout.bond == Bond::Diagonal && area <= tile_area * (0.5 + 1e-4) {
+                within_half(&piece, [x, y, w, h])
+            } else {
+                [false; 2]
+            };
             out.push(Need {
                 whole: false,
                 size,
@@ -810,21 +816,43 @@ fn inside(edges: &[Edge], pt: (f64, f64)) -> bool {
 }
 
 /// Whether `piece` lies within one half of the cell `[x, y, w, h]` cut
-/// along a diagonal, clear of the saw's cut.
-fn within_half(piece: &MultiPolygon<f64>, [x, y, w, h]: [f64; 4]) -> bool {
-    // Each piece must keep half a kerf off the diagonal, as a share of the
-    // cell: two exact halves do not come out of one tile once the saw cuts.
-    let tol = KERF / 2.0 / w.min(h);
+/// along its diagonal `u + v = 1`, and along `u = v`, clear of the saw's cut.
+fn within_half(piece: &MultiPolygon<f64>, [x, y, w, h]: [f64; 4]) -> [bool; 2] {
+    // Each piece must keep half a kerf off the diagonal, measured square to
+    // it: in the cell's shares a distance `d` off either diagonal is
+    // `d · hypot(1/w, 1/h)`, more than `d / w` would give. Two exact halves
+    // do not come out of one tile once the saw cuts.
+    let tol = (KERF / 2.0) * (1.0 / w).hypot(1.0 / h);
     let pts: Vec<(f64, f64)> = piece
         .iter()
         .flat_map(|p| p.exterior().0.iter())
         .map(|c| ((c.x - x) / w, (c.y - y) / h))
         .collect();
     let all = |f: &dyn Fn(f64, f64) -> bool| !pts.is_empty() && pts.iter().all(|&(u, v)| f(u, v));
-    all(&|u, v| u + v <= 1.0 - tol)
-        || all(&|u, v| u + v >= 1.0 + tol)
-        || all(&|u, v| u + tol <= v)
-        || all(&|u, v| u >= v + tol)
+    [
+        all(&|u, v| u + v <= 1.0 - tol) || all(&|u, v| u + v >= 1.0 + tol),
+        all(&|u, v| u + tol <= v) || all(&|u, v| u >= v + tol),
+    ]
+}
+
+/// Tiles the diagonal halves take, two to a tile. A tile turns half round,
+/// so either side of a diagonal pairs with either; a square one turns a
+/// quarter too, taking one diagonal to the other. An oblong tile's two
+/// diagonals are not alike: its halves pair only along one diagonal, and a
+/// half that fits both goes where it saves a tile.
+fn halves_tiles(halves: &[[bool; 2]], square: bool) -> usize {
+    let n = halves.len();
+    if square {
+        return n.div_ceil(2);
+    }
+    let first = halves.iter().filter(|h| h[0] && !h[1]).count();
+    let second = halves.iter().filter(|h| h[1] && !h[0]).count();
+    if n > first + second {
+        // At least one fits either diagonal and evens out an odd pool.
+        n.div_ceil(2)
+    } else {
+        first.div_ceil(2) + second.div_ceil(2)
+    }
 }
 
 /// Tiles the needs take: the whole ones, the halves two to a tile, and the
@@ -833,10 +861,14 @@ fn within_half(piece: &MultiPolygon<f64>, [x, y, w, h]: [f64; 4]) -> bool {
 fn pack(needs: &[Need], layout: &Layout) -> (usize, usize) {
     let [w, h] = layout.tile;
     let whole = needs.iter().filter(|n| n.whole).count();
-    let halves = needs.iter().filter(|n| !n.whole && n.half).count();
+    let halves: Vec<[bool; 2]> = needs
+        .iter()
+        .filter(|n| !n.whole && n.half.contains(&true))
+        .map(|n| n.half)
+        .collect();
     let mut pieces: Vec<[f64; 2]> = needs
         .iter()
-        .filter(|n| !n.whole && !n.half)
+        .filter(|n| !n.whole && !n.half.contains(&true))
         .map(|n| n.size)
         .collect();
     pieces.sort_by(|a, b| (b[0] * b[1]).total_cmp(&(a[0] * a[1])));
@@ -879,7 +911,7 @@ fn pack(needs: &[Need], layout: &Layout) -> (usize, usize) {
             }
         }
     }
-    (whole + halves.div_ceil(2) + opened, whole)
+    (whole + halves_tiles(&halves, turnable) + opened, whole)
 }
 
 /// What one surface takes, for the reply.
@@ -1160,12 +1192,19 @@ mod tests {
             LineString::from(vec![(0.0, 0.0), (60.0, 0.0), (0.0, 60.0), (0.0, 0.0)]),
             vec![],
         )]);
-        assert!(!within_half(&exact, [0.0, 0.0, 60.0, 60.0]));
+        assert_eq!(within_half(&exact, [0.0, 0.0, 60.0, 60.0]), [false; 2]);
         let smaller = MultiPolygon::new(vec![Polygon::new(
             LineString::from(vec![(0.0, 0.0), (59.0, 0.0), (0.0, 59.0), (0.0, 0.0)]),
             vec![],
         )]);
-        assert!(within_half(&smaller, [0.0, 0.0, 60.0, 60.0]));
+        assert_eq!(within_half(&smaller, [0.0, 0.0, 60.0, 60.0]), [true, false]);
+        // Legs of 59.82 cm keep 0.18 cm along the tile's side but only 0.127
+        // cm square to the diagonal: less than half the 3 mm kerf.
+        let close = MultiPolygon::new(vec![Polygon::new(
+            LineString::from(vec![(0.0, 0.0), (59.82, 0.0), (0.0, 59.82), (0.0, 0.0)]),
+            vec![],
+        )]);
+        assert_eq!(within_half(&close, [0.0, 0.0, 60.0, 60.0]), [false; 2]);
         // 10.5 cm of floor in 1 cm tiles from the corner: 100 whole and 21
         // cuts, none of them dust.
         let region = MultiPolygon::new(vec![Polygon::new(
@@ -1353,17 +1392,135 @@ mod tests {
         let piece = |w: f64, h: f64| Need {
             whole: false,
             size: [w, h],
-            half: false,
+            half: [false; 2],
         };
         // Two 30 × 60 pieces come from one tile, four halves from two.
         assert_eq!(pack(&[piece(29.0, 60.0), piece(29.0, 60.0)], &layout).0, 1);
         let half = Need {
             whole: false,
             size: [60.0, 60.0],
-            half: true,
+            half: [true, false],
         };
         assert_eq!(pack(&[half; 4], &layout).0, 2);
         assert_eq!(pack(&[piece(40.0, 60.0), piece(40.0, 60.0)], &layout).0, 2);
+    }
+
+    /// Halves of a square tile pair whichever diagonal they lie by: the tile
+    /// turns a quarter. An oblong tile's halves pair along one diagonal
+    /// only, either side of it, since the tile turns half round; one that
+    /// lies by no other half's diagonal takes a tile of its own.
+    #[test]
+    fn halves_pair_along_one_diagonal_of_an_oblong_tile() {
+        let half = |along: [bool; 2]| Need {
+            whole: false,
+            size: [30.0, 15.0],
+            half: along,
+        };
+        let (first, second, either) = (half([true, false]), half([false, true]), half([true; 2]));
+        let square = Layout {
+            tile: [60.0, 60.0],
+            ..Layout::default()
+        };
+        assert_eq!(pack(&[first, second], &square).0, 1);
+        let oblong = Layout {
+            tile: [60.0, 30.0],
+            ..Layout::default()
+        };
+        assert_eq!(pack(&[first, second], &oblong).0, 2);
+        assert_eq!(pack(&[first, first], &oblong).0, 1);
+        assert_eq!(pack(&[first, second, second, either], &oblong).0, 2);
+        assert_eq!(pack(&[first, first, second, second], &oblong).0, 2);
+        assert_eq!(pack(&[first, first, first, second], &oblong).0, 3);
+    }
+
+    /// Two stair voids that overlap leave their union dry, not twice their
+    /// overlap wet.
+    #[test]
+    fn overlapping_stair_voids_are_waterproofed_once() {
+        use newera_core::{Level, LevelId};
+        let mut home = room("Banheiro", 400.0, 300.0);
+        home.levels = vec![
+            Level {
+                id: LevelId(1),
+                elevation: 0.0,
+                height: 270.0,
+                ..Default::default()
+            },
+            Level {
+                id: LevelId(2),
+                elevation: 282.0,
+                height: 270.0,
+                ..Default::default()
+            },
+        ];
+        for wall in &mut home.walls {
+            wall.level = Some(LevelId(2));
+        }
+        home.rooms[0].level = Some(LevelId(2));
+        // Two 100 × 200 cm stairs, 50 cm apart: 3 m² of void, 1 m² shared.
+        for (id, x) in [(30, 250.0), (31, 300.0)] {
+            home.furniture.push(Furniture {
+                id: FurnitureId(id),
+                catalog: "stairs".into(),
+                position: Point2::new(x, 157.5),
+                width: 100.0,
+                depth: 200.0,
+                height: 282.0,
+                level: Some(LevelId(1)),
+                ..Furniture::default()
+            });
+        }
+        let est = tiles(
+            &home,
+            &[RoomId(10)],
+            &floor_only(Start::Corner, Bond::Straight),
+        )
+        .unwrap();
+        assert!((est.floor.unwrap().area - 9.0).abs() < 0.01);
+        // 9 m² of floor and the 20 cm skirt round 14 m of wall.
+        assert!(
+            (est.waterproofing - 11.8).abs() < 0.01,
+            "{}",
+            est.waterproofing
+        );
+    }
+
+    /// A part of a built-in wholly under the floor leaves no hole, and does
+    /// not hide the hole of a part beside it that rises above the floor.
+    #[test]
+    fn a_part_under_the_floor_hides_no_hole() {
+        let mut home = room("Sala", 400.0, 300.0);
+        let part = |id: u64, elevation: f64, height: f64| Furniture {
+            id: FurnitureId(id),
+            position: Point2::new(207.5, 17.5),
+            width: 100.0,
+            depth: 20.0,
+            height,
+            elevation,
+            ..Furniture::default()
+        };
+        let mut group = Furniture {
+            id: FurnitureId(60),
+            position: Point2::new(207.5, 17.5),
+            width: 100.0,
+            depth: 20.0,
+            height: 75.0,
+            elevation: -30.0,
+            children: vec![part(61, -30.0, 20.0), part(62, -5.0, 50.0)],
+            ..Furniture::default()
+        };
+        group
+            .properties
+            .insert("joinery:kind".into(), "cabinet".into());
+        home.furniture.push(group);
+        let (faces, _) = room_faces(&home, &home.rooms[0]);
+        let holes: Vec<[f64; 2]> = faces
+            .iter()
+            .flat_map(|f| &f.holes)
+            .filter(|h| h.kind.id() == FurnitureId(60))
+            .map(|h| h.z)
+            .collect();
+        assert_eq!(holes, vec![[0.0, 45.0]]);
     }
 
     /// Which rooms are tiled by default, and a reserve out of range is refused.
