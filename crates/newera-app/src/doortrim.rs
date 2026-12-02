@@ -135,6 +135,25 @@ pub(crate) fn rows(est: &TrimEstimate) -> Vec<crate::estimate::Row> {
             s.count,
         ));
     }
+    // The pieces longer than the length sold are left out of the counts
+    // above: listed by their length, with the tab's warning, so the summary
+    // and the CSV do not pass a partial list off as complete.
+    let mut long: Vec<(f64, usize)> = Vec::new();
+    for (_, length) in &est.too_long {
+        match long.iter_mut().find(|l| (l.0 - length).abs() < 1e-9) {
+            Some(l) => l.1 += 1,
+            None => long.push((*length, 1)),
+        }
+    }
+    for (length, n) in long {
+        rows.push((
+            crate::i18n::fill(
+                "Peça de {} cm maior que a barra: compre barras mais longas.",
+                &[&num(length)],
+            ),
+            n,
+        ));
+    }
     rows.into_iter()
         .map(|(item, n)| (item, n.to_string(), "un"))
         .collect()
@@ -446,5 +465,29 @@ mod tests {
         );
         assert_eq!(parse_widths("10; 12,5; 20"), [10.0, 12.5, 20.0]);
         assert_eq!(parse_widths("10, 15, 20"), [10.0, 15.0, 20.0]);
+    }
+
+    /// Legs longer than the length sold stay on the shopping list, with
+    /// the warning, rather than vanishing from it.
+    #[test]
+    fn pieces_longer_than_the_length_sold_stay_on_the_list() {
+        use newera_core::FurnitureId;
+        use newera_quantities::Stock;
+        let est = TrimEstimate {
+            spec: DoorTrim::default(),
+            doors: Vec::new(),
+            casings: Stock {
+                width: None,
+                length: 220.0,
+                count: 1,
+                pieces: Vec::new(),
+            },
+            extensions: Vec::new(),
+            too_long: vec![(FurnitureId(50), 237.5), (FurnitureId(50), 237.5)],
+        };
+        let rows = rows(&est);
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        assert!(rows[1].0.contains("237"), "{rows:?}");
+        assert_eq!((rows[1].1.as_str(), rows[1].2), ("2", "un"));
     }
 }

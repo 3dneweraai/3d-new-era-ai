@@ -1,9 +1,10 @@
 //! Masonry: the bricks or blocks the walls take, their mortar and the
 //! lintels over the openings.
 //!
-//! Every wall of brick or block is counted along its centerline, as high as
-//! it stands (a sloping wall by its mean height), less the doors, windows
-//! and doorways in it. A wall with no construction set is taken as ceramic
+//! Every wall of brick or block is counted along its centerline (a curved
+//! one along its arc), as high as it stands (a sloping wall by its mean
+//! height), less the doors, windows and doorways in it: each opening in
+//! the one wall it sits in, not in another it touches at a corner. A wall with no construction set is taken as ceramic
 //! brick as thick as its core, its plaster set aside. The units are the
 //! wall's area over each unit's face with its joint; the mortar fills the
 //! joints through the wall's core, bought in bags of ready mortar or mixed
@@ -11,7 +12,7 @@
 //! window a sill beam, running past it on both sides. Walls of drywall,
 //! concrete, glass or wood are not laid; their area is given apart.
 
-use newera_core::{FurnitureId, Home, WallFamily, WallId};
+use newera_core::{Furniture, FurnitureId, Home, Point2, Wall, WallFamily, WallId};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -198,6 +199,51 @@ fn by_thickness(thickness: f64, plaster: f64) -> Unit {
     }
 }
 
+/// Where `p` falls on `w`: `(along, across)` its centerline, cm, on the
+/// stretch of it nearest `p` (a curved wall is followed stretch by stretch),
+/// when within its ends with 1 cm to spare.
+fn place(w: &Wall, p: Point2) -> Option<(f64, f64)> {
+    let line = w.centerline();
+    let mut walked = 0.0;
+    let mut best: Option<(f64, f64)> = None;
+    for stretch in line.windows(2) {
+        let (a, b) = (stretch[0], stretch[1]);
+        let len = a.distance(b);
+        if len < 1e-9 {
+            continue;
+        }
+        let u = ((b.x - a.x) / len, (b.y - a.y) / len);
+        let (dx, dy) = (p.x - a.x, p.y - a.y);
+        let along = dx * u.0 + dy * u.1;
+        let across = -dx * u.1 + dy * u.0;
+        if (-1.0..=len + 1.0).contains(&along)
+            && best.is_none_or(|(_, nearest)| across.abs() < nearest.abs())
+        {
+            best = Some((walked + along, across));
+        }
+        walked += len;
+    }
+    best
+}
+
+/// The wall an opening sits in: of the walls of its storey it lies within
+/// (half the thickness and 2 cm), the one whose centerline is nearest. Where
+/// two walls meet, an opening near the corner is within both; it cuts only
+/// the one it is set in, and only that one loses its area and takes its
+/// lintel.
+fn owner(home: &Home, piece: &Furniture) -> Option<WallId> {
+    let level = home.resolve_level(piece.level);
+    home.walls
+        .iter()
+        .filter(|w| home.resolve_level(w.level) == level && w.length() >= 1.0)
+        .filter_map(|w| {
+            let (_, across) = place(w, piece.position)?;
+            (across.abs() <= w.thickness / 2.0 + 2.0).then_some((w.id, across.abs()))
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|(id, _)| id)
+}
+
 /// Counts the masonry of every wall of the home.
 pub fn masonry(home: &Home, spec: &Masonry) -> Result<MasonryEstimate, EstimateError> {
     if !(0.0..=3.0).contains(&spec.joint)
@@ -216,10 +262,7 @@ pub fn masonry(home: &Home, spec: &Masonry) -> Result<MasonryEstimate, EstimateE
     let mut lintels = Vec::new();
     let mut other: Vec<(&'static str, f64)> = Vec::new();
     for w in &home.walls {
-        if w.is_arc() {
-            continue;
-        }
-        let length = w.start.distance(w.end);
+        let length = w.length();
         if length < 1.0 {
             continue;
         }
@@ -252,26 +295,18 @@ pub fn masonry(home: &Home, spec: &Masonry) -> Result<MasonryEstimate, EstimateE
             None => (by_thickness(w.thickness, spec.plaster), true),
         };
         // The doors, windows and doorways in it.
-        let u = (
-            (w.end.x - w.start.x) / length,
-            (w.end.y - w.start.y) / length,
-        );
         let mut openings = 0.0;
         for top in &home.furniture {
             for piece in top.visible_leaves() {
                 let Some(opening) = &piece.opening else {
                     continue;
                 };
-                if home.resolve_level(piece.level) != home.resolve_level(w.level) {
+                if owner(home, piece) != Some(w.id) {
                     continue;
                 }
-                let (dx, dy) = (piece.position.x - w.start.x, piece.position.y - w.start.y);
-                let along = dx * u.0 + dy * u.1;
-                let across = -dx * u.1 + dy * u.0;
-                if across.abs() > w.thickness / 2.0 + 2.0 || !(-1.0..=length + 1.0).contains(&along)
-                {
+                let Some((along, _)) = place(w, piece.position) else {
                     continue;
-                }
+                };
                 let (z0, z1) = piece.height_range();
                 let z1 = z1.min(height);
                 let (a0, a1) = (
@@ -370,7 +405,7 @@ fn round3(v: f64) -> f64 {
 #[allow(clippy::float_cmp)] // the figures compared are exact by construction
 mod tests {
     use super::*;
-    use newera_core::{Furniture, Opening, OpeningKind, Point2, Wall};
+    use newera_core::{Opening, OpeningKind};
 
     /// A 400 cm wall, 270 cm high, 14 cm thick, of `kind`.
     fn wall(kind: Option<&str>) -> Home {
@@ -453,5 +488,48 @@ mod tests {
             ..Masonry::default()
         };
         assert!(masonry(&wall(None), &spec).is_err());
+    }
+
+    #[test]
+    fn a_curved_wall_is_laid_along_its_arc() {
+        let mut home = wall(Some("tijolo-9"));
+        // A half circle on the 400 cm chord: 200π ≈ 628 cm along it.
+        home.walls[0].arc_extent = Some(180.0);
+        let est = masonry(&home, &Masonry::default()).unwrap();
+        assert_eq!(est.walls.len(), 1, "the curved wall is counted");
+        assert_eq!(est.walls[0].length, 6.28);
+        assert_eq!(est.walls[0].gross, 16.96);
+    }
+
+    #[test]
+    fn an_opening_by_a_corner_cuts_only_the_wall_it_is_in() {
+        // A partition meets the 400 cm wall at its start; the door, in the
+        // long wall, is centered 8 cm from the partition's centerline,
+        // within its half thickness and 2 cm.
+        let mut home = wall(None);
+        let mut p = Wall::new(WallId(2), Point2::new(0.0, 0.0), Point2::new(0.0, 300.0));
+        p.thickness = 14.0;
+        p.height = 270.0;
+        home.walls.push(p);
+        home.furniture.push(Furniture {
+            id: FurnitureId(20),
+            catalog: "door".into(),
+            position: Point2::new(8.0, 0.0),
+            width: 80.0,
+            depth: 14.0,
+            height: 210.0,
+            opening: Some(Opening {
+                kind: OpeningKind::Door,
+                ..Opening::default()
+            }),
+            ..Furniture::default()
+        });
+        let est = masonry(&home, &Masonry::default()).unwrap();
+        let of = |id| est.walls.iter().find(|w| w.wall == WallId(id)).unwrap();
+        // The 48 cm of the door on the long wall, past its start: 48 × 210.
+        assert_eq!(of(1).openings, 1.01);
+        assert_eq!(of(2).openings, 0.0);
+        assert_eq!(est.lintels.len(), 1);
+        assert_eq!(est.lintels[0].wall, WallId(1));
     }
 }

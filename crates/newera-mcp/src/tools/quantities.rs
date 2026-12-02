@@ -837,10 +837,18 @@ fn paint(
     let mut reply = serde_json::json!({
         "what": "paint",
         "rooms": rows,
-        "wall_paint": litres(&est.wall),
-        "ceiling_paint": litres(&est.ceiling),
-        "primer": litres(&est.primer),
     });
+    // Nothing to paint (walls painted from above the ceiling, say) leaves
+    // the key out: the schema gives these as objects, never null.
+    for (key, l) in [
+        ("wall_paint", &est.wall),
+        ("ceiling_paint", &est.ceiling),
+        ("primer", &est.primer),
+    ] {
+        if let Some(l) = litres(l) {
+            reply[key] = l;
+        }
+    }
     if !left_out.is_empty() {
         reply["left_out"] = left_out.into();
     }
@@ -1234,6 +1242,17 @@ mod tests {
             three["wall_paint"]["litres"].as_f64().unwrap()
                 > r["wall_paint"]["litres"].as_f64().unwrap()
         );
+    }
+
+    /// Walls painted from above their top have nothing to paint: the reply
+    /// leaves the wall paint out rather than giving it as null.
+    #[test]
+    fn paint_with_nothing_on_the_walls_leaves_the_key_out() {
+        let s = server();
+        let r = ask(&s, serde_json::json!({"what": "paint", "from": 300}));
+        assert!(r.get("wall_paint").is_none(), "{r}");
+        assert!(r["ceiling_paint"].is_object(), "{r}");
+        assert!(r.as_object().unwrap().values().all(|v| !v.is_null()), "{r}");
     }
 
     /// The screed of both rooms; the concrete of the home's slab.
