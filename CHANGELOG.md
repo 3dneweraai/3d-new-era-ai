@@ -13,8 +13,9 @@ All notable changes to this project are documented here. The format follows
   minidump when the app dies and sends it. Panics and native crashes carry the debug-file ids
   that Sentry matches against the uploaded symbols, so each frame shows a function name and a
   line.
-- Each release gets a crash-free rate. Every run of the app is a session that ends healthy or
-  crashed. Each release is created in Sentry with its commits and deploy, so a new issue can
+- Each release gets a crash-free rate. Every run of the app is a session that ends healthy or,
+  on a panic, crashed. A native crash is reported as its own fatal event with the minidump; its
+  session gets no end status. Each release is created in Sentry with its commits and deploy, so a new issue can
   name the change that likely caused it.
 - Sentry now receives the app's log lines and the timing of every MCP tool call. Only the tool's
   name is sent, never its arguments. This shows which tools are slow or refuse most often.

@@ -19,11 +19,24 @@
 // led to it, and a screenshot only if they choose to attach one.
 (function () {
   'use strict';
+  /** An event with every URL it names cut at the query string. */
+  function withoutQuery(event) {
+    if (event.request && typeof event.request.url === 'string') {
+      event.request.url = event.request.url.split('?')[0];
+      delete event.request.query_string;
+    }
+    if (typeof event.transaction === 'string') event.transaction = event.transaction.split('?')[0];
+    return event;
+  }
   var host = location.hostname;
   if (!window.Sentry || (host !== '3dneweraai.com' && !/\.3dneweraai\.com$/.test(host))) return;
   var path = location.pathname;
   var surface = /^\/app\//.test(path) ? 'editor' : /^\/viewer\//.test(path) ? 'viewer' : 'site';
   var privateText = surface !== 'site';
+  // The viewer opens a project from a link (`?project=<signed URL>`), and a
+  // signed URL is a credential: no query string is ever recorded, and a page
+  // opened with one is never replayed.
+  var carriesALink = location.search.length > 1;
   var pt = /^pt\b/i.test(navigator.language || '');
   window.Sentry.init({
     // A placeholder: /ping/sentry takes it out and signs with the real one.
@@ -32,6 +45,7 @@
     release: 'newera-web@__RELEASE__',
     environment: 'production',
     sendDefaultPii: false,
+    dataCollection: { urlQueryParams: false },
     integrations: [
       window.Sentry.browserTracingIntegration(),
       window.Sentry.replayIntegration({
@@ -66,8 +80,18 @@
         : []
     ),
     tracesSampleRate: 1.0,
-    replaysSessionSampleRate: 0.1,
-    replaysOnErrorSampleRate: 1.0,
+    replaysSessionSampleRate: carriesALink ? 0 : 0.1,
+    replaysOnErrorSampleRate: carriesALink ? 0 : 1.0,
+    beforeSend: withoutQuery,
+    beforeSendTransaction: withoutQuery,
+    beforeBreadcrumb: function (crumb) {
+      if (crumb.data) {
+        ['url', 'from', 'to'].forEach(function (key) {
+          if (typeof crumb.data[key] === 'string') crumb.data[key] = crumb.data[key].split('?')[0];
+        });
+      }
+      return crumb;
+    },
     initialScope: { tags: { surface: surface } },
   });
 })();

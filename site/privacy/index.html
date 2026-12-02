@@ -53,7 +53,8 @@
     das suas pilhas. Essa memória pode conter um trecho do que o app estava processando, inclusive
     da planta; ela é usada só para achar a causa da queda.</li>
     <li><strong>Saúde e desempenho</strong>, também ao Sentry: que o app abriu e se fechou
-    normalmente ou caiu (para medir a estabilidade de cada versão), as linhas de log do app, e
+    normalmente ou caiu (para medir a estabilidade de cada versão), as linhas de log do app (que
+    podem citar nomes de arquivo, com a pasta pessoal trocada por <code>~</code>), e
     quanto tempo levou cada ferramenta MCP — só o nome da ferramenta, nunca o que foi pedido a
     ela.</li>
     <li><strong>Uma contagem de uso</strong> quando o app abre: um identificador aleatório
@@ -154,7 +155,8 @@
   hostname, MCP token or the plan); for a crash of the process itself (a graphics driver taking
   it down, say), a minidump — the threads' state at that moment, with the memory of their stacks,
   which may hold a fragment of what the app was working on, the plan included, used only to find
-  the cause; whether each run ended normally or crashed, the app's log lines, and how long each
+  the cause; whether each run ended normally or crashed, the app's log lines (which may name
+  files, with the home folder replaced by <code>~</code>), and how long each
   MCP tool took (the tool's name only, never what it was asked); one
   usage ping when it opens (a random install id, version, OS, architecture and mode) through an
   endpoint of ours, <code>3dneweraai.com/ping</code>, which forwards the count to Google

@@ -138,12 +138,24 @@ fn chosen_on_disk() -> bool {
 #[cfg(not(target_arch = "wasm32"))]
 const CRASH_REPORTER: &str = "NEWERA_CRASH_REPORTER";
 
+/// The tag the app sets on the crash reporter's scope when telemetry is
+/// turned off; a crash captured with it is dropped there, never sent.
+#[cfg(not(target_arch = "wasm32"))]
+const OFF_IN_THE_APP: &str = "telemetry.off";
+
+/// Whether this process is the crash reporter.
+#[cfg(not(target_arch = "wasm32"))]
+fn is_crash_reporter() -> bool {
+    std::env::var_os(CRASH_REPORTER).is_some()
+}
+
 /// Whether anything may leave this process now. The crash reporter reads the
 /// settings file again: the switch was flipped in the app's process, not in
-/// its own.
+/// its own. (It also hears the switch directly, for when the file could not be
+/// written: see [`set_enabled`] and `OFF_IN_THE_APP`.)
 #[cfg(not(target_arch = "wasm32"))]
 fn sending() -> bool {
-    if std::env::var_os(CRASH_REPORTER).is_some() {
+    if is_crash_reporter() {
         chosen_on_disk()
     } else {
         ENABLED.load(Ordering::Relaxed)
@@ -157,6 +169,14 @@ fn sending() -> bool {
 pub fn set_enabled(on: bool) -> std::io::Result<()> {
     load();
     ENABLED.store(on, Ordering::Relaxed);
+    // The crash reporter is told first, over its own channel: a settings file
+    // that cannot be written must not leave it sending after an opt-out.
+    #[cfg(not(target_arch = "wasm32"))]
+    sentry::with_integration(
+        |reporter: &sentry::integrations::minidump::MinidumpIntegration, _| {
+            reporter.set_tag(OFF_IN_THE_APP.to_owned(), (!on).then(|| "true".to_owned()));
+        },
+    );
     let path = settings_path();
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir)?;
@@ -272,7 +292,13 @@ pub fn init(mode: &str) -> Guard {
         Some(dsn) => (dsn, None),
         None => match tunnel_url() {
             Some(url) => (TUNNEL_DSN.to_owned(), Some(url)),
-            None => return Guard { _client: None },
+            None => {
+                // A crash reporter must never fall through into the app.
+                if is_crash_reporter() {
+                    std::process::exit(0);
+                }
+                return Guard { _client: None };
+            }
         },
     };
     // `newera telemetry …` answers and exits: not a run of the app, so no
@@ -295,12 +321,10 @@ pub fn init(mode: &str) -> Guard {
     options.attach_stacktrace = true;
     let event_secret = secret.clone();
     options.before_send = Some(std::sync::Arc::new(move |mut event| {
-        if !sending() {
+        if !sending() || event.tags.contains_key(OFF_IN_THE_APP) {
             return None;
         }
-        if let Some(secret) = &event_secret {
-            scrub(&mut event, secret);
-        }
+        scrub(&mut event, event_secret.as_deref());
         Some(event)
     }));
     options.before_breadcrumb = Some(std::sync::Arc::new(|crumb| {
@@ -310,11 +334,7 @@ pub fn init(mode: &str) -> Guard {
         if !ENABLED.load(Ordering::Relaxed) {
             return None;
         }
-        if let Some(secret) = &secret
-            && log.body.contains(secret.as_str())
-        {
-            log.body = log.body.replace(secret.as_str(), "[token]");
-        }
+        clean(&mut log.body, secret.as_deref());
         Some(log)
     }));
     // Whatever goes out — events, sessions, logs, timings — goes through the
@@ -332,11 +352,18 @@ pub fn init(mode: &str) -> Guard {
         // Every MCP tool call is timed (see `ToolCall`); there are few enough
         // to keep them all.
         options = options.traces_sample_rate(1.0);
-        if enabled() {
+        // In the reporter process the integration must be there whatever the
+        // switch says now — it is what keeps that process from running the
+        // app — and the switch is checked again before anything is sent.
+        if enabled() || is_crash_reporter() {
             options = options.add_integration(crash_reporter());
         }
     }
     let client = sentry::init((dsn, options));
+    // Only the app's process gets here; a reporter that did is an error.
+    if is_crash_reporter() {
+        std::process::exit(0);
+    }
     set_tag("mode", mode);
     Guard {
         _client: Some(client),
@@ -456,28 +483,51 @@ pub fn test_event() -> String {
     String::new()
 }
 
-/// Takes the MCP token out of anything an event says.
+/// The person's home folder, as text, when it is long enough to be worth
+/// replacing.
 #[cfg(not(target_arch = "wasm32"))]
-fn scrub(event: &mut sentry::protocol::Event<'static>, secret: &str) {
-    let clean = |text: &mut String| {
-        if text.contains(secret) {
-            *text = text.replace(secret, "[token]");
-        }
-    };
+fn home() -> Option<String> {
+    std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .ok()
+        .map(|h| h.trim_end_matches(['/', '\\']).to_owned())
+        .filter(|h| h.len() > 1)
+}
+
+/// Takes the MCP token out of a text, and the home folder out of the paths
+/// in it (`/home/ana/plans/x.newera` becomes `~/plans/x.newera`), so neither
+/// the token nor the account name leaves the machine.
+#[cfg(not(target_arch = "wasm32"))]
+fn clean(text: &mut String, secret: Option<&str>) {
+    if let Some(secret) = secret
+        && text.contains(secret)
+    {
+        *text = text.replace(secret, "[token]");
+    }
+    if let Some(home) = home()
+        && text.contains(home.as_str())
+    {
+        *text = text.replace(home.as_str(), "~");
+    }
+}
+
+/// Takes the MCP token and the home folder out of anything an event says.
+#[cfg(not(target_arch = "wasm32"))]
+fn scrub(event: &mut sentry::protocol::Event<'static>, secret: Option<&str>) {
     if let Some(message) = event.message.as_mut() {
-        clean(message);
+        clean(message, secret);
     }
     if let Some(entry) = event.logentry.as_mut() {
-        clean(&mut entry.message);
+        clean(&mut entry.message, secret);
     }
     for exception in &mut event.exception.values {
         if let Some(value) = exception.value.as_mut() {
-            clean(value);
+            clean(value, secret);
         }
     }
     for crumb in &mut event.breadcrumbs.values {
         if let Some(message) = crumb.message.as_mut() {
-            clean(message);
+            clean(message, secret);
         }
     }
 }
@@ -810,6 +860,15 @@ mod tests {
         assert_eq!(filter(Level::ERROR, "rmcp::transport"), Goes::Report);
         assert_eq!(filter(Level::ERROR, "eframe::native::run"), Goes::Report);
         assert_eq!(filter(Level::DEBUG, "newera_app"), Goes::Ignore);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_token_and_the_home_folder_never_leave() {
+        let home = home().expect("a home folder in the test environment");
+        let mut text = format!("cannot load texture {home}/plans/casa.png with tok-123");
+        clean(&mut text, Some("tok-123"));
+        assert_eq!(text, "cannot load texture ~/plans/casa.png with [token]");
     }
 
     /// The noise of #285: other libraries' errors that are no fault of the
