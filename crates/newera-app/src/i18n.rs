@@ -5025,7 +5025,6 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
         ],
         "Escada" => ["Stair", "Escalera", "Escalier", "Сходи"],
         "Forma" => ["Shape", "Forma", "Forme", "Форма"],
-        "Reta" => ["Straight", "Recta", "Droit", "Прямі"],
         "Em L" => ["L-shaped", "En L", "En L", "Г-подібні"],
         "Em U" => ["U-shaped", "En U", "En U", "П-подібні"],
         "Caracol" => ["Spiral", "De caracol", "Hélicoïdal", "Гвинтові"],

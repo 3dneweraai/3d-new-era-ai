@@ -1374,7 +1374,6 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         }
         "Escada" => "Treppe",
         "Forma" => "Form",
-        "Reta" => "Gerade",
         "Em L" => "L-förmig",
         "Em U" => "U-förmig",
         "Caracol" => "Wendeltreppe",
