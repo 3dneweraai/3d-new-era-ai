@@ -31,6 +31,9 @@ pub const ROOF_GABLE_NEEDS_RIGHT_ANGLES: &str =
     "a gable roof needs an outline with right angles; use kind=hip or shed";
 /// Refused: a hip or gable over an outline neither convex nor with right angles.
 pub const ROOF_NEEDS_RIGHT_ANGLES: &str = "a hip or gable roof needs a convex outline or one with right angles; use kind=shed, or several roofs";
+/// Refused: two sides of the outline itself cross or touch.
+pub const ROOF_OUTLINE_CROSSES: &str =
+    "the roof outline crosses itself; draw it so no two sides cross";
 /// Refused: the overhang is wider than half a gap between two wings.
 pub const ROOF_OVERHANG_CLOSES: &str =
     "the overhang closes a notch of the outline (its eaves would cross); use a smaller overhang";
@@ -228,8 +231,13 @@ fn offset(ring: &[Point2], by: f64) -> Vec<Point2> {
 
 /// The ring pushed out by the overhang, refused when that closes a notch:
 /// an overhang wider than half a gap between two wings would make the two
-/// eaves cross.
+/// eaves cross. An outline that already crosses itself is refused as such
+/// first: no smaller overhang would roof it, so blaming the overhang would
+/// send the user the wrong way.
 fn outer(ring: &[Point2], overhang: f64) -> Result<Vec<Point2>, String> {
+    if !simple(ring) {
+        return Err(ROOF_OUTLINE_CROSSES.into());
+    }
     let out = offset(ring, overhang);
     if simple(&out) {
         Ok(out)
@@ -383,14 +391,15 @@ struct Piece {
     planes: Vec<Plane>,
 }
 
-/// Whether the side `a`–`b` lies on the outline all along (within half a
-/// centimetre): a gable end there is an outer wall, not a step in the roof.
+/// Whether the side `a`–`b` lies on the outline all along (within the
+/// grid's merge distance, the same one `maximal_rectangles` snapped the
+/// side with): a gable end there is an outer wall, not a step in the roof.
 fn on_outline(a: Point2, b: Point2, outline: &[Point2]) -> bool {
     let n = outline.len();
     (0..=8).all(|k| {
         let t = f64::from(k) / 8.0;
         let q = Point2::new(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t);
-        (0..n).any(|i| q.distance_to_segment(outline[i], outline[(i + 1) % n]) < 0.5)
+        (0..n).any(|i| q.distance_to_segment(outline[i], outline[(i + 1) % n]) < GRID_MERGE)
     })
 }
 
@@ -458,7 +467,8 @@ fn piece_planes(
 /// overhang included.
 ///
 /// # Errors
-/// An outline with fewer than three corners or no area; a hip or gable
+/// An outline with fewer than three corners or no area, or whose sides
+/// cross; an overhang that closes a notch; a hip or gable
 /// over an outline neither convex nor with right angles; a gable over a
 /// convex outline without right angles.
 pub fn roof_faces(outline: &[Point2], params: &RoofParams) -> Result<Vec<RoofFace>, String> {
@@ -1172,6 +1182,46 @@ mod tests {
             assert_eq!(err, ROOF_OVERHANG_CLOSES);
             assert!(roof_faces(&u(100.0), &params(kind)).is_ok(), "{kind:?}");
         }
+    }
+
+    /// An outline whose own sides cross — a bow-tie with more area on one
+    /// side — is refused for its outline, with or without an overhang: no
+    /// smaller overhang would roof it.
+    #[test]
+    fn a_self_crossing_outline_is_refused_as_such() {
+        let bow_tie = ring(&[(0.0, 0.0), (1000.0, 0.0), (300.0, 600.0), (700.0, 600.0)]);
+        assert!(signed_area(&bow_tie) > 100.0);
+        for kind in [RoofKind::Shed, RoofKind::Hip, RoofKind::Gable] {
+            for overhang in [0.0, 30.0] {
+                let params = RoofParams {
+                    overhang,
+                    ..plain(kind)
+                };
+                let err = roof_faces(&bow_tie, &params).unwrap_err();
+                assert_eq!(err, ROOF_OUTLINE_CROSSES, "{kind:?} {overhang}");
+            }
+        }
+    }
+
+    /// A wall drawn 1.5 cm out of line with its neighbour is merged into
+    /// one line of the grid; the gable end there is still an outer wall, so
+    /// it stands vertical (high in the middle) instead of becoming a hip.
+    #[test]
+    fn a_gable_end_a_little_out_of_line_stays_a_gable() {
+        let jogged = ring(&[
+            (0.0, 0.0),
+            (1000.0, 0.0),
+            (1000.0, 300.0),
+            (1001.5, 300.0),
+            (1001.5, 600.0),
+            (0.0, 600.0),
+        ]);
+        let faces = roof_faces(&jogged, &plain(RoofKind::Gable)).unwrap();
+        let h = |x: f64, y: f64| height(&faces, 1.0, Point2::new(x, y)).unwrap();
+        // Both gable ends: at the wall the roof is as high as the ridge.
+        assert!((h(999.0, 300.0) - 300.0).abs() < 3.0, "{}", h(999.0, 300.0));
+        assert!((h(999.0, 150.0) - 150.0).abs() < 3.0, "{}", h(999.0, 150.0));
+        assert!((h(1.0, 300.0) - 300.0).abs() < 3.0, "{}", h(1.0, 300.0));
     }
 
     /// A stepped building — a 1000 × 300 wing and a 700 × 600 one from the

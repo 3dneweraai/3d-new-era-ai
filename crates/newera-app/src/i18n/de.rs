@@ -1034,6 +1034,9 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         }
         "O contorno não deixou nenhuma água de telhado." => "Der Umriss ergab keine Dachfläche.",
         "Não foi possível gerar o telhado: {}" => "Das Dach konnte nicht erzeugt werden: {}",
+        "O contorno se cruza; desenhe-o sem lados que se cruzem." => {
+            "Der Umriss kreuzt sich selbst; zeichnen Sie ihn ohne sich kreuzende Seiten."
+        }
         "O beiral fecha um recorte do contorno (os beirais se cruzariam); use um beiral menor." => {
             "Der Dachüberstand schließt eine Einbuchtung des Umrisses (die Traufen würden sich kreuzen); wählen Sie einen kleineren Überstand."
         }

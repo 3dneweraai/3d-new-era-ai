@@ -380,7 +380,17 @@ impl Stair {
             layout.rail.iter_mut().for_each(|(q, _)| flip(q));
         }
         if self.handrail {
-            layout.rail = rail_heights(&layout);
+            // A spiral may turn past a full circle, its treads on the second
+            // turn right over those on the first: each rail point then looks
+            // only a half turn of treads ahead of the last, so it follows the
+            // climb instead of dropping to the tread a turn below.
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let reach = (self.shape == StairShape::Spiral).then(|| {
+                (f64::from(n) * 180.0 / self.sweep.clamp(30.0, 720.0))
+                    .floor()
+                    .max(1.0) as usize
+            });
+            layout.rail = rail_heights(&layout, reach);
         } else {
             layout.rail.clear();
         }
@@ -625,9 +635,12 @@ fn straight(n: u32, w: f64, d: f64) -> StairLayout {
 }
 
 /// The handrail's points with the tread height under each: the outer edge
-/// sampled every few cm, each sample over the step it stands on.
-fn rail_heights(layout: &StairLayout) -> Vec<(Point2, f64)> {
+/// sampled every few cm, each sample over the step it stands on. With a
+/// `reach`, a sample looks for its step only from the last sample's one to
+/// `reach` steps past it, for treads that lie over each other on the plan.
+fn rail_heights(layout: &StairLayout, reach: Option<usize>) -> Vec<(Point2, f64)> {
     let mut out: Vec<(Point2, f64)> = Vec::new();
+    let mut last = 0_usize;
     for pair in layout.rail.windows(2) {
         let (a, b) = (pair[0].0, pair[1].0);
         let length = a.distance(b);
@@ -640,12 +653,18 @@ fn rail_heights(layout: &StairLayout) -> Vec<(Point2, f64)> {
                 continue;
             }
             // The step whose tread comes nearest the point.
-            let top = layout
-                .steps
-                .iter()
-                .min_by(|s, u| distance_to(&s.outline, q).total_cmp(&distance_to(&u.outline, q)))
-                .map_or(0.0, |s| s.top);
-            out.push((q, top));
+            let steps = &layout.steps;
+            let (from, to) = match reach {
+                Some(r) => (last, (last + r + 1).min(steps.len())),
+                None => (0, steps.len()),
+            };
+            let near = (from..to).min_by(|&i, &j| {
+                distance_to(&steps[i].outline, q).total_cmp(&distance_to(&steps[j].outline, q))
+            });
+            if let Some(i) = near {
+                last = i;
+            }
+            out.push((q, near.map_or(0.0, |i| steps[i].top)));
         }
     }
     out
@@ -980,6 +999,28 @@ mod tests {
             ..stair
         };
         assert!(without.layout(286.0, 314.0, 280.0).rail.is_empty());
+    }
+
+    /// A spiral turning twice has its second turn's treads right over the
+    /// first's; its handrail still climbs all the way, turning either way.
+    #[test]
+    fn a_spiral_rail_climbs_past_a_full_turn() {
+        for left in [true, false] {
+            let stair = Stair {
+                shape: StairShape::Spiral,
+                sweep: 720.0,
+                left,
+                ..Stair::default()
+            };
+            let layout = stair.layout(156.0, 156.0, 280.0);
+            assert!(layout.rail.len() > 10);
+            assert!(
+                layout.rail.windows(2).all(|r| r[1].1 >= r[0].1),
+                "{left}: the rail drops to a tread a turn below"
+            );
+            assert!(layout.rail.first().unwrap().1 < 20.0);
+            assert!(layout.rail.last().unwrap().1 > 260.0);
+        }
     }
 
     /// Refitting gives the box the going asked, turns the catalog id with the

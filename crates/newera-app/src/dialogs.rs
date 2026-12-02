@@ -176,6 +176,10 @@ fn roof_error(err: &str) -> String {
             ),
         ),
         (
+            newera_core::ROOF_OUTLINE_CROSSES,
+            crate::i18n::tr("O contorno se cruza; desenhe-o sem lados que se cruzem."),
+        ),
+        (
             newera_core::ROOF_OVERHANG_CLOSES,
             crate::i18n::tr(
                 "O beiral fecha um recorte do contorno (os beirais se cruzariam); use um beiral menor.",

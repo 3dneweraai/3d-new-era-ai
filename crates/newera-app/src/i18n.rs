@@ -3759,6 +3759,12 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Impossible de générer la toiture : {}",
             "Не вдалося створити дах: {}",
         ],
+        "O contorno se cruza; desenhe-o sem lados que se cruzem." => [
+            "The outline crosses itself; draw it so no two sides cross.",
+            "El contorno se cruza consigo mismo; dibújalo sin lados que se crucen.",
+            "Le contour se croise lui-même ; dessinez-le sans côtés qui se croisent.",
+            "Контур перетинає сам себе; накресліть його без сторін, що перетинаються.",
+        ],
         "O beiral fecha um recorte do contorno (os beirais se cruzariam); use um beiral menor." => {
             [
                 "The overhang closes a notch of the outline (the eaves would cross); use a smaller overhang.",
