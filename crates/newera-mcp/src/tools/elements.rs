@@ -237,7 +237,7 @@ impl NewEraMcp {
         Ok(reply)
     }
     #[tool(
-        description = "Change fields of elements by id; each field applies only to the kinds that have it (furniture mat/opacity/pitch, wall h_end, room auto/ceiling_flat, polyline divider). A part of a group takes name, brand, model_name and url on its own; its size and place belong to the group. anchor on a resize holds one face still instead of growing around the center; stretch=[part ids] on a group resize grows only those parts and moves the rest along (uprights keep 5.8 cm while the opening grows). dry=true answers what it would do without writing: changed fields, clearances around each piece it touches (negative: cm it would sit inside what it faces), issues_resolved/issues_new [{ids, kind, extent|cm|over}] with the kinds `layout` gives, and issues_changed (extent_was); dry=\"summary\" leaves out the parts a group rebuilds. Otherwise the reply names what changed. rename {pattern, to, what} renames in bulk by a regex (Rust syntax, `(?i)` for any case, `$1` in to) in one step; with dry it lists them first."
+        description = "Change fields of elements by id; each field applies only to the kinds that have it (furniture mat/opacity/pitch, wall h_end, room auto/ceiling_flat, polyline divider). A part of a group takes name, brand, model_name and url on its own; its size and place belong to the group. anchor on a resize holds one face still (back|front|left|right|bottom|top|+x|-x|+y|-y) instead of growing around the center (center, the default); stretch=[part ids] on a group resize grows only those parts and moves the rest along (uprights keep 5.8 cm while the opening grows). dry=true answers what it would do without writing: changed fields, clearances around each piece it touches (negative: cm it would sit inside what it faces), issues_resolved/issues_new [{ids, kind, extent|cm|over}] with the kinds `layout` gives, and issues_changed (extent_was); dry=\"summary\" leaves out the parts a group rebuilds. Otherwise the reply names what changed. rename {pattern, to, what} renames in bulk by a regex (Rust syntax, `(?i)` for any case, `$1` in to) in one step; with dry it lists them first."
     )]
     pub(crate) fn update(
         &self,
@@ -986,6 +986,18 @@ mod tests {
             }))
             .unwrap();
         };
+        let deepen_to = |id: &str, d: f64, anchor: &str| {
+            s.update(Parameters(UpdateParams {
+                items: serde_json::from_str(&format!(
+                    r#"[{{"id":"{id}","d":{d},"anchor":"{anchor}"}}]"#
+                ))
+                .unwrap(),
+                rename: None,
+                v: None,
+                dry: None,
+            }))
+            .unwrap();
+        };
 
         deepen("f5", "back");
         let home = s.document.read();
@@ -1021,6 +1033,16 @@ mod tests {
         let counter = home.home().find_piece("f5".parse().unwrap()).unwrap();
         let (min, _) = newera_core::plan_bounds(counter);
         assert!((min.y - (-2.5)).abs() < 0.01, "{min:?}");
+        drop(home);
+
+        // `center` says that out loud, as joinery accepts it, instead of
+        // failing the whole batch.
+        deepen_to("f5", 120.0, "center");
+        let home = s.document.read();
+        let counter = home.home().find_piece("f5".parse().unwrap()).unwrap();
+        let (min, max) = newera_core::plan_bounds(counter);
+        assert!((min.y - (-12.5)).abs() < 0.01, "{min:?}");
+        assert!((max.y - 107.5).abs() < 0.01, "{max:?}");
     }
     #[test]
     fn labels_and_dimensions_in_3d() {

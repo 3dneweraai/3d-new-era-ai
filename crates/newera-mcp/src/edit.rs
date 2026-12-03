@@ -801,7 +801,8 @@ pub(crate) struct UpdateSpec {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mirror: Option<bool>,
     /// Face kept on a resize: `back`, `front`, `left`, `right` (as it
-    /// faces), `bottom`, `top`, `+x`, `-x`, `+y`, `-y`; default center.
+    /// faces), `bottom`, `top`, `+x`, `-x`, `+y`, `-y` or `center` (grows
+    /// around the middle, the default).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anchor: Option<String>,
     /// Group resize: the parts that stretch; others keep size.
@@ -1586,6 +1587,11 @@ pub(crate) fn hold_face(
 ) -> EditResult<()> {
     let (old_w, old_d, old_h, old_elev) = was;
     let raw = anchor.trim().to_ascii_lowercase();
+    // `center` grows around the middle: the position already is the center,
+    // so nothing moves — the same as giving no anchor at all.
+    if raw == "center" {
+        return Ok(());
+    }
     // Height is its own axis: `elev` already holds the bottom, so only the
     // top needs the elevation moved by what the piece grew.
     if let "bottom" | "top" = raw.as_str() {
@@ -1620,7 +1626,7 @@ pub(crate) fn hold_face(
         }
         _ => {
             return Err(format!(
-                "anchor `{anchor}`: back, front, left, right, bottom, top, +x, -x, +y or -y"
+                "anchor `{anchor}`: back, front, left, right, bottom, top, +x, -x, +y, -y or center"
             ));
         }
     };
