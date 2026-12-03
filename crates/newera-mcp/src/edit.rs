@@ -800,9 +800,8 @@ pub(crate) struct UpdateSpec {
     /// Furniture mirrored left to right.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mirror: Option<bool>,
-    /// Face kept on a resize: `back`, `front`, `left`, `right` (as it
-    /// faces), `bottom`, `top`, `+x`, `-x`, `+y`, `-y` or `center` (grows
-    /// around the middle, the default).
+    /// Face kept on a resize: `back` `front` `left` `right` (as it faces),
+    /// `bottom` `top` `+x` `-x` `+y` `-y` or `center` (default).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anchor: Option<String>,
     /// Group resize: the parts that stretch; others keep size.
