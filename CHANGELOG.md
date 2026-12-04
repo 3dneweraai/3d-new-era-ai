@@ -141,6 +141,12 @@ All notable changes to this project are documented here. The format follows
   says induction is not gas. A project whose rooms name a shop, showroom or commercial suite
   and none a bedroom gets no home rules (bathroom, beds, seats, wardrobe), and a stove on
   display there gets no gas rules: `ergonomics` lists them under `not_applicable` (#235).
+- The ergonomics review reads a few more things as they are: a room named "Shop" (or "Coffee
+  shop") is a business, while "Workshop" and "Shopper office" are not; rooms traced on a
+  reference storey no longer make the design a business; a model file that glues gas into its
+  name (`cooktopGas.glb`) is a gas stove even when its description says electric ignition; and
+  a plain group named after what it holds ("Camas" with two double beds) is opened and sleeps
+  four.
 
 ## [3.5.0] - 2026-12-02
 
