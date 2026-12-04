@@ -477,6 +477,10 @@ impl NewEraMcp {
             reply.push_str(" openings_left=");
             reply.push_str(&updated.left.join("; "));
         }
+        if !updated.notes.is_empty() {
+            reply.push_str(" openings=");
+            reply.push_str(&updated.notes.join("; "));
+        }
         Ok(reply)
     }
     #[tool(

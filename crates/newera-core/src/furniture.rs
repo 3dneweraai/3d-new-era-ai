@@ -1146,7 +1146,7 @@ pub fn align_to_wall(piece: &mut Furniture, wall: &Wall, along: f64) {
 /// bathroom door moved 4 cm along its own wall came out turned 180°, opening
 /// onto the kitchen. Whichever of the two wall directions is nearer the angle
 /// the piece had is kept.
-pub(crate) fn reseat_in_wall(piece: &mut Furniture, wall: &Wall, along: f64) {
+pub fn reseat_in_wall(piece: &mut Furniture, wall: &Wall, along: f64) {
     let before = piece.angle;
     align_to_wall(piece, wall, along);
     let turned = (piece.angle - before).rem_euclid(360.0);
