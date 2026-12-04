@@ -3096,20 +3096,28 @@ fn roof(doc: &mut Document, spec: &RoofSpec) -> EditResult<(newera_core::Furnitu
 }
 
 /// Moves a piece already aligned on a wall's axis so its back touches the
-/// wall face. An explicit angle chooses the side; otherwise face the house centre.
+/// wall face. An explicit angle chooses the side; otherwise the side holding
+/// `toward` (the point the piece was put `at`), or else facing the house centre.
+/// Returns whether `toward` chose the side.
 pub(crate) fn back_to_wall(
     doc: &Document,
     piece: &mut newera_core::Furniture,
     wall: &Wall,
     angle: Option<f64>,
-) {
+    toward: Option<Point2>,
+) -> bool {
     let a = piece.angle.to_radians();
     let front = (-a.sin(), a.cos());
+    let along_front =
+        |p: Point2| (p.x - piece.position.x) * front.0 + (p.y - piece.position.y) * front.1;
+    // A point on the wall's own axis says nothing about the side.
+    let by_point = toward
+        .map(along_front)
+        .filter(|d| angle.is_none() && d.abs() > 1e-6);
     let center = doc.home().bounds().map_or(piece.position, |(min, max)| {
         Point2::new(min.x.midpoint(max.x), min.y.midpoint(max.y))
     });
-    let toward_center =
-        (center.x - piece.position.x) * front.0 + (center.y - piece.position.y) * front.1;
+    let toward_center = by_point.unwrap_or_else(|| along_front(center));
     let toward = angle.map_or(toward_center, |a| {
         let a = a.to_radians();
         -a.sin() * front.0 + a.cos() * front.1
@@ -3125,6 +3133,7 @@ pub(crate) fn back_to_wall(
         piece.position.x + front.0 * side * offset,
         piece.position.y + front.1 * side * offset,
     );
+    by_point.is_some()
 }
 
 /// The wall of the current storey closest to `at` within snapping distance,
@@ -3555,8 +3564,8 @@ pub(crate) fn place_noting(doc: &mut Document, items: Vec<PlaceSpec>) -> EditRes
                 {
                     angle = Some(facing.angle(doc, piece.position)?);
                 }
-                if !piece.is_opening() {
-                    back_to_wall(doc, &mut piece, &wall, angle);
+                if !piece.is_opening() && back_to_wall(doc, &mut piece, &wall, angle, spec.at) {
+                    turned.push(format!("{}:back to {} (side of at)", piece.id, wall.id));
                 }
             }
             (None, Some(at)) => {
@@ -4177,6 +4186,68 @@ mod place_tests {
                 }]
             )
             .is_err()
+        );
+    }
+
+    #[test]
+    fn a_piece_on_a_wall_goes_to_the_side_of_its_point() {
+        let mut doc = Document::default();
+        create(
+            &mut doc,
+            CreateParams {
+                walls: vec![WallPath {
+                    pts: vec![
+                        Point2::new(0.0, 0.0),
+                        Point2::new(500.0, 0.0),
+                        Point2::new(500.0, 400.0),
+                        Point2::new(0.0, 400.0),
+                    ],
+                    closed: true,
+                    ..WallPath::default()
+                }],
+                ..CreateParams::default()
+            },
+        )
+        .unwrap();
+        let sofa_at = |doc: &mut Document, at: Point2| {
+            let placed = place_noting(
+                doc,
+                vec![PlaceSpec {
+                    cat: "sofa-3".into(),
+                    wall: Some("w3".into()),
+                    at: Some(at),
+                    ..PlaceSpec::default()
+                }],
+            )
+            .unwrap();
+            let sofa = doc
+                .home()
+                .furniture
+                .iter()
+                .find(|f| f.id.to_string() == placed.ids[0])
+                .unwrap()
+                .clone();
+            (sofa, placed.turned)
+        };
+        // w3 runs (500,400)->(0,400): a point outside puts the sofa outside.
+        let (sofa, turned) = sofa_at(&mut doc, Point2::new(250.0, 450.0));
+        assert!(
+            (sofa.position.y - (400.0 + 7.5 + 45.0)).abs() < 1e-6,
+            "{:?}",
+            sofa.position
+        );
+        assert!(
+            turned
+                .iter()
+                .any(|t| t.ends_with("back to w3 (side of at)")),
+            "{turned:?}"
+        );
+        // A point inside keeps it inside.
+        let (sofa, _) = sofa_at(&mut doc, Point2::new(250.0, 350.0));
+        assert!(
+            (sofa.position.y - (400.0 - 7.5 - 45.0)).abs() < 1e-6,
+            "{:?}",
+            sofa.position
         );
     }
 }

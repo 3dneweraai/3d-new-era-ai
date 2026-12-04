@@ -270,7 +270,7 @@ impl NewEraMcp {
                 .along
                 .unwrap_or_else(|| wall.start.distance(wall.end) / 2.0);
             newera_core::align_to_wall(&mut place, &wall, along);
-            edit::back_to_wall(&doc, &mut place, &wall, p.angle);
+            edit::back_to_wall(&doc, &mut place, &wall, p.angle, None);
         }
         if let Some(angle) = p.angle {
             place.angle = angle;
