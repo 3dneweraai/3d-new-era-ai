@@ -93,6 +93,14 @@ All notable changes to this project are documented here. The format follows
   are folded into their neighbour, and a seam leaves no notch in the wall. A wall that still
   cannot be fitted is left as it was and named on a `failed:` line of the reply; the others
   are fitted (#231).
+- `delete` checks every id before it removes anything (#222). Ids that name nothing are all
+  listed at once (`missing [f248, f250]`), with the revision and the version the call looked
+  at, and nothing is deleted. A part of a group, which reads list but only its group can lose,
+  is named with its group instead of answering "not found". A part listed beside its own
+  group, or an id given twice, no longer fails the call.
+- `move` with `dry` reads the version `v` names without switching the active tab, and never
+  touches the plan or its revision. The real `move` reads `to` and writes under one lock, so
+  an edit made in the window in between cannot change where the piece lands (#222).
 
 ## [3.5.0] - 2026-12-02
 
