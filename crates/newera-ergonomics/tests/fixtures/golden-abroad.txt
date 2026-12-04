@@ -1,6 +1,6 @@
 web/demo.newera [Versão 1] / casal
  @ miami
-  -  score=0 [architecture=49 electrical=6 plumbing=55] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
+  -  score=0 [architecture=49 electrical=6 plumbing=57] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
   -  refs nbr15575g=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nkba=B alexander184=C blum-zonas=C nbr16264=A
   -  Alerta clearance:f84:front ref=nbr15575g
   -  Alerta clearance:f85:front ref=nbr15575g
@@ -73,8 +73,6 @@ web/demo.newera [Versão 1] / casal
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f96 ref=nbr5626
   -  Alerta plumb:sewer:f96 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
@@ -163,8 +161,6 @@ web/demo.newera [Versão 1] / casal
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f96 ref=nbr5626
   +  Dica plumb:sewer:f96 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
@@ -172,7 +168,7 @@ web/demo.newera [Versão 1] / casal
   +  Dica plumb:cold:f98 ref=nbr5626
   +  Dica plumb:sewer:f98 ref=nbr8160
  @ berlim
-  -  score=0 [architecture=49 electrical=6 plumbing=55] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
+  -  score=0 [architecture=49 electrical=6 plumbing=57] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
   -  refs nbr15575g=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nkba=B alexander184=C blum-zonas=C nbr16264=A
   -  Alerta elec:outlets:r14 ref=nbr5410
   -  Alerta elec:outlets:r15 ref=nbr5410
@@ -242,8 +238,6 @@ web/demo.newera [Versão 1] / casal
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f96 ref=nbr5626
   -  Alerta plumb:sewer:f96 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
@@ -320,8 +314,6 @@ web/demo.newera [Versão 1] / casal
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f96 ref=nbr5626
   +  Dica plumb:sewer:f96 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
@@ -330,7 +322,7 @@ web/demo.newera [Versão 1] / casal
   +  Dica plumb:sewer:f98 ref=nbr8160
 web/demo.newera [Versão 1] / cadeirante
  @ miami
-  -  score=0 [architecture=35 electrical=6 plumbing=55] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
+  -  score=0 [architecture=35 electrical=6 plumbing=57] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
   -  refs nbr15575g=A nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nkba=B alexander184=C blum-zonas=C nbr16264=A
   -  Alerta clearance:f84:front ref=nbr9050
   -  Alerta door_width_wheelchair:f37 ref=nbr9050
@@ -411,8 +403,6 @@ web/demo.newera [Versão 1] / cadeirante
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f96 ref=nbr5626
   -  Alerta plumb:sewer:f96 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
@@ -509,8 +499,6 @@ web/demo.newera [Versão 1] / cadeirante
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f96 ref=nbr5626
   +  Dica plumb:sewer:f96 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
@@ -518,7 +506,7 @@ web/demo.newera [Versão 1] / cadeirante
   +  Dica plumb:cold:f98 ref=nbr5626
   +  Dica plumb:sewer:f98 ref=nbr8160
  @ berlim
-  -  score=0 [architecture=35 electrical=6 plumbing=55] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
+  -  score=0 [architecture=35 electrical=6 plumbing=57] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
   -  refs nbr15575g=A nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nkba=B alexander184=C blum-zonas=C nbr16264=A
   -  Alerta elec:outlets:r14 ref=nbr5410
   -  Alerta elec:outlets:r15 ref=nbr5410
@@ -588,8 +576,6 @@ web/demo.newera [Versão 1] / cadeirante
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f96 ref=nbr5626
   -  Alerta plumb:sewer:f96 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
@@ -666,8 +652,6 @@ web/demo.newera [Versão 1] / cadeirante
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f96 ref=nbr5626
   +  Dica plumb:sewer:f96 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
@@ -676,7 +660,7 @@ web/demo.newera [Versão 1] / cadeirante
   +  Dica plumb:sewer:f98 ref=nbr8160
 web/demo.newera [Versão 1] / família
  @ miami
-  -  score=0 [architecture=30 electrical=6 plumbing=55] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
+  -  score=0 [architecture=30 electrical=6 plumbing=57] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
   -  refs nbr15575g=A nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nkba=B blum-zonas=C panero-zelnik=C alexander184=C nbr16264=A
   -  Alerta clearance:f84:front ref=nbr15575g
   -  Alerta clearance:f85:front ref=nbr15575g
@@ -756,8 +740,6 @@ web/demo.newera [Versão 1] / família
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f96 ref=nbr5626
   -  Alerta plumb:sewer:f96 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
@@ -853,8 +835,6 @@ web/demo.newera [Versão 1] / família
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f96 ref=nbr5626
   +  Dica plumb:sewer:f96 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
@@ -862,7 +842,7 @@ web/demo.newera [Versão 1] / família
   +  Dica plumb:cold:f98 ref=nbr5626
   +  Dica plumb:sewer:f98 ref=nbr8160
  @ berlim
-  -  score=0 [architecture=30 electrical=6 plumbing=55] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
+  -  score=0 [architecture=30 electrical=6 plumbing=57] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
   -  refs nbr15575g=A nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nkba=B blum-zonas=C panero-zelnik=C alexander184=C nbr16264=A
   -  Alerta elec:outlets:r14 ref=nbr5410
   -  Alerta elec:outlets:r15 ref=nbr5410
@@ -932,8 +912,6 @@ web/demo.newera [Versão 1] / família
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f96 ref=nbr5626
   -  Alerta plumb:sewer:f96 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
@@ -1010,8 +988,6 @@ web/demo.newera [Versão 1] / família
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f96 ref=nbr5626
   +  Dica plumb:sewer:f96 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
@@ -1020,8 +996,8 @@ web/demo.newera [Versão 1] / família
   +  Dica plumb:sewer:f98 ref=nbr8160
 docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
  @ miami
-  -  score=32 [architecture=87 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  -  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B coe-municipal=A nbr16264=A
+  -  score=34 [architecture=86 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  -  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B coe-municipal=A nbr16264=A
   -  Alerta elec:outlets:r14 ref=nbr5410
   -  Alerta elec:outlets:r15 ref=nbr5410
   -  Alerta elec:outlets:r16 ref=nbr5410
@@ -1042,8 +1018,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
   -  Alerta plumb:sewer:f97 ref=nbr8160
   -  Alerta plumb:cold:f98 ref=nbr5626
@@ -1054,8 +1028,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   -  Alerta plumb:sewer:f315 ref=nbr8160
   -  Alerta plumb:cold:f317 ref=nbr5626
   -  Alerta plumb:sewer:f317 ref=nbr8160
-  +  score=80 [architecture=87 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  +  refs nbr13103=B nkba=B coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
+  +  score=80 [architecture=86 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  +  refs nbr13103=B nbr15575g=B nkba=B coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
   +  Dica elec:outlets:r14 ref=nbr5410
   +  Dica elec:outlets:r15 ref=nbr5410
   +  Dica elec:outlets:r16 ref=nbr5410
@@ -1076,8 +1050,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
   +  Dica plumb:sewer:f97 ref=nbr8160
   +  Dica plumb:cold:f98 ref=nbr5626
@@ -1089,8 +1061,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   +  Dica plumb:cold:f317 ref=nbr5626
   +  Dica plumb:sewer:f317 ref=nbr8160
  @ berlim
-  -  score=32 [architecture=87 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  -  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B coe-municipal=A nbr16264=A
+  -  score=34 [architecture=86 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  -  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B coe-municipal=A nbr16264=A
   -  Alerta elec:outlets:r14 ref=nbr5410
   -  Alerta elec:outlets:r15 ref=nbr5410
   -  Alerta elec:outlets:r16 ref=nbr5410
@@ -1111,8 +1083,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
   -  Alerta plumb:sewer:f97 ref=nbr8160
   -  Alerta plumb:cold:f98 ref=nbr5626
@@ -1123,8 +1093,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   -  Alerta plumb:sewer:f315 ref=nbr8160
   -  Alerta plumb:cold:f317 ref=nbr5626
   -  Alerta plumb:sewer:f317 ref=nbr8160
-  +  score=80 [architecture=87 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  +  refs nbr13103=B nkba=B coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
+  +  score=80 [architecture=86 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  +  refs nbr13103=B nbr15575g=B nkba=B coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
   +  Dica elec:outlets:r14 ref=nbr5410
   +  Dica elec:outlets:r15 ref=nbr5410
   +  Dica elec:outlets:r16 ref=nbr5410
@@ -1145,8 +1115,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
   +  Dica plumb:sewer:f97 ref=nbr8160
   +  Dica plumb:cold:f98 ref=nbr5626
@@ -1159,8 +1127,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   +  Dica plumb:sewer:f317 ref=nbr8160
 docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
  @ miami
-  -  score=14 [architecture=50 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  -  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B coe-municipal=A nbr16264=A
+  -  score=16 [architecture=49 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  -  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B coe-municipal=A nbr16264=A
   -  Alerta clearance:f167:front ref=nbr9050
   -  Alerta door_width_wheelchair:f37 ref=nbr9050
   -  Alerta door_width_wheelchair:f38 ref=nbr9050
@@ -1192,8 +1160,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
   -  Alerta plumb:sewer:f97 ref=nbr8160
   -  Alerta plumb:cold:f98 ref=nbr5626
@@ -1204,8 +1170,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   -  Alerta plumb:sewer:f315 ref=nbr8160
   -  Alerta plumb:cold:f317 ref=nbr5626
   -  Alerta plumb:sewer:f317 ref=nbr8160
-  +  score=45 [architecture=49 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  +  refs nbr9050=B icc-a117=A nbr13103=B nkba=B coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
+  +  score=45 [architecture=48 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  +  refs nbr9050=B icc-a117=A nbr13103=B nbr15575g=B nkba=B coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
   +  Alerta clearance:f167:front ref=icc-a117
   +  Alerta door_width_wheelchair:f37 ref=icc-a117
   +  Alerta door_width_wheelchair:f38 ref=icc-a117
@@ -1238,8 +1204,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
   +  Dica plumb:sewer:f97 ref=nbr8160
   +  Dica plumb:cold:f98 ref=nbr5626
@@ -1251,8 +1215,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   +  Dica plumb:cold:f317 ref=nbr5626
   +  Dica plumb:sewer:f317 ref=nbr8160
  @ berlim
-  -  score=14 [architecture=50 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  -  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B coe-municipal=A nbr16264=A
+  -  score=16 [architecture=49 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  -  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B coe-municipal=A nbr16264=A
   -  Alerta elec:outlets:r14 ref=nbr5410
   -  Alerta elec:outlets:r15 ref=nbr5410
   -  Alerta elec:outlets:r16 ref=nbr5410
@@ -1273,8 +1237,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
   -  Alerta plumb:sewer:f97 ref=nbr8160
   -  Alerta plumb:cold:f98 ref=nbr5626
@@ -1285,8 +1247,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   -  Alerta plumb:sewer:f315 ref=nbr8160
   -  Alerta plumb:cold:f317 ref=nbr5626
   -  Alerta plumb:sewer:f317 ref=nbr8160
-  +  score=46 [architecture=50 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  +  refs nbr9050=B nbr13103=B nkba=B coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
+  +  score=46 [architecture=49 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  +  refs nbr9050=B nbr13103=B nbr15575g=B nkba=B coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
   +  Dica elec:outlets:r14 ref=nbr5410
   +  Dica elec:outlets:r15 ref=nbr5410
   +  Dica elec:outlets:r16 ref=nbr5410
@@ -1307,8 +1269,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
   +  Dica plumb:sewer:f97 ref=nbr8160
   +  Dica plumb:cold:f98 ref=nbr5626
@@ -1321,8 +1281,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   +  Dica plumb:sewer:f317 ref=nbr8160
 docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
  @ miami
-  -  score=11 [architecture=46 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  -  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B blum-zonas=C panero-zelnik=C coe-municipal=A nbr16264=A
+  -  score=13 [architecture=45 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  -  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B blum-zonas=C panero-zelnik=C coe-municipal=A nbr16264=A
   -  Alerta door_width_wheelchair:f37 ref=nbr9050
   -  Alerta door_width_wheelchair:f38 ref=nbr9050
   -  Alerta door_width_wheelchair:f39 ref=nbr9050
@@ -1351,8 +1311,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
   -  Alerta plumb:sewer:f97 ref=nbr8160
   -  Alerta plumb:cold:f98 ref=nbr5626
@@ -1363,8 +1321,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   -  Alerta plumb:sewer:f315 ref=nbr8160
   -  Alerta plumb:cold:f317 ref=nbr5626
   -  Alerta plumb:sewer:f317 ref=nbr8160
-  +  score=43 [architecture=46 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  +  refs ibge-adensamento=D icc-a117=A nbr13103=B nbr9050=B nkba=B blum-zonas=C panero-zelnik=C coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
+  +  score=43 [architecture=45 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  +  refs ibge-adensamento=D icc-a117=A nbr13103=B nbr9050=B nbr15575g=B nkba=B blum-zonas=C panero-zelnik=C coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
   +  Alerta door_width_wheelchair:f37 ref=icc-a117
   +  Alerta door_width_wheelchair:f38 ref=icc-a117
   +  Alerta door_width_wheelchair:f39 ref=icc-a117
@@ -1393,8 +1351,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
   +  Dica plumb:sewer:f97 ref=nbr8160
   +  Dica plumb:cold:f98 ref=nbr5626
@@ -1406,8 +1362,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   +  Dica plumb:cold:f317 ref=nbr5626
   +  Dica plumb:sewer:f317 ref=nbr8160
  @ berlim
-  -  score=11 [architecture=46 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  -  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B blum-zonas=C panero-zelnik=C coe-municipal=A nbr16264=A
+  -  score=13 [architecture=45 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  -  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B blum-zonas=C panero-zelnik=C coe-municipal=A nbr16264=A
   -  Alerta elec:outlets:r14 ref=nbr5410
   -  Alerta elec:outlets:r15 ref=nbr5410
   -  Alerta elec:outlets:r16 ref=nbr5410
@@ -1428,8 +1384,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   -  Alerta plumb:sewer:f84 ref=nbr8160
   -  Alerta plumb:cold:f85 ref=nbr5626
   -  Alerta plumb:sewer:f85 ref=nbr8160
-  -  Alerta plumb:cold:f86 ref=nbr5626
-  -  Alerta plumb:sewer:f86 ref=nbr8160
   -  Alerta plumb:cold:f97 ref=nbr5626
   -  Alerta plumb:sewer:f97 ref=nbr8160
   -  Alerta plumb:cold:f98 ref=nbr5626
@@ -1440,8 +1394,8 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   -  Alerta plumb:sewer:f315 ref=nbr8160
   -  Alerta plumb:cold:f317 ref=nbr5626
   -  Alerta plumb:sewer:f317 ref=nbr8160
-  +  score=43 [architecture=46 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  +  refs ibge-adensamento=D nbr9050=B nbr13103=B nkba=B blum-zonas=C panero-zelnik=C coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
+  +  score=43 [architecture=45 electrical=90 plumbing=90] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  +  refs ibge-adensamento=D nbr9050=B nbr13103=B nbr15575g=B nkba=B blum-zonas=C panero-zelnik=C coe-municipal=B nbr5410=B nbr16264=B nbr5626=B nbr8160=B
   +  Dica elec:outlets:r14 ref=nbr5410
   +  Dica elec:outlets:r15 ref=nbr5410
   +  Dica elec:outlets:r16 ref=nbr5410
@@ -1462,8 +1416,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   +  Dica plumb:sewer:f84 ref=nbr8160
   +  Dica plumb:cold:f85 ref=nbr5626
   +  Dica plumb:sewer:f85 ref=nbr8160
-  +  Dica plumb:cold:f86 ref=nbr5626
-  +  Dica plumb:sewer:f86 ref=nbr8160
   +  Dica plumb:cold:f97 ref=nbr5626
   +  Dica plumb:sewer:f97 ref=nbr8160
   +  Dica plumb:cold:f98 ref=nbr5626

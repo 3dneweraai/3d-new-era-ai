@@ -1,5 +1,5 @@
 web/demo.newera [Versão 1] / casal
-  score=0 [architecture=49 electrical=6 plumbing=55] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
+  score=0 [architecture=49 electrical=6 plumbing=57] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
   refs nbr15575g=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nkba=B alexander184=C blum-zonas=C nbr16264=A
   Alerta clearance:f55:right ref=nbr15575g w=1 | 37,5 cm livres à direita (passar atrás das cadeiras: mínimo 40 cm); afaste 2,5 cm. | fix={"dx":0.0,"dy":-3.0,"ids":["f55"],"tool":"move"}
   Alerta clearance:f60:front ref=nbr15575g w=1 | 50 cm livres à frente em 58,2 dos 180 cm (circulação diante de bancada e equipamentos: mínimo 85 cm); afaste Armário de cozinha (baixo) f155 35 cm. | fix={"dx":0.0,"dy":35.0,"ids":["f155"],"tool":"move"}
@@ -86,8 +86,6 @@ web/demo.newera [Versão 1] / casal
   Alerta plumb:sewer:f84 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 100 cm: o lavatório não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f85 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
   Alerta plumb:sewer:f85 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 94 cm: o vaso sanitário não tem para onde escoar (ramal de 100 mm).
-  Alerta plumb:cold:f86 ref=nbr5626 w=1 | Sem ponto de água fria a até 120 cm: o chuveiro não tem de onde receber água.
-  Alerta plumb:sewer:f86 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 120 cm: o chuveiro não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f96 ref=nbr5626 w=1 | Sem ponto de água fria a até 140 cm: a pia de cozinha não tem de onde receber água.
   Alerta plumb:sewer:f96 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 140 cm: a pia de cozinha não tem para onde escoar (ramal de 50 mm).
   Alerta plumb:cold:f97 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
@@ -106,6 +104,7 @@ web/demo.newera [Versão 1] / casal
   Dica missing_fixtures:r18 ref=nbr15575g w=0 | Falta fogão ou cooktop, geladeira para testar o uso de cozinha.
   Dica window_area:r20 ref=coe-municipal w=0 | Janelas somam 1,76 m² para 17,20 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 2,15 m², com metade abrindo para ventilar.
   Dica window_area:r23 ref=coe-municipal w=0 | Janelas somam 0,36 m² para 5,67 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 0,71 m², com metade abrindo para ventilar.
+  Dica missing_fixtures:r23 ref=nbr15575g w=0 | Falta box ou banheira para testar o uso de banheiro.
   Dica work_triangle_long:r14 ref=nkba w=0 | Triângulo geladeira–pia–fogão de 989,4 cm, lado maior 434,2 cm: a referência é até 792 cm no total e 274 cm por lado; aproxime os três.
   Dica kitchen_spread:r14 ref=alexander184 w=0 | 434,2 cm entre fogão e armazenagem: acima de 305 cm cada par vira travessia, e o preparo se desfaz em idas e vindas.
   Dica city_not_declared:r14 ref=coe-municipal w=0 | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
@@ -133,13 +132,13 @@ web/demo.newera [Versão 1] / casal
   Dica plumb:drain:r14 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:drain:r18 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
   Dica plumb:drain:r19 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
-  Dica plumb:drain:r23 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
+  Dica plumb:drain:r23 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:grease ref=nbr8160 w=0 | Sem caixa de gordura: numa casa, uma pequena (18 L) ou simples (31 L) entre a pia e a rede; em prédio a pia desce por tubo de queda próprio até a caixa coletiva, e caixa individual no andar é vedada — nesse caso, aceite com esse motivo.
  @ são paulo
   -  Dica city_not_declared:r14 ref=coe-municipal | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
   -  Dica city_not_declared:r18 ref=coe-municipal | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
 web/demo.newera [Versão 1] / cadeirante
-  score=0 [architecture=35 electrical=6 plumbing=55] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
+  score=0 [architecture=35 electrical=6 plumbing=57] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
   refs nbr15575g=A nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nkba=B alexander184=C blum-zonas=C nbr16264=A
   Alerta clearance:f55:right ref=nbr15575g w=1 | 37,5 cm livres à direita (passar atrás das cadeiras: mínimo 40 cm); afaste 2,5 cm. | fix={"dx":0.0,"dy":-3.0,"ids":["f55"],"tool":"move"}
   Alerta clearance:f60:front ref=nbr9050 w=1 | 50 cm livres à frente em 136,4 dos 180 cm (giro de cadeira de rodas: mínimo 150 cm); afaste Armário de cozinha (baixo) f155 100 cm. | fix={"dx":0.0,"dy":100.0,"ids":["f155"],"tool":"move"}
@@ -240,8 +239,6 @@ web/demo.newera [Versão 1] / cadeirante
   Alerta plumb:sewer:f84 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 100 cm: o lavatório não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f85 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
   Alerta plumb:sewer:f85 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 94 cm: o vaso sanitário não tem para onde escoar (ramal de 100 mm).
-  Alerta plumb:cold:f86 ref=nbr5626 w=1 | Sem ponto de água fria a até 120 cm: o chuveiro não tem de onde receber água.
-  Alerta plumb:sewer:f86 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 120 cm: o chuveiro não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f96 ref=nbr5626 w=1 | Sem ponto de água fria a até 140 cm: a pia de cozinha não tem de onde receber água.
   Alerta plumb:sewer:f96 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 140 cm: a pia de cozinha não tem para onde escoar (ramal de 50 mm).
   Alerta plumb:cold:f97 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
@@ -260,6 +257,7 @@ web/demo.newera [Versão 1] / cadeirante
   Dica missing_fixtures:r18 ref=nbr15575g w=0 | Falta fogão ou cooktop, geladeira para testar o uso de cozinha.
   Dica window_area:r20 ref=coe-municipal w=0 | Janelas somam 1,76 m² para 17,20 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 2,15 m², com metade abrindo para ventilar.
   Dica window_area:r23 ref=coe-municipal w=0 | Janelas somam 0,36 m² para 5,67 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 0,71 m², com metade abrindo para ventilar.
+  Dica missing_fixtures:r23 ref=nbr15575g w=0 | Falta box ou banheira para testar o uso de banheiro.
   Dica work_triangle_long:r14 ref=nkba w=0 | Triângulo geladeira–pia–fogão de 989,4 cm, lado maior 434,2 cm: a referência é até 792 cm no total e 274 cm por lado; aproxime os três.
   Dica wall_cabinet_high:f69 ref=nbr9050 w=0 | Topo do aéreo a 220 cm: a prateleira de cima fica fora do alcance (~120 cm); guarde ali o que se usa pouco.
   Dica kitchen_spread:r14 ref=alexander184 w=0 | 434,2 cm entre fogão e armazenagem: acima de 305 cm cada par vira travessia, e o preparo se desfaz em idas e vindas.
@@ -290,13 +288,13 @@ web/demo.newera [Versão 1] / cadeirante
   Dica plumb:drain:r14 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:drain:r18 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
   Dica plumb:drain:r19 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
-  Dica plumb:drain:r23 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
+  Dica plumb:drain:r23 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:grease ref=nbr8160 w=0 | Sem caixa de gordura: numa casa, uma pequena (18 L) ou simples (31 L) entre a pia e a rede; em prédio a pia desce por tubo de queda próprio até a caixa coletiva, e caixa individual no andar é vedada — nesse caso, aceite com esse motivo.
  @ são paulo
   -  Dica city_not_declared:r14 ref=coe-municipal | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
   -  Dica city_not_declared:r18 ref=coe-municipal | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
 web/demo.newera [Versão 1] / família
-  score=0 [architecture=30 electrical=6 plumbing=55] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
+  score=0 [architecture=30 electrical=6 plumbing=57] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 630.0 }
   refs nbr15575g=A nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nkba=B blum-zonas=C panero-zelnik=C alexander184=C nbr16264=A
   Erro sleeping_places:casa ref=- w=12 | 7 moradores e 5 lugares para dormir: faltam 2 (camas de casal contam 2).
   Alerta clearance:f55:right ref=nbr15575g w=1 | 37,5 cm livres à direita (passar atrás das cadeiras: mínimo 40 cm); afaste 2,5 cm. | fix={"dx":0.0,"dy":-3.0,"ids":["f55"],"tool":"move"}
@@ -391,8 +389,6 @@ web/demo.newera [Versão 1] / família
   Alerta plumb:sewer:f84 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 100 cm: o lavatório não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f85 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
   Alerta plumb:sewer:f85 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 94 cm: o vaso sanitário não tem para onde escoar (ramal de 100 mm).
-  Alerta plumb:cold:f86 ref=nbr5626 w=1 | Sem ponto de água fria a até 120 cm: o chuveiro não tem de onde receber água.
-  Alerta plumb:sewer:f86 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 120 cm: o chuveiro não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f96 ref=nbr5626 w=1 | Sem ponto de água fria a até 140 cm: a pia de cozinha não tem de onde receber água.
   Alerta plumb:sewer:f96 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 140 cm: a pia de cozinha não tem para onde escoar (ramal de 50 mm).
   Alerta plumb:cold:f97 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
@@ -412,6 +408,7 @@ web/demo.newera [Versão 1] / família
   Dica missing_fixtures:r18 ref=nbr15575g w=0 | Falta fogão ou cooktop, geladeira para testar o uso de cozinha.
   Dica window_area:r20 ref=coe-municipal w=0 | Janelas somam 1,76 m² para 17,20 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 2,15 m², com metade abrindo para ventilar.
   Dica window_area:r23 ref=coe-municipal w=0 | Janelas somam 0,36 m² para 5,67 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 0,71 m², com metade abrindo para ventilar.
+  Dica missing_fixtures:r23 ref=nbr15575g w=0 | Falta box ou banheira para testar o uso de banheiro.
   Dica elderly_bathroom:r23 ref=nbr9050 w=0 | Morador idoso: barras de apoio junto ao vaso e no box, piso antiderrapante e box sem degrau.
   Dica work_triangle_long:r14 ref=nkba w=0 | Triângulo geladeira–pia–fogão de 989,4 cm, lado maior 434,2 cm: a referência é até 792 cm no total e 274 cm por lado; aproxime os três.
   Dica counter_height:f155 ref=blum-zonas w=0 | Bancada a 90 cm; para quem tem 152 cm de altura o conforto fica perto de 84 cm.
@@ -443,14 +440,14 @@ web/demo.newera [Versão 1] / família
   Dica plumb:drain:r14 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:drain:r18 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
   Dica plumb:drain:r19 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
-  Dica plumb:drain:r23 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
+  Dica plumb:drain:r23 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:grease ref=nbr8160 w=0 | Sem caixa de gordura: numa casa, uma pequena (18 L) ou simples (31 L) entre a pia e a rede; em prédio a pia desce por tubo de queda próprio até a caixa coletiva, e caixa individual no andar é vedada — nesse caso, aceite com esse motivo.
  @ são paulo
   -  Dica city_not_declared:r14 ref=coe-municipal | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
   -  Dica city_not_declared:r18 ref=coe-municipal | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
 docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
-  score=32 [architecture=87 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B coe-municipal=A nbr16264=A
+  score=34 [architecture=86 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B coe-municipal=A nbr16264=A
   Alerta clearance:f315:front ref=- w=1 | 77,5 cm livres à frente em 11 dos 60 cm (abrir a porta da máquina e agachar diante dela para carregar: mínimo 90 cm); afaste Tanque com apoio — lavanderia f317 13 cm. | fix={"dx":13.0,"dy":0.0,"ids":["f317"],"tool":"move"}
   Alerta gas_window_not_vent:r14 ref=nbr13103 w=1 | Aparelho a gás: janela que fecha não é ventilação permanente. Preveja abertura permanente direta para o exterior (veneziana ou grelha, inferior e superior), como pedem a norma de aparelhos a gás e, em São Paulo, o Decreto 57.776 (3.M).
   Alerta elec:outlets:r14 ref=nbr5410 w=1 | 0 de 6 tomadas de uso geral: a norma pede um a cada 3,5 m de perímetro (17,9 m).
@@ -473,8 +470,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   Alerta plumb:sewer:f84 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 110 cm: o lavatório não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f85 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
   Alerta plumb:sewer:f85 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 94 cm: o vaso sanitário não tem para onde escoar (ramal de 100 mm).
-  Alerta plumb:cold:f86 ref=nbr5626 w=1 | Sem ponto de água fria a até 105 cm: o chuveiro não tem de onde receber água.
-  Alerta plumb:sewer:f86 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 105 cm: o chuveiro não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f97 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
   Alerta plumb:sewer:f97 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 94 cm: o vaso sanitário não tem para onde escoar (ramal de 100 mm).
   Alerta plumb:cold:f98 ref=nbr5626 w=1 | Sem ponto de água fria a até 105 cm: o chuveiro não tem de onde receber água.
@@ -485,6 +480,7 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   Alerta plumb:sewer:f315 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 93 cm: a máquina de lavar não tem para onde escoar (ramal de 50 mm).
   Alerta plumb:cold:f317 ref=nbr5626 w=1 | Sem ponto de água fria a até 110 cm: o tanque não tem de onde receber água.
   Alerta plumb:sewer:f317 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 110 cm: o tanque não tem para onde escoar (ramal de 40 mm).
+  Dica missing_fixtures:r23 ref=nbr15575g w=0 | Falta box ou banheira para testar o uso de banheiro.
   Dica work_triangle_long:r14 ref=nkba w=0 | Triângulo geladeira–pia–fogão de 632,9 cm, lado maior 303,4 cm: a referência é até 792 cm no total e 274 cm por lado; aproxime os três.
   Dica city_not_declared:r14 ref=coe-municipal w=0 | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
   Dica unused_corner:r14:f245+f64 ref=- w=0 | Possível canto ocioso junto a (454.0, 12.5) cm: 79.0 × 77.5 cm (0.61 m²), entre Módulo de cocção — forno embutido f245 e Geladeira f64. Há uma sobra delimitada pelos móveis e pelas paredes, com acesso estreito. Feedback de aproveitamento, não defeito confirmado: confira se é folga de ventilação, manutenção ou abertura antes de decidir usá-la. Nenhuma alteração automática.
@@ -509,17 +505,17 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   Dica plumb:drain:r14 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:drain:r18 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
   Dica plumb:drain:r19 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
-  Dica plumb:drain:r23 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
+  Dica plumb:drain:r23 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:grease ref=nbr8160 w=0 | Sem caixa de gordura: numa casa, uma pequena (18 L) ou simples (31 L) entre a pia e a rede; em prédio a pia desce por tubo de queda próprio até a caixa coletiva, e caixa individual no andar é vedada — nesse caso, aceite com esse motivo.
  @ são paulo
-  -  score=32 [architecture=87 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  -  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B coe-municipal=A nbr16264=A
+  -  score=34 [architecture=86 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  -  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B coe-municipal=A nbr16264=A
   -  Dica city_not_declared:r14 ref=coe-municipal | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
-  +  score=32 [architecture=88 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  +  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B nbr16264=A coe-municipal=A
+  +  score=34 [architecture=87 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  +  refs nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B nbr16264=A coe-municipal=A
 docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
-  score=14 [architecture=50 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B coe-municipal=A nbr16264=A
+  score=16 [architecture=49 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B coe-municipal=A nbr16264=A
   Alerta clearance:f60:front ref=nbr9050 w=1 | 107,5 cm livres à frente em 81,4 dos 180 cm (giro de cadeira de rodas: mínimo 150 cm); afaste Armário de cozinha (baixo) f155 43 cm. | fix={"dx":0.0,"dy":43.0,"ids":["f155"],"tool":"move"}
   Alerta clearance:f65:front ref=nbr9050 w=1 | 142,5 cm livres à frente (giro de cadeira de rodas: mínimo 150 cm); afaste Ilha de cozinha f66 8 cm. | fix={"dx":0.0,"dy":8.0,"ids":["f66"],"tool":"move"}
   Alerta clearance:f85:front ref=nbr9050 w=1 | 69,5 cm livres à frente em 32 dos 40 cm (área de transferência: mínimo 120 cm); afaste 50,5 cm.
@@ -560,8 +556,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   Alerta plumb:sewer:f84 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 110 cm: o lavatório não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f85 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
   Alerta plumb:sewer:f85 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 94 cm: o vaso sanitário não tem para onde escoar (ramal de 100 mm).
-  Alerta plumb:cold:f86 ref=nbr5626 w=1 | Sem ponto de água fria a até 105 cm: o chuveiro não tem de onde receber água.
-  Alerta plumb:sewer:f86 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 105 cm: o chuveiro não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f97 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
   Alerta plumb:sewer:f97 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 94 cm: o vaso sanitário não tem para onde escoar (ramal de 100 mm).
   Alerta plumb:cold:f98 ref=nbr5626 w=1 | Sem ponto de água fria a até 105 cm: o chuveiro não tem de onde receber água.
@@ -572,6 +566,7 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   Alerta plumb:sewer:f315 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 93 cm: a máquina de lavar não tem para onde escoar (ramal de 50 mm).
   Alerta plumb:cold:f317 ref=nbr5626 w=1 | Sem ponto de água fria a até 110 cm: o tanque não tem de onde receber água.
   Alerta plumb:sewer:f317 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 110 cm: o tanque não tem para onde escoar (ramal de 40 mm).
+  Dica missing_fixtures:r23 ref=nbr15575g w=0 | Falta box ou banheira para testar o uso de banheiro.
   Dica work_triangle_long:r14 ref=nkba w=0 | Triângulo geladeira–pia–fogão de 632,9 cm, lado maior 303,4 cm: a referência é até 792 cm no total e 274 cm por lado; aproxime os três.
   Dica wall_cabinet_high:f69 ref=nbr9050 w=0 | Topo do aéreo a 220 cm: a prateleira de cima fica fora do alcance (~120 cm); guarde ali o que se usa pouco.
   Dica city_not_declared:r14 ref=coe-municipal w=0 | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
@@ -599,17 +594,17 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   Dica plumb:drain:r14 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:drain:r18 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
   Dica plumb:drain:r19 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
-  Dica plumb:drain:r23 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
+  Dica plumb:drain:r23 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:grease ref=nbr8160 w=0 | Sem caixa de gordura: numa casa, uma pequena (18 L) ou simples (31 L) entre a pia e a rede; em prédio a pia desce por tubo de queda próprio até a caixa coletiva, e caixa individual no andar é vedada — nesse caso, aceite com esse motivo.
  @ são paulo
-  -  score=14 [architecture=50 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  -  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B coe-municipal=A nbr16264=A
+  -  score=16 [architecture=49 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  -  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B coe-municipal=A nbr16264=A
   -  Dica city_not_declared:r14 ref=coe-municipal | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
-  +  score=14 [architecture=51 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  +  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B nbr16264=A coe-municipal=A
+  +  score=16 [architecture=50 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  +  refs nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B nbr16264=A coe-municipal=A
 docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
-  score=11 [architecture=46 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B blum-zonas=C panero-zelnik=C coe-municipal=A nbr16264=A
+  score=13 [architecture=45 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B blum-zonas=C panero-zelnik=C coe-municipal=A nbr16264=A
   Erro sleeping_places:casa ref=- w=12 | 7 moradores e 4 lugares para dormir: faltam 3 (camas de casal contam 2).
   Alerta bedroom_crowding:casa ref=ibge-adensamento w=1 | 3,5 moradores por dormitório: acima de 3 é adensamento excessivo; são necessários 3 dormitórios.
   Alerta clearance:f315:front ref=- w=1 | 77,5 cm livres à frente em 11 dos 60 cm (abrir a porta da máquina e agachar diante dela para carregar: mínimo 90 cm); afaste Tanque com apoio — lavanderia f317 13 cm. | fix={"dx":13.0,"dy":0.0,"ids":["f317"],"tool":"move"}
@@ -642,8 +637,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   Alerta plumb:sewer:f84 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 110 cm: o lavatório não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f85 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
   Alerta plumb:sewer:f85 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 94 cm: o vaso sanitário não tem para onde escoar (ramal de 100 mm).
-  Alerta plumb:cold:f86 ref=nbr5626 w=1 | Sem ponto de água fria a até 105 cm: o chuveiro não tem de onde receber água.
-  Alerta plumb:sewer:f86 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 105 cm: o chuveiro não tem para onde escoar (ramal de 40 mm).
   Alerta plumb:cold:f97 ref=nbr5626 w=1 | Sem ponto de água fria a até 94 cm: o vaso sanitário não tem de onde receber água.
   Alerta plumb:sewer:f97 ref=nbr8160 w=1 | Sem ponto de esgoto próprio a até 94 cm: o vaso sanitário não tem para onde escoar (ramal de 100 mm).
   Alerta plumb:cold:f98 ref=nbr5626 w=1 | Sem ponto de água fria a até 105 cm: o chuveiro não tem de onde receber água.
@@ -655,6 +648,7 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   Alerta plumb:cold:f317 ref=nbr5626 w=1 | Sem ponto de água fria a até 110 cm: o tanque não tem de onde receber água.
   Alerta plumb:sewer:f317 ref=nbr8160 w=1 | Sem ponto de esgoto ou ralo sifonado a até 110 cm: o tanque não tem para onde escoar (ramal de 40 mm).
   Dica elderly_bathroom:r18 ref=nbr9050 w=0 | Morador idoso: barras de apoio junto ao vaso e no box, piso antiderrapante e box sem degrau.
+  Dica missing_fixtures:r23 ref=nbr15575g w=0 | Falta box ou banheira para testar o uso de banheiro.
   Dica elderly_bathroom:r23 ref=nbr9050 w=0 | Morador idoso: barras de apoio junto ao vaso e no box, piso antiderrapante e box sem degrau.
   Dica work_triangle_long:r14 ref=nkba w=0 | Triângulo geladeira–pia–fogão de 632,9 cm, lado maior 303,4 cm: a referência é até 792 cm no total e 274 cm por lado; aproxime os três.
   Dica counter_height:f60 ref=blum-zonas w=0 | Bancada a 90 cm; para quem tem 152 cm de altura o conforto fica perto de 84 cm.
@@ -682,14 +676,14 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   Dica plumb:drain:r14 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:drain:r18 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
   Dica plumb:drain:r19 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
-  Dica plumb:drain:r23 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
+  Dica plumb:drain:r23 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:grease ref=nbr8160 w=0 | Sem caixa de gordura: numa casa, uma pequena (18 L) ou simples (31 L) entre a pia e a rede; em prédio a pia desce por tubo de queda próprio até a caixa coletiva, e caixa individual no andar é vedada — nesse caso, aceite com esse motivo.
  @ são paulo
-  -  score=11 [architecture=46 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  -  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B blum-zonas=C panero-zelnik=C coe-municipal=A nbr16264=A
+  -  score=13 [architecture=45 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  -  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B blum-zonas=C panero-zelnik=C coe-municipal=A nbr16264=A
   -  Dica city_not_declared:r14 ref=coe-municipal | Código de obras não informado: o círculo livre no piso e as áreas mínimas da cozinha variam por município — informe a cidade para que sejam verificados.
-  +  score=11 [architecture=47 electrical=54 plumbing=51] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
-  +  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nkba=B blum-zonas=C panero-zelnik=C nbr16264=A coe-municipal=A
+  +  score=13 [architecture=46 electrical=54 plumbing=53] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 2, dining_seats: 8, living_seats: 8, wardrobe_cm: 520.0 }
+  +  refs ibge-adensamento=D nbr9050=A nbr13103=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A nkba=B blum-zonas=C panero-zelnik=C nbr16264=A coe-municipal=A
 Quarto de três camas / casal
   score=50 [architecture=54 electrical=88 plumbing=100] capacity=Capacity { beds: 3, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 0.0 }
   refs nbr15575g=A nbr5410=A nbr16264=A
