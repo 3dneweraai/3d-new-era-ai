@@ -3147,17 +3147,45 @@ fn roof(doc: &mut Document, spec: &RoofSpec) -> EditResult<(newera_core::Furnitu
     Ok((group, gables))
 }
 
+/// What chose the face of a wall a piece was backed onto.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FaceBy {
+    /// An explicit angle (or `facing`).
+    Angle,
+    /// The side holding the point the piece was put `at`.
+    At,
+    /// The only face bordering a room there: this room.
+    Room(newera_core::RoomId),
+    /// The face toward the middle of the house: rooms border both faces,
+    /// or neither.
+    Middle,
+}
+
+/// Where [`back_to_wall`] put a piece.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Seated {
+    /// What chose the face.
+    pub by: FaceBy,
+    /// cm the piece was moved off the wall's drawn face to the face of the
+    /// wall as joined to its neighbours, the outline `layout` checks; 0 on a
+    /// plain stretch of wall, where the two are the same.
+    pub cleared: f64,
+}
+
 /// Moves a piece already aligned on a wall's axis so its back touches the
 /// wall face. An explicit angle chooses the side; otherwise the side holding
-/// `toward` (the point the piece was put `at`), or else facing the house centre.
-/// Returns whether `toward` chose the side.
+/// `toward` (the point the piece was put `at`), or else the face that borders
+/// a room over the piece's width (as `cabinet_run` picks it), or else the
+/// face toward the house centre. The back goes on the face `layout` checks:
+/// where a joint with another wall makes the wall stand out past its drawn
+/// face, the piece steps forward by that much.
 pub(crate) fn back_to_wall(
     doc: &Document,
     piece: &mut newera_core::Furniture,
     wall: &Wall,
     angle: Option<f64>,
     toward: Option<Point2>,
-) -> bool {
+) -> Seated {
     let a = piece.angle.to_radians();
     let front = (-a.sin(), a.cos());
     let along_front =
@@ -3166,14 +3194,42 @@ pub(crate) fn back_to_wall(
     let by_point = toward
         .map(along_front)
         .filter(|d| angle.is_none() && d.abs() > 1e-6);
+    // The face a room is on, over the stretch of wall the piece covers.
+    let length = wall.start.distance(wall.end);
+    let by_room = if angle.is_none() && by_point.is_none() && !wall.is_arc() && length > 1e-9 {
+        let dir = (
+            (wall.end.x - wall.start.x) / length,
+            (wall.end.y - wall.start.y) / length,
+        );
+        let at =
+            (piece.position.x - wall.start.x) * dir.0 + (piece.position.y - wall.start.y) * dir.1;
+        let half = piece.width / 2.0;
+        newera_joinery::room_face(doc.home(), wall, at - half, at + half).map(|(side, room)| {
+            // `side` counts from the wall's own left; the front may run either way.
+            (
+                side * (-dir.1 * front.0 + dir.0 * front.1).signum(),
+                room.id,
+            )
+        })
+    } else {
+        None
+    };
     let center = doc.home().bounds().map_or(piece.position, |(min, max)| {
         Point2::new(min.x.midpoint(max.x), min.y.midpoint(max.y))
     });
-    let toward_center = by_point.unwrap_or_else(|| along_front(center));
+    let toward_center = by_point
+        .or(by_room.map(|(side, _)| side))
+        .unwrap_or_else(|| along_front(center));
     let toward = angle.map_or(toward_center, |a| {
         let a = a.to_radians();
         -a.sin() * front.0 + a.cos() * front.1
     });
+    let by = match (angle, by_point, by_room) {
+        (Some(_), _, _) => FaceBy::Angle,
+        (None, Some(_), _) => FaceBy::At,
+        (None, None, Some((_, room))) => FaceBy::Room(room),
+        (None, None, None) => FaceBy::Middle,
+    };
     let side = if toward >= 0.0 { 1.0 } else { -1.0 };
     piece.angle = angle.unwrap_or(piece.angle + if side < 0.0 { 180.0 } else { 0.0 });
     // Project the final footprint onto the wall normal, including oblique pieces.
@@ -3181,11 +3237,81 @@ pub(crate) fn back_to_wall(
     let offset = wall.thickness / 2.0
         + (cos * front.0 + sin * front.1).abs() * piece.width / 2.0
         + (-sin * front.0 + cos * front.1).abs() * piece.depth / 2.0;
+    let normal = (front.0 * side, front.1 * side);
     piece.position = Point2::new(
-        piece.position.x + front.0 * side * offset,
-        piece.position.y + front.1 * side * offset,
+        piece.position.x + normal.0 * offset,
+        piece.position.y + normal.1 * offset,
     );
-    by_point.is_some()
+    let cleared = joined_face_gap(doc, piece, wall, normal);
+    piece.position = Point2::new(
+        piece.position.x + normal.0 * cleared,
+        piece.position.y + normal.1 * cleared,
+    );
+    Seated { by, cleared }
+}
+
+/// How far the outline of `wall` as joined to the walls it meets — the one
+/// `layout` checks — stands out toward a piece past the drawn face its back
+/// was put on, across the piece's width: cm to move it along `normal` (unit,
+/// from the wall toward the piece) so it stands on that face, not in it.
+/// Two walls drawn a few cm out of line and joined end to end are bridged,
+/// and the bridge reaches past the drawn face of the nearer one.
+fn joined_face_gap(
+    doc: &Document,
+    piece: &newera_core::Furniture,
+    wall: &Wall,
+    normal: (f64, f64),
+) -> f64 {
+    if wall.is_arc() {
+        return 0.0;
+    }
+    let home = doc.home();
+    let view = home.level_view(home.resolve_level(wall.level));
+    let Some(outline) = view
+        .walls
+        .iter()
+        .position(|other| other.id == wall.id)
+        .and_then(|at| view.wall_outlines().into_iter().nth(at))
+    else {
+        return 0.0;
+    };
+    let lateral = |at: Point2| -at.x * normal.1 + at.y * normal.0;
+    let depth = |at: Point2| at.x * normal.0 + at.y * normal.1;
+    let corners = piece.footprint();
+    let lo = corners
+        .into_iter()
+        .map(lateral)
+        .fold(f64::INFINITY, f64::min);
+    let hi = corners
+        .into_iter()
+        .map(lateral)
+        .fold(f64::NEG_INFINITY, f64::max);
+    let back = corners.into_iter().map(depth).fold(f64::INFINITY, f64::min);
+    // The outline's furthest reach toward the piece within its width: at a
+    // corner inside that band, or where an edge crosses one of its sides.
+    let mut reach = f64::NEG_INFINITY;
+    let count = outline.len();
+    for i in 0..count {
+        let (p, q) = (outline[i], outline[(i + 1) % count]);
+        let (lp, lq) = (lateral(p), lateral(q));
+        if (lo..=hi).contains(&lp) {
+            reach = reach.max(depth(p));
+        }
+        for edge in [lo, hi] {
+            if (lp - edge) * (lq - edge) < 0.0 {
+                let share = (edge - lp) / (lq - lp);
+                reach = reach.max(depth(p) + (depth(q) - depth(p)) * share);
+            }
+        }
+    }
+    let gap = reach - back;
+    // Half a millimetre is the same face; past the wall's own thickness it
+    // is a wall the piece stands across, not one it stands on.
+    if gap > 0.05 && gap <= wall.thickness {
+        gap
+    } else {
+        0.0
+    }
 }
 
 /// The wall of the current storey closest to `at` within snapping distance,
@@ -3616,8 +3742,19 @@ pub(crate) fn place_noting(doc: &mut Document, items: Vec<PlaceSpec>) -> EditRes
                 {
                     angle = Some(facing.angle(doc, piece.position)?);
                 }
-                if !piece.is_opening() && back_to_wall(doc, &mut piece, &wall, angle, spec.at) {
-                    turned.push(format!("{}:back to {} (side of at)", piece.id, wall.id));
+                if !piece.is_opening() {
+                    let seated = back_to_wall(doc, &mut piece, &wall, angle, spec.at);
+                    if seated.by == FaceBy::At {
+                        turned.push(format!("{}:back to {} (side of at)", piece.id, wall.id));
+                    }
+                    // The drawn face is not where the joined wall is: say
+                    // the step, so it is no surprise next to `layout`.
+                    if seated.cleared > 0.0 {
+                        turned.push(format!(
+                            "{}:back to the joined face of {} ({:.1} cm past its drawn face)",
+                            piece.id, wall.id, seated.cleared
+                        ));
+                    }
                 }
             }
             (None, Some(at)) => {
@@ -4300,6 +4437,59 @@ mod place_tests {
             (sofa.position.y - (400.0 - 7.5 - 45.0)).abs() < 1e-6,
             "{:?}",
             sofa.position
+        );
+    }
+
+    #[test]
+    fn a_piece_on_a_wall_stands_on_the_face_layout_checks_where_walls_join_out_of_line() {
+        // Report 5K: two walls drawn 3.6 cm out of line, one carrying on
+        // where the other ends. Their ends join at one point, so one of the
+        // two bends toward the other and near the joint its outline passes
+        // its drawn face: w1's upper face if w1 bends, w2's lower face if
+        // w2 does. A fridge on each of those faces, by the joint, was 3 cm
+        // into whichever wall bent. The walls go in as drawn: `create`
+        // would weld the ends, which an imported plan does not.
+        let mut doc = Document::default();
+        for (a, b) in [
+            (Point2::new(-3230.0, 496.4), Point2::new(-2830.0, 496.4)),
+            (Point2::new(-2830.0, 500.0), Point2::new(-2320.0, 500.0)),
+        ] {
+            let mut wall = Wall::new(doc.new_wall_id(), a, b);
+            wall.thickness = 15.0;
+            doc.execute(Command::insert(wall)).unwrap();
+        }
+        let ids: Vec<String> = doc.home().walls.iter().map(|w| w.id.to_string()).collect();
+        let placed = place_noting(
+            &mut doc,
+            vec![
+                serde_json::from_value(serde_json::json!({
+                    "cat": "fridge", "w": 70, "wall": ids[0], "along": 363, "facing": "+y"
+                }))
+                .unwrap(),
+                serde_json::from_value(serde_json::json!({
+                    "cat": "fridge", "w": 70, "wall": ids[1], "along": 37, "facing": "-y"
+                }))
+                .unwrap(),
+            ],
+        )
+        .unwrap();
+        let home = doc.home();
+        let in_wall: Vec<_> = newera_core::check_layout(home)
+            .into_iter()
+            .filter(|i| matches!(i, newera_core::Issue::InWall(..)))
+            .collect();
+        assert!(
+            in_wall.is_empty(),
+            "{in_wall:?} {:?}",
+            home.furniture
+                .iter()
+                .map(newera_core::plan_bounds)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            placed.turned.iter().any(|t| t.contains("joined face of")),
+            "{:?}",
+            placed.turned
         );
     }
 }

@@ -42,6 +42,15 @@ All notable changes to this project are documented here. The format follows
   end that misses a face or a corner by 2 cm or less is welded. An end welded back to where it
   already was is no longer answered "already had the values asked for". The reply and the dry
   run name the weld in `welded` (#237).
+- `joinery` with `wall` puts the build on the face of the wall that borders a room, as
+  `cabinet_run` does. Before, it faced the middle of the drawing, so a carport or a yard
+  wall could put a cabinet outside the house. Only when rooms border both faces, or
+  neither, does the middle still decide. The reply names the face and what chose it.
+  `place` with `wall` and no `at` or `facing`, and `cabinet_run` with no `room`, pick the
+  face the same way. `place` and `joinery` on `wall` also put the back on the face that
+  `layout` checks: where two walls drawn a few cm out of line are joined, the wall stands
+  out past its drawn face, and a fridge stood 3 cm inside it. The piece now steps out by
+  that much, and the reply says so (#242).
 - `delete`, `move`, `accept`, `edit_history` and `edit_levels` take `v`, so a write lands on
   the plan version it names even when someone switches tabs meanwhile (#221, #289).
 - A dry-run `update` with `v` answers for that version without switching the active tab, and
