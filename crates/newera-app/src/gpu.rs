@@ -214,12 +214,13 @@ pub(crate) fn launch() -> Step {
 
 /// Whether this process has drawn a frame.
 pub(crate) fn drew() -> bool {
-    FRAMES.load(Ordering::Relaxed) > 0
+    FIRST_FRAME.get().is_some()
 }
 
 /// Counts a frame drawn; after a few, this launch works and its note is
 /// cleared. Does nothing in a process that did not call [`launch`].
 pub(crate) fn drew_frame() {
+    FIRST_FRAME.get_or_init(std::time::Instant::now);
     if !ARMED.load(Ordering::Relaxed) {
         return;
     }
@@ -379,13 +380,30 @@ pub(crate) const REOPENED_LOST: &str = "NEWERA_GPU_REOPENED";
 /// so a device lost at every frame does not open windows forever.
 const MOST_REOPENS_AFTER_LOSS: u32 = 2;
 
-/// How many times this program was opened again in a row. A window that
-/// drew for a while broke the row: a loss after it starts a new one.
+/// How long a window has to draw before a loss after it starts a new row
+/// of reopens. A few frames are not enough: a GPU lost a second after every
+/// launch would reopen the editor forever.
+const ROW_BROKEN_AFTER: std::time::Duration = std::time::Duration::from_mins(1);
+
+/// When this process drew its first frame.
+static FIRST_FRAME: OnceLock<std::time::Instant> = OnceLock::new();
+
+/// How many times this program was opened again in a row.
 pub(crate) fn reopens() -> u32 {
-    if FRAMES.load(Ordering::Relaxed) >= FRAMES_TO_TRUST {
+    reopens_after(
+        FIRST_FRAME.get().map(std::time::Instant::elapsed),
+        std::env::var(REOPENS).ok().as_deref(),
+    )
+}
+
+/// The row of reopens, for a window that has drawn for `drawn_for` (if at
+/// all) and was opened with `value` in [`REOPENS`]. A window that drew for
+/// [`ROW_BROKEN_AFTER`] broke the row.
+fn reopens_after(drawn_for: Option<std::time::Duration>, value: Option<&str>) -> u32 {
+    if drawn_for.is_some_and(|d| d >= ROW_BROKEN_AFTER) {
         return 0;
     }
-    reopens_from(std::env::var(REOPENS).ok().as_deref())
+    reopens_from(value)
 }
 
 fn reopens_from(value: Option<&str>) -> u32 {
@@ -563,6 +581,12 @@ mod tests {
             Some(Reopen::Lost)
         );
         assert_eq!(should_reopen(true, false, 2, false, System::Other), None);
+        // A GPU lost a second after every launch stops after two reopens;
+        // one lost after a minute of drawing starts a new row.
+        let second = std::time::Duration::from_secs(1);
+        assert_eq!(reopens_after(Some(second), Some("2")), 2);
+        assert_eq!(reopens_after(None, Some("2")), 2);
+        assert_eq!(reopens_after(Some(ROW_BROKEN_AFTER), Some("2")), 0);
         assert_eq!(reopens_from(None), 0);
         assert_eq!(reopens_from(Some("2")), 2);
         assert_eq!(reopens_from(Some("x")), 0);
