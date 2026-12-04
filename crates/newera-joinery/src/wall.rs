@@ -204,6 +204,76 @@ fn inside(points: &[Point2], p: Point2) -> bool {
     odd
 }
 
+/// How many of nine points just past each face of `wall`, spread over the
+/// stretch `from..to` cm from its start, `holds`: `[left, right]`, the left
+/// face being the one on the side of `(-u.y, u.x)` for `u` running from the
+/// start to the end.
+fn face_hits(
+    wall: &newera_core::Wall,
+    from: f64,
+    to: f64,
+    holds: impl Fn(Point2) -> bool,
+) -> [u32; 2] {
+    let length = wall.start.distance(wall.end);
+    if length < 1e-9 {
+        return [0, 0];
+    }
+    let u = (
+        (wall.end.x - wall.start.x) / length,
+        (wall.end.y - wall.start.y) / length,
+    );
+    let (a, b) = (from.clamp(0.0, length), to.clamp(0.0, length));
+    let reach = wall.thickness / 2.0 + 1.0;
+    let mut hits = [0_u32; 2];
+    for k in 0..9 {
+        let along = a + (b - a) * (f64::from(k) + 0.5) / 9.0;
+        let at = Point2::new(wall.start.x + u.0 * along, wall.start.y + u.1 * along);
+        for (hit, sign) in hits.iter_mut().zip([1.0, -1.0]) {
+            let probe = Point2::new(at.x - u.1 * sign * reach, at.y + u.0 * sign * reach);
+            if holds(probe) {
+                *hit += 1;
+            }
+        }
+    }
+    hits
+}
+
+/// The face of `wall` that borders a room of its storey over the stretch
+/// `from..to` cm from its start, and the room most of that face looks into:
+/// `1.0` is the left of the wall run from start to end (the side of
+/// `(-u.y, u.x)`), `-1.0` the right. `None` when rooms border both faces as
+/// much, or neither. `cabinet_run` with no room, and pieces backed onto a
+/// wall, stand on this face.
+pub fn room_face<'a>(
+    home: &'a Home,
+    wall: &newera_core::Wall,
+    from: f64,
+    to: f64,
+) -> Option<(f64, &'a newera_core::Room)> {
+    let level = home.resolve_level(wall.level);
+    let mut total = [0_u32; 2];
+    let mut best: [Option<(u32, &newera_core::Room)>; 2] = [None, None];
+    for room in home
+        .rooms
+        .iter()
+        .filter(|r| home.resolve_level(r.level) == level)
+    {
+        let hits = face_hits(wall, from, to, |probe| inside(&room.points, probe));
+        for ((sum, top), hit) in total.iter_mut().zip(best.iter_mut()).zip(hits) {
+            *sum += hit;
+            if hit > 0 && top.is_none_or(|(most, _)| hit > most) {
+                *top = Some((hit, room));
+            }
+        }
+    }
+    let (side, best) = match total[0].cmp(&total[1]) {
+        std::cmp::Ordering::Greater => (1.0, best[0]),
+        std::cmp::Ordering::Less => (-1.0, best[1]),
+        std::cmp::Ordering::Equal => return None,
+    };
+    best.map(|(_, room)| (side, room))
+}
+
 /// Distance from a point to a wall's centerline segment, cm.
 fn distance_to(wall: &newera_core::Wall, p: Point2) -> f64 {
     let (dx, dy) = (wall.end.x - wall.start.x, wall.end.y - wall.start.y);
@@ -322,18 +392,7 @@ fn resolve(home: &Home, p: &CabinetRunParams) -> Result<(Request, Option<String>
                 p.from.unwrap_or(0.0).clamp(0.0, length),
                 p.to.unwrap_or(length).clamp(0.0, length),
             );
-            let reach = wall.thickness / 2.0 + 1.0;
-            let mut hits = [0_u32; 2];
-            for k in 0..9 {
-                let along = a + (b - a) * (f64::from(k) + 0.5) / 9.0;
-                let at = Point2::new(wall.start.x + u.0 * along, wall.start.y + u.1 * along);
-                for (hit, sign) in hits.iter_mut().zip([1.0, -1.0]) {
-                    let probe = Point2::new(at.x - u.1 * sign * reach, at.y + u.0 * sign * reach);
-                    if inside(&found.points, probe) {
-                        *hit += 1;
-                    }
-                }
-            }
+            let hits = face_hits(wall, a, b, |probe| inside(&found.points, probe));
             let label = if found.name.trim().is_empty() {
                 found.id.to_string()
             } else {
@@ -362,9 +421,17 @@ fn resolve(home: &Home, p: &CabinetRunParams) -> Result<(Request, Option<String>
             side
         }
         (None, Some(at)) => toward(at),
-        (None, None) => toward(home.bounds().map_or(mid, |(a, b)| {
-            Point2::new(a.x.midpoint(b.x), a.y.midpoint(b.y))
-        })),
+        // The face a room is on; only when rooms border both faces, or
+        // neither, the one toward the house middle.
+        (None, None) => room_face(home, wall, p.from.unwrap_or(0.0), p.to.unwrap_or(length))
+            .map_or_else(
+                || {
+                    toward(home.bounds().map_or(mid, |(a, b)| {
+                        Point2::new(a.x.midpoint(b.x), a.y.midpoint(b.y))
+                    }))
+                },
+                |(side, _)| side,
+            ),
     };
     // Tall cabinets facing a bedroom are a wardrobe.
     let mut params = params;

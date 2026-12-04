@@ -56,7 +56,7 @@ pub use run::{
 };
 pub use slats::{Orientation, SlatsParams};
 pub use sofa::{ArmType, SofaParams};
-pub use wall::{CabinetRunParams, RUN_KEY, cabinet_run};
+pub use wall::{CabinetRunParams, RUN_KEY, cabinet_run, room_face};
 
 use newera_core::{Furniture, FurnitureId, Material, Point2, Properties};
 use schemars::JsonSchema;

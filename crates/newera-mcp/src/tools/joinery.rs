@@ -114,6 +114,54 @@ fn sheet_stock(
     Ok(stock)
 }
 
+/// Which face of `wall` a build was backed onto, and what chose it: either
+/// face is a place a cabinet can stand, and only the reply tells them apart.
+fn face_note(
+    home: &newera_core::Home,
+    place: &newera_core::Furniture,
+    wall: &newera_core::Wall,
+    seated: edit::Seated,
+) -> String {
+    let a = place.angle.to_radians();
+    let ahead = place.depth / 2.0 + 60.0;
+    let front = Point2::new(
+        place.position.x - a.sin() * ahead,
+        place.position.y + a.cos() * ahead,
+    );
+    let toward = match seated.by {
+        edit::FaceBy::Angle => "pelo ângulo dado".to_owned(),
+        edit::FaceBy::At => "pelo ponto dado".to_owned(),
+        edit::FaceBy::Room(id) => home
+            .rooms
+            .iter()
+            .find(|r| r.id == id)
+            .map(|r| r.name.trim())
+            .filter(|name| !name.is_empty())
+            .map_or_else(
+                || format!("para {id}"),
+                |name| format!("para {name} ({id})"),
+            ),
+        edit::FaceBy::Middle => {
+            "para o meio da casa (há cômodo dos dois lados, ou de nenhum; angle escolhe o outro)"
+                .to_owned()
+        }
+    };
+    let joined = if seated.cleared > 0.0 {
+        format!(
+            " Ali a parede unida à vizinha passa {} cm da face desenhada: as costas foram nela.",
+            compact::num(seated.cleared)
+        )
+    } else {
+        String::new()
+    };
+    format!(
+        "Costas em {}, frente {toward}: no lado voltado para [{}, {}].{joined}",
+        wall.id,
+        compact::num(front.x),
+        compact::num(front.y)
+    )
+}
+
 #[tool_router(router = joinery_router, vis = "pub(crate)")]
 impl NewEraMcp {
     #[tool(
@@ -258,6 +306,7 @@ impl NewEraMcp {
         let mut level = existing
             .as_ref()
             .map_or_else(|| doc.home().current_level(), |g| g.level);
+        let mut face = None;
         if let Some(wall) = &p.wall {
             let wall_id: newera_core::WallId = wall.parse().map_err(|e| invalid(format!("{e}")))?;
             let wall = doc
@@ -270,7 +319,8 @@ impl NewEraMcp {
                 .along
                 .unwrap_or_else(|| wall.start.distance(wall.end) / 2.0);
             newera_core::align_to_wall(&mut place, &wall, along);
-            edit::back_to_wall(&doc, &mut place, &wall, p.angle, None);
+            let seated = edit::back_to_wall(&doc, &mut place, &wall, p.angle, None);
+            face = Some(face_note(doc.home(), &place, &wall, seated));
         }
         if let Some(angle) = p.angle {
             place.angle = angle;
@@ -320,6 +370,7 @@ impl NewEraMcp {
         doc.execute(command).map_err(core)?;
         let mut reply = summary(&group_id.to_string());
         if let Some(notes) = reply["notes"].as_array_mut() {
+            notes.extend(face.into_iter().map(serde_json::Value::String));
             notes.extend(carried.into_iter().map(serde_json::Value::String));
         }
         Ok(reply.to_string())
@@ -600,6 +651,64 @@ mod tests {
                 assert!((piece.angle - angle).abs() < 0.01);
             }
         }
+    }
+
+    #[test]
+    fn a_build_on_a_wall_faces_the_room_it_borders_even_with_the_house_middle_outside() {
+        // A carport edge far to the north puts the middle of the drawing
+        // outside the living room: the cabinet went to the yard side of w1.
+        let s = server();
+        s.create(Parameters(
+            serde_json::from_value(serde_json::json!({
+                "walls": [
+                    {"pts": [[0,0],[400,0],[400,300],[0,300]], "closed": true},
+                    {"pts": [[0,-900],[400,-900]]}
+                ],
+                "rooms": [{"name": "Sala", "at": [200, 150]}]
+            }))
+            .unwrap(),
+        ))
+        .unwrap();
+        let wall = {
+            let doc = s.document.read();
+            doc.home()
+                .walls
+                .iter()
+                .find(|w| {
+                    w.start.distance(Point2::new(0.0, 0.0)) < 1e-6
+                        && w.end.distance(Point2::new(400.0, 0.0)) < 1e-6
+                })
+                .unwrap()
+                .id
+                .to_string()
+        };
+        let reply: serde_json::Value = serde_json::from_str(
+            &s.joinery(Parameters(
+                serde_json::from_value(serde_json::json!({
+                    "kind": "cabinet", "p": {"w": 80, "h": 90, "d": 57},
+                    "wall": wall, "along": 200
+                }))
+                .unwrap(),
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let doc = s.document.read();
+        let group = doc
+            .home()
+            .furniture
+            .iter()
+            .find(|f| Some(f.id.to_string().as_str()) == reply["id"].as_str())
+            .unwrap();
+        let (lo, hi) = newera_core::plan_bounds(group);
+        assert!(
+            (lo.y - 7.5).abs() < 0.5 && hi.y > 60.0,
+            "in the room, back on the wall: {lo:?} {hi:?}"
+        );
+        assert!(
+            reply["notes"].to_string().contains("frente para Sala"),
+            "the reply names the face: {reply}"
+        );
     }
 
     #[test]
