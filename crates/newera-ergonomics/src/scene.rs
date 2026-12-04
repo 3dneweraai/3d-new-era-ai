@@ -2,7 +2,10 @@
 //! rooms sorted into how they are used, and a way to measure the free
 //! floor beside a piece.
 
-use geo::{Area, BooleanOps, Contains, Coord, Intersects, LineString, Polygon, Translate};
+use geo::{
+    Area, BooleanOps, Contains, Coord, Distance, Euclidean, Intersects, LineString, Polygon,
+    Translate,
+};
 use newera_core::{Furniture, FurnitureId, Home, Point2, Room};
 
 /// How much of a wall, cm, a line has to go through to be on its other
@@ -808,10 +811,11 @@ impl<'a> Scene<'a> {
         for (j, other) in self.units.iter().enumerate() {
             let (lo, hi) = other.piece.height_range();
             // Glass is thin and seen through, and shoulders and elbows stop
-            // at it all the same. Only the shower or the bath it closes is
-            // entered past it.
-            let pane = other.piece.is_glass_panel()
-                && !matches!(self.units[i].what, Use::Shower | Use::Bathtub);
+            // at it all the same. Only the shower or the bath it closes, the
+            // one it stands against, is entered past it.
+            let closes = matches!(self.units[i].what, Use::Shower | Use::Bathtub)
+                && Euclidean.distance(&self.footprints[j], &self.footprints[i]) <= 5.0;
+            let pane = other.piece.is_glass_panel() && !closes;
             if j == i
                 || (self.thin(j) && !pane)
                 || self.embedded(j)

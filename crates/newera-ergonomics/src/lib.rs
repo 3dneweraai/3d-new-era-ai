@@ -4987,6 +4987,13 @@ mod tests {
         // entered past its own door.
         assert!(!keys.contains(&"clearance:f24:front"), "{keys:?}");
         assert!(!keys.contains(&"clearance:f22:front"), "{keys:?}");
+        // A glass railing 25 cm out from that door closes nothing of the
+        // shower: it takes the room to step out.
+        home.furniture
+            .push(glass(26, "Guarda-corpo", (220.0, 159.5), 90.0));
+        let report = review(&home, &Profile::default());
+        let keys: Vec<&str> = report.findings.iter().map(|f| f.key.as_str()).collect();
+        assert!(keys.contains(&"clearance:f22:front"), "{keys:?}");
     }
 
     #[test]
