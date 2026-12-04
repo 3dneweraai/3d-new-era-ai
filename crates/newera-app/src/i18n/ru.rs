@@ -1303,6 +1303,19 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Distribuir na horizontal" => "Распределить по горизонтали",
         "Distribuir na vertical" => "Распределить по вертикали",
         "Desligado" => "Выключено",
+        "A placa de vídeo parou e o editor foi reaberto. O que não estava salvo foi guardado." => {
+            "Видеокарта остановилась, и редактор открылся заново. То, что не было сохранено, сохранено."
+        }
+        "⚠ A placa de vídeo ficou sem memória: parte da cena pode não aparecer." => {
+            "⚠ Видеокарте не хватило памяти: часть сцены может не отображаться."
+        }
+        "Não foi possível abrir o editor" => "Не удалось открыть редактор",
+        "O editor não conseguiu usar a placa de vídeo deste computador: {}" => {
+            "Редактору не удалось использовать видеокарту этого компьютера: {}"
+        }
+        "Atualize o driver de vídeo e abra de novo. Numa máquina virtual ou sem driver de vídeo, o editor no navegador funciona: {}" => {
+            "Обновите драйвер видеокарты и откройте снова. На виртуальной машине или без драйвера видеокарты работает редактор в браузере: {}"
+        }
         "Recuperar projeto" => "Восстановить проект",
         "O programa foi fechado sem salvar este projeto. Uma cópia automática ficou guardada." => {
             "Программа закрылась, не сохранив этот проект. Автоматическая копия сохранена."

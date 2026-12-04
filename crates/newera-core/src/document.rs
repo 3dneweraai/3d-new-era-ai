@@ -655,6 +655,15 @@ impl SharedDocument {
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
+    /// The document to read, when nobody is writing it right now.
+    pub fn try_read(&self) -> Option<RwLockReadGuard<'_, Document>> {
+        match self.0.try_read() {
+            Ok(guard) => Some(guard),
+            Err(std::sync::TryLockError::Poisoned(poisoned)) => Some(poisoned.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
+    }
+
     pub fn write(&self) -> RwLockWriteGuard<'_, Document> {
         self.0
             .write()

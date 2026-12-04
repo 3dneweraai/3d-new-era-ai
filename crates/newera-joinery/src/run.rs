@@ -601,7 +601,7 @@ pub fn plan_run(
                     ));
                     continue;
                 }
-                let s = (center - width / 2.0).clamp(lo, hi - width);
+                let s = newera_core::clamp_within(center - width / 2.0, lo, hi - width);
                 if (s + width / 2.0 - center).abs() > 0.5 {
                     notes.push(format!(
                         "A {name} ficou centrada em {} cm (pedida em {} cm) para caber no vão.",
@@ -659,10 +659,11 @@ pub fn plan_run(
                     // one narrower than the bowl (a `sink_w` under 60) has it
                     // in the middle.
                     let margin = 30.0_f64.min(w / 2.0);
-                    let at = p
-                        .sink
-                        .unwrap_or(from + w / 2.0)
-                        .clamp(from + margin, from + w - margin);
+                    let at = newera_core::clamp_within(
+                        p.sink.unwrap_or(from + w / 2.0),
+                        from + margin,
+                        from + w - margin,
+                    );
                     cutouts.push((CutoutKind::Sink, at));
                     (
                         Role::Sink,
@@ -671,10 +672,11 @@ pub fn plan_run(
                 }
                 Piece::Cooktop => {
                     let margin = 29.0_f64.min(w / 2.0);
-                    let at = p
-                        .cooktop
-                        .unwrap_or(from + w / 2.0)
-                        .clamp(from + margin, from + w - margin);
+                    let at = newera_core::clamp_within(
+                        p.cooktop.unwrap_or(from + w / 2.0),
+                        from + margin,
+                        from + w - margin,
+                    );
                     cutouts.push((CutoutKind::Cooktop, at));
                     heat_ends.push(from + w / 2.0);
                     let mut c = cabinet(w, DoorType::Drawers, 2, h, 0);
@@ -890,6 +892,27 @@ mod tests {
             .filter(|m| m.role != Role::Countertop)
             .map(|m| (m.role, (m.width * 10.0).round() / 10.0))
             .collect()
+    }
+
+    /// A sink cabinet exactly as wide as its gap: the gap from 11.8 to 44
+    /// is 32.2 cm, but 44 - 32.2 rounds to 11.799999999999997, below the
+    /// gap's start, and the clamp between the two aborted the editor (#225).
+    #[test]
+    fn a_sink_as_wide_as_its_gap_does_not_panic() {
+        let (modules, _) = plan_run(
+            &[gap(11.8, 44.0, EndKind::Free, EndKind::Free)],
+            &[],
+            &[],
+            &RunParams {
+                sink: Some(20.0),
+                sink_w: 32.2,
+                ..RunParams::default()
+            },
+        )
+        .unwrap();
+        if let Some(sink) = modules.iter().find(|m| m.role == Role::Sink) {
+            assert!((sink.from - 11.8).abs() < 1e-6, "{}", sink.from);
+        }
     }
 
     /// A run with its own front board gives it to the cabinets' fronts and

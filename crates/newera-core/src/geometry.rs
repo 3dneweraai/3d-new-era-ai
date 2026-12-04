@@ -205,6 +205,23 @@ pub fn triangulate(points: &[Point2]) -> Vec<[usize; 3]> {
     triangles
 }
 
+/// `value` kept between `lo` and `hi`, without the panic of [`f64::clamp`]
+/// when the bounds cross. Bounds worked out from lengths cross by a hair of
+/// rounding: a piece 23.6 cm wide on a wall 23.6 cm long is kept between
+/// 11.8 and 11.799999999999997, and `f64::clamp` aborted the editor on it.
+/// Crossed bounds give the point halfway between them, the one place both
+/// ends asked for; a bound that is not a number leaves `value` as it is.
+#[must_use]
+pub fn clamp_within(value: f64, lo: f64, hi: f64) -> f64 {
+    if lo <= hi {
+        value.clamp(lo, hi)
+    } else if lo > hi {
+        lo.midpoint(hi)
+    } else {
+        value
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -214,6 +231,23 @@ mod tests {
         let (a, b) = (Point2::new(0.0, 0.0), Point2::new(100.0, 0.0));
         assert!((Point2::new(50.0, 30.0).distance_to_segment(a, b) - 30.0).abs() < 1e-9);
         assert!((Point2::new(-40.0, 30.0).distance_to_segment(a, b) - 50.0).abs() < 1e-9);
+    }
+
+    /// The bounds of the crash report (#225): 23.6 cm on 23.6 cm.
+    #[test]
+    fn clamp_within_survives_bounds_crossed_by_rounding() {
+        let (len, half) = (23.6_f64, 11.8_f64);
+        assert!(len - half < half, "the bounds this test is about cross");
+        let kept = clamp_within(5.0, half, len - half);
+        assert!((kept - 11.8).abs() < 1e-9, "{kept}");
+        assert!((clamp_within(5.0, 0.0, 10.0) - 5.0).abs() < 1e-12);
+        assert!(clamp_within(-1.0, 0.0, 10.0).abs() < 1e-12);
+        assert!((clamp_within(11.0, 0.0, 10.0) - 10.0).abs() < 1e-12);
+        assert!(
+            (clamp_within(9.0, 4.0, 2.0) - 3.0).abs() < 1e-12,
+            "between 4 and 2"
+        );
+        assert!((clamp_within(7.0, f64::NAN, 2.0) - 7.0).abs() < 1e-12);
     }
 
     fn pts(raw: &[(f64, f64)]) -> Vec<Point2> {

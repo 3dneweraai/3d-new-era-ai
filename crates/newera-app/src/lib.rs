@@ -82,12 +82,22 @@ pub fn run(document: SharedDocument, options: AppOptions) -> eframe::Result {
         viewport = viewport.with_icon(icon);
     }
     gpu::watch_panics();
-    let native = eframe::NativeOptions {
+    gpu::keep(&document);
+    let step = gpu::launch();
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+    let mut native = eframe::NativeOptions {
         viewport,
-        wgpu_options: wgpu_options(gpu::launch()),
+        wgpu_options: wgpu_options(step.backends),
         persistence_path: settings_file(),
         ..Default::default()
     };
+    #[cfg(target_os = "linux")]
+    if step.x11 {
+        native.event_loop_builder = Some(Box::new(|builder| {
+            use winit::platform::x11::EventLoopBuilderExtX11 as _;
+            builder.with_x11();
+        }));
+    }
     eframe::run_native(
         "3D New Era AI",
         native,
@@ -96,6 +106,11 @@ pub fn run(document: SharedDocument, options: AppOptions) -> eframe::Result {
                 gpu::watch_device(state);
             }
             let mut app = app::NewEraApp::new(cc, document, options.mcp_url);
+            if std::env::var_os(gpu::REOPENED_LOST).is_some() {
+                app.set_status(i18n::tr(
+                    "A placa de vídeo parou e o editor foi reaberto. O que não estava salvo foi guardado.",
+                ));
+            }
             app.ask_support();
             app.check_for_update(&cc.egui_ctx);
             if let Some(path) = options.open {
@@ -104,6 +119,55 @@ pub fn run(document: SharedDocument, options: AppOptions) -> eframe::Result {
             Ok(Box::new(app))
         }),
     )
+}
+
+/// What happens once the editor window is gone, when it went because of
+/// the GPU: the program opens itself again (on the next backend when the
+/// window never opened, on the same one with the project offered back when
+/// the GPU was lost), or, when there is nothing left to try, says why in a
+/// system dialog. True when another program was started; the caller then
+/// closes this one quietly. Call after the window's own threads (the MCP
+/// server) have let go of what the next program needs.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn after_window(result: &std::thread::Result<eframe::Result>) -> bool {
+    // A panic that was the GPU's has marked it lost already; any other one
+    // is a bug that opening again would only repeat.
+    let failed_to_open = matches!(result, Ok(Err(eframe::Error::Wgpu(_))));
+    if gpu::after_window(failed_to_open) {
+        return true;
+    }
+    if let Ok(Err(err @ eframe::Error::Wgpu(_))) = result
+        && !gpu::drew()
+    {
+        explain_no_gpu(&err.to_string());
+    }
+    false
+}
+
+/// A system dialog saying the window could not open on this GPU, with
+/// wgpu's own words and what to do about it.
+#[cfg(not(target_arch = "wasm32"))]
+fn explain_no_gpu(detail: &str) {
+    if let Some(lang) = i18n::Lang::from_system() {
+        i18n::set(lang);
+    }
+    let text = format!(
+        "{}\n\n{}",
+        i18n::fill(
+            "O editor não conseguiu usar a placa de vídeo deste computador: {}",
+            &[&detail],
+        ),
+        i18n::fill(
+            "Atualize o driver de vídeo e abra de novo. Numa máquina virtual ou sem driver de vídeo, o editor no navegador funciona: {}",
+            &[&"https://3dneweraai.com/app/"],
+        ),
+    );
+    let _ = rfd::MessageDialog::new()
+        .set_level(rfd::MessageLevel::Error)
+        .set_title(i18n::tr("Não foi possível abrir o editor"))
+        .set_description(text)
+        .set_buttons(rfd::MessageButtons::Ok)
+        .show();
 }
 
 /// Where the settings live: language, theme, units, recent files. eframe would
@@ -126,6 +190,16 @@ fn settings_file() -> Option<PathBuf> {
 /// still turns it back on. The device also asks for the adapter's largest
 /// buffer.
 ///
+/// The device asks for no limit beyond what the adapter offers: egui asks
+/// for 8192-pixel textures and wgpu's defaults for 16 values between shader
+/// stages, and older GPUs (4096 and 15) refused the device outright, so the
+/// window never opened. A window wider than the GPU's textures still opens.
+///
+/// Direct3D 12 compiles shaders with FXC, which every Windows has. wgpu
+/// would otherwise take any `dxcompiler.dll` on the path, and an old one
+/// another program put there answered `E_NOINTERFACE` and lost Direct3D 12
+/// altogether. `WGPU_DX12_COMPILER` still chooses.
+///
 /// `backends`, when given, replaces wgpu's own list: see [`gpu`].
 #[cfg(not(target_arch = "wasm32"))]
 fn wgpu_options(backends: Option<eframe::wgpu::Backends>) -> eframe::egui_wgpu::WgpuConfiguration {
@@ -141,15 +215,28 @@ fn wgpu_options(backends: Option<eframe::wgpu::Backends>) -> eframe::egui_wgpu::
         let base = std::sync::Arc::clone(&setup.device_descriptor);
         setup.device_descriptor = std::sync::Arc::new(move |adapter| {
             let mut descriptor = base(adapter);
-            let limits = &mut descriptor.required_limits;
-            limits.max_buffer_size = limits.max_buffer_size.max(adapter.limits().max_buffer_size);
+            descriptor.required_limits = within(descriptor.required_limits, &adapter.limits());
             descriptor
         });
+        setup
+            .instance_descriptor
+            .backend_options
+            .dx12
+            .shader_compiler = eframe::wgpu::Dx12Compiler::Fxc.with_env();
         if let Some(backends) = backends {
             setup.instance_descriptor.backends = backends;
         }
     }
     options
+}
+
+/// The limits to ask a device for: `wanted`, lowered to what the adapter
+/// `offers`, and with its largest buffer.
+#[cfg(not(target_arch = "wasm32"))]
+fn within(wanted: eframe::wgpu::Limits, offers: &eframe::wgpu::Limits) -> eframe::wgpu::Limits {
+    let mut limits = wanted.or_worse_values_from(offers);
+    limits.max_buffer_size = limits.max_buffer_size.max(offers.max_buffer_size);
+    limits
 }
 
 /// The app mark (`assets/icon.svg`), for the window, dock and taskbar.
@@ -259,6 +346,55 @@ mod tests {
         let flags = setup.instance_descriptor.flags;
         if std::env::var_os("WGPU_VALIDATION_INDIRECT_CALL").is_none() {
             assert!(!flags.contains(InstanceFlags::VALIDATION_INDIRECT_CALL));
+        }
+    }
+
+    /// The limits two GPUs refused the window with (#219): 4096-pixel
+    /// textures and 15 values between shader stages.
+    #[test]
+    fn the_device_asks_for_no_more_than_the_adapter_offers() {
+        use eframe::wgpu::Limits;
+        let offers = Limits {
+            max_texture_dimension_2d: 4096,
+            max_inter_stage_shader_variables: 15,
+            max_buffer_size: 1 << 31,
+            ..Limits::downlevel_defaults()
+        };
+        let wanted = Limits {
+            max_texture_dimension_2d: 8192,
+            ..Limits::default()
+        };
+        let asked = super::within(wanted.clone(), &offers);
+        assert!(asked.check_limits(&offers), "{asked:?}");
+        assert_eq!(asked.max_texture_dimension_2d, 4096);
+        assert_eq!(asked.max_inter_stage_shader_variables, 15);
+        assert_eq!(
+            asked.max_buffer_size,
+            1 << 31,
+            "the adapter's largest buffer"
+        );
+        // A GPU that offers more is asked for what was wanted.
+        let big = Limits {
+            max_texture_dimension_2d: 16384,
+            ..Limits::default()
+        };
+        assert_eq!(super::within(wanted, &big).max_texture_dimension_2d, 8192);
+    }
+
+    #[test]
+    fn direct3d_compiles_with_the_compiler_windows_has() {
+        let WgpuSetup::CreateNew(setup) = super::wgpu_options(None).wgpu_setup else {
+            panic!("the editor creates its own wgpu instance");
+        };
+        if std::env::var_os("WGPU_DX12_COMPILER").is_none() {
+            assert!(matches!(
+                setup
+                    .instance_descriptor
+                    .backend_options
+                    .dx12
+                    .shader_compiler,
+                eframe::wgpu::Dx12Compiler::Fxc
+            ));
         }
     }
 

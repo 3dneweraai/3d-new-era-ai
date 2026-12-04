@@ -985,7 +985,7 @@ pub(crate) fn generate(p: &CabinetParams) -> Result<Output, String> {
             ));
             continue;
         }
-        let mut bottom = nb.clamp(floor, h - t - height);
+        let mut bottom = newera_core::clamp_within(nb, floor, h - t - height);
         if let Some(&(_, last_top)) = placed.last()
             && bottom < last_top + t
         {

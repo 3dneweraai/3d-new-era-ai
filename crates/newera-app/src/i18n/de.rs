@@ -1301,6 +1301,19 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Distribuir na horizontal" => "Horizontal verteilen",
         "Distribuir na vertical" => "Vertikal verteilen",
         "Desligado" => "Aus",
+        "A placa de vídeo parou e o editor foi reaberto. O que não estava salvo foi guardado." => {
+            "Die Grafikkarte ist ausgefallen und der Editor wurde neu geöffnet. Was nicht gespeichert war, wurde aufbewahrt."
+        }
+        "⚠ A placa de vídeo ficou sem memória: parte da cena pode não aparecer." => {
+            "⚠ Die Grafikkarte hat keinen Speicher mehr: Teile der Szene werden eventuell nicht angezeigt."
+        }
+        "Não foi possível abrir o editor" => "Der Editor konnte nicht geöffnet werden",
+        "O editor não conseguiu usar a placa de vídeo deste computador: {}" => {
+            "Der Editor konnte die Grafikkarte dieses Computers nicht verwenden: {}"
+        }
+        "Atualize o driver de vídeo e abra de novo. Numa máquina virtual ou sem driver de vídeo, o editor no navegador funciona: {}" => {
+            "Aktualisieren Sie den Grafiktreiber und öffnen Sie ihn erneut. Auf einer virtuellen Maschine oder ohne Grafiktreiber funktioniert der Editor im Browser: {}"
+        }
         "Recuperar projeto" => "Projekt wiederherstellen",
         "O programa foi fechado sem salvar este projeto. Uma cópia automática ficou guardada." => {
             "Das Programm wurde beendet, ohne dieses Projekt zu speichern. Eine automatische Kopie wurde aufbewahrt."

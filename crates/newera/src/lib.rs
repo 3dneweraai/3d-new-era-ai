@@ -247,8 +247,7 @@ fn run_gui(
     if !no_server {
         let runtime = runtime()?;
         // Bind before opening the window so a busy port fails loudly.
-        let listener = runtime
-            .block_on(tokio::net::TcpListener::bind(addr))
+        let listener = bind_after_reopen(&runtime, addr)
             .with_context(|| format!("cannot bind {addr}; use --addr or --no-server"))?;
         let local = listener.local_addr()?;
         if !local.ip().is_loopback() && token.is_none() {
@@ -270,17 +269,47 @@ fn run_gui(
         }));
     }
 
-    let result = newera_app::run(
-        document,
-        newera_app::AppOptions {
-            mcp_url,
-            open: None,
-        },
-    );
+    // A window that closes on its GPU unwinds out of here; the server is
+    // stopped either way before the editor opens again on the same port.
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        newera_app::run(
+            document,
+            newera_app::AppOptions {
+                mcp_url,
+                open: None,
+            },
+        )
+    }));
 
     shutdown.cancel();
     if let Some(thread) = server_thread {
         let _ = thread.join();
     }
-    result.map_err(|err| anyhow::anyhow!("editor failed: {err}"))
+    if newera_app::after_window(&result) {
+        return Ok(());
+    }
+    match result {
+        Ok(result) => result.map_err(|err| anyhow::anyhow!("editor failed: {err}")),
+        Err(panic) => std::panic::resume_unwind(panic),
+    }
+}
+
+/// Binds the MCP port. An editor that opened itself again after its GPU
+/// failed may find the port still held by the one it replaces, which is
+/// closing: it waits a few seconds for it before giving up.
+fn bind_after_reopen(
+    runtime: &tokio::runtime::Runtime,
+    addr: SocketAddr,
+) -> std::io::Result<tokio::net::TcpListener> {
+    let reopened = std::env::var_os("NEWERA_GPU_REOPENS").is_some();
+    let mut tries = 0;
+    loop {
+        match runtime.block_on(tokio::net::TcpListener::bind(addr)) {
+            Err(err) if reopened && err.kind() == std::io::ErrorKind::AddrInUse && tries < 50 => {
+                tries += 1;
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            other => return other,
+        }
+    }
 }
