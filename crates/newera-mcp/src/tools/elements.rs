@@ -172,6 +172,29 @@ fn asked_elevs(items: &[UpdateSpec]) -> Vec<(String, f64)> {
 
 /// A reply with `unchanged` added: the requests that were already so; and
 /// `overridden`: the values asked for that the piece did not keep.
+/// Names, in a dry run's answer, the variant it was evaluated against, so a
+/// reply asked for `v` says which plan it measured.
+fn with_variant(reply: &str, v: Option<usize>) -> String {
+    let Some(v) = v else {
+        return reply.to_owned();
+    };
+    match reply.find('{') {
+        Some(at) => {
+            let (head, body) = reply.split_at(at);
+            match serde_json::from_str::<serde_json::Value>(body) {
+                Ok(mut json) => {
+                    if let Some(object) = json.as_object_mut() {
+                        object.insert("v".to_owned(), serde_json::json!(v));
+                    }
+                    format!("{head}{json}")
+                }
+                Err(_) => reply.to_owned(),
+            }
+        }
+        None => reply.to_owned(),
+    }
+}
+
 fn with_unchanged(
     reply: &str,
     still: &[serde_json::Value],
@@ -264,16 +287,30 @@ impl NewEraMcp {
         let elevs = asked_elevs(&p.items);
         if Dry::on(p.dry.as_ref()) {
             let doc = self.document.read();
-            let before = doc.home().clone();
-            let (items, rename) = (p.items, p.rename);
+            // A dry run answers for the variant `v` names, as the real write
+            // would, but read-only: the active tab is left where it is.
+            let target = match p.v {
+                Some(v) if v != doc.active_variant() => {
+                    let variant = doc
+                        .variants()
+                        .nth(v)
+                        .ok_or(newera_core::CoreError::NoSuchVariant(v))
+                        .map_err(core)?;
+                    Some(newera_core::Document::new(variant.home().clone()))
+                }
+                _ => None,
+            };
+            let base: &newera_core::Document = target.as_ref().unwrap_or(&*doc);
+            let before = base.home().clone();
+            let (items, rename, v) = (p.items, p.rename, p.v);
             let mut scratch = newera_core::Document::new(before.clone());
             apply(&mut scratch, items.clone(), rename.as_ref())?;
             let still = unchanged(&before, scratch.home(), &asked);
             let snapped = overridden(scratch.home(), &elevs);
-            let answer = reply::preview_with(&doc, Dry::brief(p.dry.as_ref()), move |scratch| {
+            let answer = reply::preview_with(base, Dry::brief(p.dry.as_ref()), move |scratch| {
                 apply(scratch, items, rename.as_ref()).map(|_| ())
             })?;
-            return Ok(with_unchanged(&answer, &still, &snapped));
+            return Ok(with_variant(&with_unchanged(&answer, &still, &snapped), v));
         }
         let mut doc = self.document.write();
         on_variant(&mut doc, p.v)?;
@@ -557,6 +594,63 @@ mod tests {
             serde_json::from_str(&reply[reply.find('{').expect("a diff")..]).unwrap();
         assert_eq!(diff["changed"][0]["id"], "f6", "{reply}");
         assert_eq!(diff["changed"][0]["from"]["wdh"][1], 60.0, "{reply}");
+    }
+    #[test]
+    fn a_dry_write_answers_for_the_variant_it_names() {
+        let s = server();
+        s.create(Parameters(
+            serde_json::from_str(
+                r#"{"walls":[{"pts":[[0,0],[500,0],[500,400],[0,400]],"closed":true}]}"#,
+            )
+            .unwrap(),
+        ))
+        .unwrap();
+        s.place(Parameters(
+            serde_json::from_str(
+                r#"{"items":[{"cat":"base-cabinet","at":[250,200],"w":100,"d":60,"h":90}]}"#,
+            )
+            .unwrap(),
+        ))
+        .unwrap();
+        let id = s.document.read().home().furniture[0].id.to_string();
+        // Variant 1 starts as a copy; there the cabinet becomes 80 deep.
+        let _ = s.document.write().add_variant(None, true);
+        s.update(Parameters(UpdateParams {
+            items: serde_json::from_str(&format!(r#"[{{"id":"{id}","d":80}}]"#)).unwrap(),
+            rename: None,
+            v: None,
+            dry: None,
+        }))
+        .unwrap();
+        assert_eq!(s.document.read().active_variant(), 1);
+        let rev = s.document.read().revision();
+
+        // Asked about variant 0, where it is still 60 deep: a change, not `unchanged`.
+        let dry: serde_json::Value = serde_json::from_str(
+            &s.update(Parameters(UpdateParams {
+                items: serde_json::from_str(&format!(r#"[{{"id":"{id}","d":80}}]"#)).unwrap(),
+                rename: None,
+                v: Some(0),
+                dry: Some(Dry::All(true)),
+            }))
+            .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(dry["v"], 0, "{dry}");
+        assert_eq!(dry["changed"][0]["id"], id.as_str(), "{dry}");
+        assert!(dry.get("unchanged").is_none(), "{dry}");
+        let doc = s.document.read();
+        assert_eq!(doc.active_variant(), 1, "a dry run switches nothing");
+        assert_eq!(doc.revision(), rev, "a dry run writes nothing");
+        drop(doc);
+
+        let bad = s.update(Parameters(UpdateParams {
+            items: serde_json::from_str(&format!(r#"[{{"id":"{id}","d":80}}]"#)).unwrap(),
+            rename: None,
+            v: Some(9),
+            dry: Some(Dry::All(true)),
+        }));
+        assert!(bad.is_err());
     }
     #[test]
     fn a_door_nudged_along_its_wall_keeps_the_side_it_opens_to() {
