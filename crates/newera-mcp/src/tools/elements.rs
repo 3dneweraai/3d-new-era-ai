@@ -54,6 +54,8 @@ pub(crate) struct DeleteParams {
     ids: Vec<String>,
     /// Also delete the labels left pointing at the deleted pieces.
     labels: Option<bool>,
+    /// `variants` index, 0-based (not a revision); made active.
+    v: Option<usize>,
 }
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct MoveParams {
@@ -70,6 +72,8 @@ pub(crate) struct MoveParams {
     to: Option<newera_core::Point2>,
     /// Drag endpoints of walls joined to moved walls (default true).
     joined: Option<bool>,
+    /// `variants` index, 0-based (not a revision); made active.
+    v: Option<usize>,
     /// Try it without applying; see `update`.
     dry: Option<Dry>,
 }
@@ -338,6 +342,7 @@ impl NewEraMcp {
     ) -> Result<String, ErrorData> {
         let ids = edit::parse_ids(&p.ids).map_err(invalid)?;
         let mut doc = self.document.write();
+        on_variant(&mut doc, p.v)?;
         let home = doc.home();
         let gone: Vec<&newera_core::Furniture> = ids
             .iter()
@@ -397,6 +402,8 @@ impl NewEraMcp {
         Parameters(p): Parameters<MoveParams>,
     ) -> Result<String, ErrorData> {
         let ids = edit::parse_ids(&p.ids).map_err(invalid)?;
+        // The version first: `to` and a dry run read the one the write lands on.
+        on_variant(&mut self.document.write(), p.v)?;
         let joined = p.joined.unwrap_or(true);
         let (dx, dy) = match p.to {
             None => (p.dx, p.dy),
@@ -425,6 +432,7 @@ impl NewEraMcp {
             });
         }
         let mut doc = self.document.write();
+        on_variant(&mut doc, p.v)?;
         let before = doc.home().clone();
         ops::translate(&mut doc, &ids, dx, dy, joined).map_err(core)?;
         Ok(applied(&doc, &before))
@@ -474,6 +482,37 @@ mod tests {
     use crate::tools::furniture::PlaceParams;
     use crate::tools::read::GetHomeParams;
     use crate::tools::server;
+
+    #[test]
+    fn delete_and_move_land_on_the_version_they_name() {
+        let s = server();
+        s.document.write().add_variant(None, false);
+        s.document.write().switch_variant(1).unwrap();
+        let reply = s
+            .create(Parameters(
+                serde_json::from_str(r#"{"walls":[{"pts":[[0,0],[100,0]]}]}"#).unwrap(),
+            ))
+            .unwrap();
+        let id = reply.rsplit("ids=").next().unwrap().trim().to_owned();
+        // Someone switches back to the first tab meanwhile.
+        s.document.write().switch_variant(0).unwrap();
+        let reply = s
+            .move_elements(Parameters(
+                serde_json::from_value(serde_json::json!({"ids":[id],"dx":10,"v":1})).unwrap(),
+            ))
+            .unwrap();
+        assert!(reply.contains(" v=1"), "{reply}");
+        s.document.write().switch_variant(0).unwrap();
+        let reply = s
+            .delete(Parameters(
+                serde_json::from_value(serde_json::json!({"ids":[id],"v":1})).unwrap(),
+            ))
+            .unwrap();
+        assert!(reply.contains(" v=1"), "{reply}");
+        let doc = s.document.read();
+        assert_eq!(doc.active_variant(), 1);
+        assert!(doc.home().walls.is_empty());
+    }
 
     #[test]
     fn move_takes_a_place_as_well_as_a_shift() {

@@ -22,6 +22,10 @@
         "prune": {
           "description": "Drop every acceptance whose finding is gone — the `orphaned` the reviews list — from all of them at once",
           "type": "boolean"
+        },
+        "v": {
+          "description": "`variants` index, 0-based (not a revision); made active",
+          "type": "integer"
         }
       },
       "type": "object"
@@ -1119,6 +1123,10 @@
         "labels": {
           "description": "Also delete the labels left pointing at the deleted pieces",
           "type": "boolean"
+        },
+        "v": {
+          "description": "`variants` index, 0-based (not a revision); made active",
+          "type": "integer"
         }
       },
       "required": [
@@ -1906,6 +1914,10 @@
         "label": {
           "description": "For `checkpoint` and `revert`: the checkpoint's name",
           "type": "string"
+        },
+        "v": {
+          "description": "`variants` index, 0-based (not a revision); made active",
+          "type": "integer"
         }
       },
       "required": [
@@ -2159,6 +2171,10 @@
         "reference": {
           "description": "Mark the storey as a reference layer: a traced plan, a scan, an earlier version. Its content is drawing, not building, so layout checks and ergonomics leave it alone even when it sits at the same elevation as the storey being designed",
           "type": "boolean"
+        },
+        "v": {
+          "description": "`variants` index, 0-based (not a revision); made active",
+          "type": "integer"
         }
       },
       "type": "object"
@@ -4304,6 +4320,10 @@
         "to": {
           "$ref": "#/$defs/Point2",
           "description": "Instead of dx/dy: where the first id goes, [x,y] as reads give it (a piece's or a label's center); the others keep their offsets"
+        },
+        "v": {
+          "description": "`variants` index, 0-based (not a revision); made active",
+          "type": "integer"
         }
       },
       "required": [

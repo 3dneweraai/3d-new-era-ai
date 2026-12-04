@@ -115,6 +115,8 @@ pub(crate) struct HistorySchema {
     action: String,
     /// For `checkpoint` and `revert`: the checkpoint's name.
     label: Option<String>,
+    /// `variants` index, 0-based (not a revision); made active.
+    v: Option<usize>,
 }
 fn with_extension(path: PathBuf) -> PathBuf {
     if path.extension().is_some() {
@@ -445,6 +447,14 @@ impl NewEraMcp {
             &["undo", "redo", "checkpoint", "revert"],
             None,
         )?;
+        let v = match args.remove("v") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(v) => Some(
+                serde_json::from_value::<usize>(v)
+                    .map_err(|e| super::reply::invalid(format!("`v`: {e}")))?,
+            ),
+        };
+        super::reply::on_variant(&mut self.document.write(), v)?;
         match action.as_str() {
             "undo" => self.undo(),
             "redo" => self.redo(),
