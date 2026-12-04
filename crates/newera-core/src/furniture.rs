@@ -968,6 +968,24 @@ impl Furniture {
         self.opening.is_some()
     }
 
+    /// A pane of glass standing in the room: a shower screen, a glass
+    /// railing, a glass partition. It is a centimeter or two thick and drawn
+    /// see-through, and it is still there: a tape measure and an elbow stop
+    /// at it. How transparent it is drawn says nothing about that.
+    pub fn is_glass_panel(&self) -> bool {
+        let glass = matches!(self.catalog.as_str(), "shower-glass" | "glass-railing") || {
+            let name = crate::annotations::fold(&self.name);
+            name.contains("vidro") || name.contains("glass")
+        };
+        glass
+            && !self.is_opening()
+            && self.discipline.is_none()
+            && self.light.is_none()
+            && self.width.min(self.depth) <= 3.0
+            && self.width.max(self.depth) >= 20.0
+            && self.height >= 60.0
+    }
+
     pub fn contains(&self, p: Point2) -> bool {
         let (x, y) = self.to_local(p);
         x.abs() <= self.width / 2.0 && y.abs() <= self.depth / 2.0

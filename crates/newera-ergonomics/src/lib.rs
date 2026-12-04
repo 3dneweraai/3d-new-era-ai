@@ -4896,6 +4896,107 @@ mod tests {
     }
 
     #[test]
+    fn a_piece_in_the_next_room_takes_no_room_in_front_of_a_wardrobe() {
+        let mut home = Home::default();
+        square(&mut home, "Quarto", 400.0, 400.0);
+        // The games room past the wall at y = 400 (15 cm, face at 392.5).
+        home.rooms.push(Room::new(
+            RoomId(11),
+            "Sala de jogos",
+            [(7.5, 407.5), (392.5, 407.5), (392.5, 700.0), (7.5, 700.0)]
+                .iter()
+                .map(|p| Point2::new(p.0, p.1))
+                .collect(),
+        ));
+        // A wardrobe with 61 cm in front of it, up to the wall.
+        home.furniture.push(piece(
+            20,
+            "wardrobe",
+            (200.0, 301.5),
+            (120.0, 60.0, 220.0),
+            0.0,
+        ));
+        // A TV hung on the other face of that wall for the games room, its
+        // box drawn from the wall's middle: 1 cm or two of it shows on this
+        // side, 58 cm from the wardrobe.
+        let mut tv = piece(30, "tv", (200.0, 400.0), (100.0, 21.0, 60.0), 180.0);
+        tv.name = "TV 50".into();
+        tv.elevation = 95.0;
+        home.furniture.push(tv);
+        let front = |home: &Home| {
+            review(home, &Profile::default())
+                .findings
+                .into_iter()
+                .find(|f| f.key == "clearance:f20:front")
+        };
+        assert!(front(&home).is_none(), "{:#?}", front(&home));
+        // A bookcase on this side of the wall still stands in the way.
+        home.furniture.push(piece(
+            31,
+            "bookcase",
+            (200.0, 360.0),
+            (80.0, 30.0, 180.0),
+            0.0,
+        ));
+        let blocked = front(&home).expect("the bookcase is in the way");
+        assert!(
+            !blocked.message.contains("TV 50"),
+            "{}",
+            blocked.message.as_str()
+        );
+    }
+
+    #[test]
+    fn a_glass_screen_is_in_the_way_and_is_no_shower_to_enter() {
+        let mut home = Home::default();
+        square(&mut home, "Banheiro", 300.0, 300.0);
+        // A toilet, its front at y = 77, and 14 cm past it a fixed screen of
+        // 1 cm glass drawn almost clear, with a basin past the screen.
+        home.furniture
+            .push(piece(20, "toilet", (100.0, 45.5), (40.0, 63.0, 40.0), 0.0));
+        let glass = |id: u64, name: &str, at: (f64, f64), width: f64| {
+            let mut pane = piece(id, "shower-glass", at, (width, 1.0, 200.0), 0.0);
+            pane.name = name.into();
+            pane.opacity = Some(0.22);
+            pane
+        };
+        home.furniture
+            .push(glass(24, "Fixed splash screen", (100.0, 91.5), 60.6));
+        home.furniture.push(piece(
+            21,
+            "basin-cabinet",
+            (100.0, 140.0),
+            (44.0, 35.0, 85.0),
+            0.0,
+        ));
+        // A real shower, open toward -y, its glass door across its front.
+        home.furniture.push(piece(
+            22,
+            "shower",
+            (220.0, 230.0),
+            (90.0, 90.0, 200.0),
+            180.0,
+        ));
+        home.furniture
+            .push(glass(25, "Porta do box", (220.0, 183.5), 90.0));
+        let report = review(&home, &Profile::default());
+        let keys: Vec<&str> = report.findings.iter().map(|f| f.key.as_str()).collect();
+        // The glass takes the room in front of the toilet, seen through or not.
+        assert!(keys.contains(&"clearance:f20:front"), "{keys:?}");
+        // The screen is not a shower to walk into, and the shower is
+        // entered past its own door.
+        assert!(!keys.contains(&"clearance:f24:front"), "{keys:?}");
+        assert!(!keys.contains(&"clearance:f22:front"), "{keys:?}");
+        // A glass railing 25 cm out from that door closes nothing of the
+        // shower: it takes the room to step out.
+        home.furniture
+            .push(glass(26, "Guarda-corpo", (220.0, 159.5), 90.0));
+        let report = review(&home, &Profile::default());
+        let keys: Vec<&str> = report.findings.iter().map(|f| f.key.as_str()).collect();
+        assert!(keys.contains(&"clearance:f22:front"), "{keys:?}");
+    }
+
+    #[test]
     fn a_finding_is_said_in_english_and_accepted_in_portuguese() {
         use newera_core::vocabulary::Language::English;
         let mut home = Home::default();

@@ -18,6 +18,7 @@ web/demo.newera [Versão 1] / casal
   coe-municipal:r19:ralo-piso-codigo-sanitario
   coe-municipal:r20:janelas-somam-para-piso
   coe-municipal:r23:janelas-somam-para-piso
+  coe-municipal:r23:ralo-piso-codigo-sanitario
   nbr13103:r14:aparelho-janela-fecha-ventilacao
   nbr15575g:f155:livres-frente-circulacao-diante
   nbr15575g:f44:livres-frente-sentar-levantar
@@ -34,6 +35,7 @@ web/demo.newera [Versão 1] / casal
   nbr15575g:f96:livres-frente-circulacao-diante
   nbr15575g:f97:livres-frente-vaso-minimo
   nbr15575g:r18:falta-fogao-cooktop-geladeira
+  nbr15575g:r23:falta-banheira-para-testar
   nbr16264:r14:pontos-norma-cabeamento-residencial
   nbr16264:r14:pontos-rede-norma-cabeamento
   nbr16264:r15:pontos-norma-cabeamento-residencial
@@ -113,7 +115,6 @@ web/demo.newera [Versão 1] / casal
   nbr5410:r21:tomadas-geral-norma-pede
   nbr5410:r22:tomadas-geral-norma-pede
   nbr5410:r23:tomadas-geral-norma-pede
-  nbr5626:(banho):ponto-agua-fria-chuveiro
   nbr5626:(banho):ponto-agua-fria-lavatorio
   nbr5626:(banho):ponto-agua-fria-vaso
   nbr5626:(copa):ponto-agua-fria-chuveiro
@@ -130,7 +131,6 @@ web/demo.newera [Versão 1] / casal
   nbr8160:(cozinha):ponto-esgoto-proprio-lava
   nbr8160:cozinha:caixa-gordura-numa-casa
   nbr8160:r18:ralo-area-pede-ralo
-  nbr8160:r23:ralo-area-pede-ralo
   nkba:r14:triangulo-geladeira-fogao-lado
 web/demo.newera [Versão 1] / cadeirante
   -:f79:livres-frente-abrir-gavetas
@@ -152,12 +152,14 @@ web/demo.newera [Versão 1] / cadeirante
   coe-municipal:r19:ralo-piso-codigo-sanitario
   coe-municipal:r20:janelas-somam-para-piso
   coe-municipal:r23:janelas-somam-para-piso
+  coe-municipal:r23:ralo-piso-codigo-sanitario
   nbr13103:r14:aparelho-janela-fecha-ventilacao
   nbr15575g:f44:livres-frente-sentar-levantar
   nbr15575g:f45:livres-frente-sentar-levantar
   nbr15575g:f55:livres-direita-passar-atras
   nbr15575g:f78:livres-frente-sentar-levantar
   nbr15575g:r18:falta-fogao-cooktop-geladeira
+  nbr15575g:r23:falta-banheira-para-testar
   nbr16264:r14:pontos-norma-cabeamento-residencial
   nbr16264:r14:pontos-rede-norma-cabeamento
   nbr16264:r15:pontos-norma-cabeamento-residencial
@@ -237,7 +239,6 @@ web/demo.newera [Versão 1] / cadeirante
   nbr5410:r21:tomadas-geral-norma-pede
   nbr5410:r22:tomadas-geral-norma-pede
   nbr5410:r23:tomadas-geral-norma-pede
-  nbr5626:(banho):ponto-agua-fria-chuveiro
   nbr5626:(banho):ponto-agua-fria-lavatorio
   nbr5626:(banho):ponto-agua-fria-vaso
   nbr5626:(copa):ponto-agua-fria-chuveiro
@@ -254,7 +255,6 @@ web/demo.newera [Versão 1] / cadeirante
   nbr8160:(cozinha):ponto-esgoto-proprio-lava
   nbr8160:cozinha:caixa-gordura-numa-casa
   nbr8160:r18:ralo-area-pede-ralo
-  nbr8160:r23:ralo-area-pede-ralo
   nbr9050:f155:livres-frente-giro-cadeira
   nbr9050:f37:livre-cerca-cadeira-rodas
   nbr9050:f38:livre-cerca-cadeira-rodas
@@ -307,6 +307,7 @@ web/demo.newera [Versão 1] / família
   coe-municipal:r19:ralo-piso-codigo-sanitario
   coe-municipal:r20:janelas-somam-para-piso
   coe-municipal:r23:janelas-somam-para-piso
+  coe-municipal:r23:ralo-piso-codigo-sanitario
   nbr13103:r14:aparelho-janela-fecha-ventilacao
   nbr15575g:f155:livres-frente-circulacao-diante
   nbr15575g:f44:livres-frente-sentar-levantar
@@ -323,6 +324,7 @@ web/demo.newera [Versão 1] / família
   nbr15575g:f96:livres-frente-circulacao-diante
   nbr15575g:f97:livres-frente-vaso-minimo
   nbr15575g:r18:falta-fogao-cooktop-geladeira
+  nbr15575g:r23:falta-banheira-para-testar
   nbr16264:r14:pontos-norma-cabeamento-residencial
   nbr16264:r14:pontos-rede-norma-cabeamento
   nbr16264:r15:pontos-norma-cabeamento-residencial
@@ -402,7 +404,6 @@ web/demo.newera [Versão 1] / família
   nbr5410:r21:tomadas-geral-norma-pede
   nbr5410:r22:tomadas-geral-norma-pede
   nbr5410:r23:tomadas-geral-norma-pede
-  nbr5626:(banho):ponto-agua-fria-chuveiro
   nbr5626:(banho):ponto-agua-fria-lavatorio
   nbr5626:(banho):ponto-agua-fria-vaso
   nbr5626:(copa):ponto-agua-fria-chuveiro
@@ -419,7 +420,6 @@ web/demo.newera [Versão 1] / família
   nbr8160:(cozinha):ponto-esgoto-proprio-lava
   nbr8160:cozinha:caixa-gordura-numa-casa
   nbr8160:r18:ralo-area-pede-ralo
-  nbr8160:r23:ralo-area-pede-ralo
   nbr9050:f37:livre-cerca-cadeira-rodas
   nbr9050:f38:livre-cerca-cadeira-rodas
   nbr9050:f39:livre-cerca-cadeira-rodas
@@ -437,7 +437,9 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   coe-municipal:r14:codigo-obras-informado-circulo
   coe-municipal:r14:ralo-piso-codigo-sanitario
   coe-municipal:r19:ralo-piso-codigo-sanitario
+  coe-municipal:r23:ralo-piso-codigo-sanitario
   nbr13103:r14:aparelho-janela-fecha-ventilacao
+  nbr15575g:r23:falta-banheira-para-testar
   nbr16264:r14:pontos-norma-cabeamento-residencial
   nbr16264:r14:pontos-rede-norma-cabeamento
   nbr16264:r15:pontos-norma-cabeamento-residencial
@@ -474,7 +476,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   nbr5626:social):ponto-agua-fria-chuveiro
   nbr5626:social):ponto-agua-fria-lavatorio
   nbr5626:social):ponto-agua-fria-vaso
-  nbr5626:suite):ponto-agua-fria-chuveiro
   nbr5626:suite):ponto-agua-fria-lavatorio
   nbr5626:suite):ponto-agua-fria-vaso
   nbr8160:(cozinha):ponto-esgoto-proprio-cozinha
@@ -483,7 +484,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / casal
   nbr8160:(lavanderia):ponto-esgoto-ralo-sifonado
   nbr8160:cozinha:caixa-gordura-numa-casa
   nbr8160:r18:ralo-area-pede-ralo
-  nbr8160:r23:ralo-area-pede-ralo
   nbr8160:social):ponto-esgoto-proprio-vaso
   nbr8160:social):ponto-esgoto-ralo-sifonado
   nbr8160:suite):ponto-esgoto-proprio-vaso
@@ -496,7 +496,9 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   coe-municipal:r14:codigo-obras-informado-circulo
   coe-municipal:r14:ralo-piso-codigo-sanitario
   coe-municipal:r19:ralo-piso-codigo-sanitario
+  coe-municipal:r23:ralo-piso-codigo-sanitario
   nbr13103:r14:aparelho-janela-fecha-ventilacao
+  nbr15575g:r23:falta-banheira-para-testar
   nbr16264:r14:pontos-norma-cabeamento-residencial
   nbr16264:r14:pontos-rede-norma-cabeamento
   nbr16264:r15:pontos-norma-cabeamento-residencial
@@ -533,7 +535,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   nbr5626:social):ponto-agua-fria-chuveiro
   nbr5626:social):ponto-agua-fria-lavatorio
   nbr5626:social):ponto-agua-fria-vaso
-  nbr5626:suite):ponto-agua-fria-chuveiro
   nbr5626:suite):ponto-agua-fria-lavatorio
   nbr5626:suite):ponto-agua-fria-vaso
   nbr8160:(cozinha):ponto-esgoto-proprio-cozinha
@@ -542,7 +543,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / cadeirante
   nbr8160:(lavanderia):ponto-esgoto-ralo-sifonado
   nbr8160:cozinha:caixa-gordura-numa-casa
   nbr8160:r18:ralo-area-pede-ralo
-  nbr8160:r23:ralo-area-pede-ralo
   nbr8160:social):ponto-esgoto-proprio-vaso
   nbr8160:social):ponto-esgoto-ralo-sifonado
   nbr8160:suite):ponto-esgoto-proprio-vaso
@@ -578,8 +578,10 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   coe-municipal:r14:codigo-obras-informado-circulo
   coe-municipal:r14:ralo-piso-codigo-sanitario
   coe-municipal:r19:ralo-piso-codigo-sanitario
+  coe-municipal:r23:ralo-piso-codigo-sanitario
   ibge-adensamento:casa:moradores-dormitorio-acima-adensamento
   nbr13103:r14:aparelho-janela-fecha-ventilacao
+  nbr15575g:r23:falta-banheira-para-testar
   nbr16264:r14:pontos-norma-cabeamento-residencial
   nbr16264:r14:pontos-rede-norma-cabeamento
   nbr16264:r15:pontos-norma-cabeamento-residencial
@@ -616,7 +618,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   nbr5626:social):ponto-agua-fria-chuveiro
   nbr5626:social):ponto-agua-fria-lavatorio
   nbr5626:social):ponto-agua-fria-vaso
-  nbr5626:suite):ponto-agua-fria-chuveiro
   nbr5626:suite):ponto-agua-fria-lavatorio
   nbr5626:suite):ponto-agua-fria-vaso
   nbr8160:(cozinha):ponto-esgoto-proprio-cozinha
@@ -625,7 +626,6 @@ docs/projects/upper-west-side-reviewed.newera [Versão 1] / família
   nbr8160:(lavanderia):ponto-esgoto-ralo-sifonado
   nbr8160:cozinha:caixa-gordura-numa-casa
   nbr8160:r18:ralo-area-pede-ralo
-  nbr8160:r23:ralo-area-pede-ralo
   nbr8160:social):ponto-esgoto-proprio-vaso
   nbr8160:social):ponto-esgoto-ralo-sifonado
   nbr8160:suite):ponto-esgoto-proprio-vaso

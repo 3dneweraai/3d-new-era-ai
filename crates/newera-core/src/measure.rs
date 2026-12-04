@@ -20,7 +20,8 @@ use crate::geometry::Point2;
 use crate::home::Home;
 use crate::ids::{ElementId, FurnitureId, WallId};
 
-/// Pieces this thin (rugs, mats, glass panes seen edge on) never block.
+/// Pieces this thin (rugs, mats) never block, unless they are glass
+/// standing up: see [`Furniture::is_glass_panel`].
 const FLAT: f64 = 2.0;
 /// How far a measurement looks before giving up, cm.
 pub const MAX_REACH: f64 = 2000.0;
@@ -483,12 +484,13 @@ impl Obstacle {
 }
 
 /// Whether a piece is worth measuring against: not an opening, not a rug,
-/// not a part built into its host.
+/// not a part built into its host. A glass panel is as thin as a rug and
+/// blocks all the same: it stands up.
 fn blocks(piece: &Furniture) -> bool {
     piece.visible
         && !piece.is_opening()
         && piece.height > FLAT
-        && piece.width.min(piece.depth) > FLAT
+        && (piece.width.min(piece.depth) > FLAT || piece.is_glass_panel())
         && piece.discipline.is_none()
         && !piece.properties.contains_key("joinery:embedded")
 }
@@ -1303,6 +1305,46 @@ mod tests {
         );
         assert!((c.cm - 5.0).abs() < 0.5, "{c:?}");
         assert!(matches!(c.against, Some(Solid::Wall(_))), "{c:?}");
+    }
+
+    #[test]
+    fn a_glass_screen_stops_a_probe_however_clear_it_is_drawn() {
+        let mut home = Home::default();
+        room(&mut home, 400.0, 300.0);
+        // A toilet against the wall, its front at y = 80, and 14 cm past it
+        // a fixed screen of 1 cm glass drawn almost clear.
+        home.furniture
+            .push(piece(59, (200.0, 50.0), (40.0, 60.0, 40.0), 0.0));
+        let mut screen = piece(61, (200.0, 94.5), (60.0, 1.0, 200.0), 0.0);
+        screen.catalog = "shower-glass".into();
+        screen.name = "Fixed splash screen".into();
+        screen.opacity = Some(0.22);
+        home.furniture.push(screen);
+        // A bath mat in between is still walked over.
+        home.furniture
+            .push(piece(62, (200.0, 86.0), (50.0, 8.0, 1.0), 0.0));
+        let toilet = home.piece(FurnitureId(59)).unwrap();
+        let c = clearance(
+            &home,
+            toilet,
+            Dir {
+                axis: Axis::Y,
+                sign: 1.0,
+            },
+            MAX_REACH,
+        );
+        assert!((c.cm - 14.0).abs() < 0.5, "{c:?}");
+        assert_eq!(c.against, Some(Solid::Piece(FurnitureId(61))), "{c:?}");
+        // Along the floor too: the probe meets the glass, not the far wall.
+        let spans = free_span(&home, Axis::Y, 200.0, Some((80.0, 300.0)), (0.0, 100.0));
+        assert_eq!(
+            spans
+                .iter()
+                .find(|s| !s.is_free())
+                .and_then(|s| s.what.clone()),
+            Some(Solid::Piece(FurnitureId(61))),
+            "{spans:#?}"
+        );
     }
 
     #[test]

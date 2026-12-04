@@ -2,8 +2,16 @@
 //! rooms sorted into how they are used, and a way to measure the free
 //! floor beside a piece.
 
-use geo::{Area, BooleanOps, Contains, Coord, LineString, Polygon, Translate};
+use geo::{
+    Area, BooleanOps, Contains, Coord, Distance, Euclidean, Intersects, LineString, Polygon,
+    Translate,
+};
 use newera_core::{Furniture, FurnitureId, Home, Point2, Room};
+
+/// How much of a wall, cm, a line has to go through to be on its other
+/// side: the thinnest partition is thicker, a piece pushed into a wall's
+/// face is not that deep in it.
+const THROUGH_WALL: f64 = 3.0;
 
 /// What a piece is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,6 +167,10 @@ fn classify(piece: &Furniture, params: Option<&serde_json::Value>) -> Use {
         };
     }
     match piece.catalog.as_str() {
+        // A glass screen or railing closes something off; nobody uses it,
+        // and a shower screen is not the shower: whoever walks in goes past
+        // its open side, not through it.
+        _ if piece.is_glass_panel() => Use::Other,
         "bed-double" | "bed-queen" | "bed-king" => Use::Bed(2),
         "bed-single" => Use::Bed(1),
         "crib" => Use::Crib,
@@ -186,7 +198,7 @@ fn classify(piece: &Furniture, params: Option<&serde_json::Value>) -> Use {
         "kitchen-island" => Use::Island,
         "toilet" => Use::Toilet,
         "basin-cabinet" => Use::Basin,
-        "shower" | "shower-glass" => Use::Shower,
+        "shower" => Use::Shower,
         "bathtub" => Use::Bathtub,
         "washer" | "dryer" => Use::Washer,
         "laundry-sink" => Use::LaundrySink,
@@ -765,6 +777,13 @@ impl<'a> Scene<'a> {
         let mut tight: Vec<(f64, f64)> = Vec::new();
         let mut measure = |shape: &Polygon<f64>, who: Option<usize>| {
             for poly in shape.intersection(&band) {
+                // A piece past a wall is in the next room: the wall answers
+                // for this side, and a TV hung on its other face does not.
+                if let Some(j) = who
+                    && self.behind_wall(piece, side, &poly, self.units[j].piece.position)
+                {
+                    continue;
+                }
                 let (mut near, mut from, mut to) = (f64::MAX, f64::MAX, f64::MIN);
                 for c in poly.exterior().coords() {
                     let (x, y) = piece.to_local(Point2::new(c.x, c.y));
@@ -791,8 +810,14 @@ impl<'a> Scene<'a> {
         }
         for (j, other) in self.units.iter().enumerate() {
             let (lo, hi) = other.piece.height_range();
+            // Glass is thin and seen through, and shoulders and elbows stop
+            // at it all the same. Only the shower or the bath it closes, the
+            // one it stands against, is entered past it.
+            let closes = matches!(self.units[i].what, Use::Shower | Use::Bathtub)
+                && Euclidean.distance(&self.footprints[j], &self.footprints[i]) <= 5.0;
+            let pane = other.piece.is_glass_panel() && !closes;
             if j == i
-                || self.thin(j)
+                || (self.thin(j) && !pane)
                 || self.embedded(j)
                 || other.what.movable()
                 || matches!(other.what, Use::Switch | Use::Outlet)
@@ -825,6 +850,77 @@ impl<'a> Scene<'a> {
             }
         }
         (free, blocker, length)
+    }
+
+    /// Whether a neighbour centered at `center`, of which `poly` is what
+    /// reaches beside `side` of `piece`, stands past a wall: the way from
+    /// that side to it goes through one. A TV hung on the far face of the
+    /// wall, its box drawn into it, pokes a centimeter or two out on this
+    /// side; it is still in the other room.
+    fn behind_wall(
+        &self,
+        piece: &Furniture,
+        side: Side,
+        poly: &Polygon<f64>,
+        center: Point2,
+    ) -> bool {
+        let (hw, hd) = (piece.width / 2.0, piece.depth / 2.0);
+        let off = |(x, y): (f64, f64)| match side {
+            Side::Front => y - hd,
+            Side::Left => -hw - x,
+            Side::Right => x - hw,
+        };
+        // From the side, straight across from the nearest point.
+        let Some((x, y)) = poly
+            .exterior()
+            .coords()
+            .map(|c| piece.to_local(Point2::new(c.x, c.y)))
+            .min_by(|a, b| off(*a).total_cmp(&off(*b)))
+        else {
+            return false;
+        };
+        let from = match side {
+            Side::Front => (x, hd),
+            Side::Left => (-hw, y),
+            Side::Right => (hw, y),
+        };
+        self.through_wall(piece.to_plan(from), center)
+    }
+
+    /// Whether the straight line from `a` to `b` goes through a wall. A
+    /// line that grazes a wall's face, or ends a centimeter or two into it,
+    /// does not; nor does one that starts inside a wall, from a piece set
+    /// into it.
+    fn through_wall(&self, a: Point2, b: Point2) -> bool {
+        let length = (b.x - a.x).hypot(b.y - a.y);
+        if length < THROUGH_WALL {
+            return false;
+        }
+        let line = geo::Line::new(Coord { x: a.x, y: a.y }, Coord { x: b.x, y: b.y });
+        let walls: Vec<&Polygon<f64>> = self
+            .walls
+            .iter()
+            .filter(|wall| wall.intersects(&line))
+            .collect();
+        if walls.is_empty() {
+            return false;
+        }
+        // Centimeter by centimeter, how much of the line is inside a wall
+        // once it has been out on the floor.
+        let (mut inside, mut out, mut t) = (0.0, false, 0.5);
+        while t < length {
+            let k = t / length;
+            let p = geo::Point::new(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k);
+            if walls.iter().any(|wall| wall.contains(&p)) {
+                if out {
+                    inside += 1.0;
+                }
+            } else {
+                out = true;
+            }
+            t += 1.0;
+        }
+        inside >= THROUGH_WALL
     }
 
     /// Whether a unit stands in the way of people and other pieces.
