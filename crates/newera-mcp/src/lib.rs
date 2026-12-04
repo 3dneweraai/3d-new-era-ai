@@ -12,6 +12,8 @@ mod edit;
 mod hints;
 pub mod output;
 mod schema;
+#[cfg(not(target_arch = "wasm32"))]
+mod sessions;
 pub mod surface;
 #[cfg(test)]
 mod surface_rules;
@@ -62,6 +64,10 @@ mod transports {
         let mut config = StreamableHttpServerConfig::default();
         config.allowed_hosts = allowed_hosts;
         config.cancellation_token = shutdown;
+        // A client's session survives the editor closing and opening again.
+        config.session_store = Some(Arc::new(crate::sessions::FileSessions::new(
+            newera_core::cache_dir().join("mcp-sessions"),
+        )));
         StreamableHttpService::new(
             move || Ok(NewEraMcp::new(document.clone())),
             Arc::new(LocalSessionManager::default()),

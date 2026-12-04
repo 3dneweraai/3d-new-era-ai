@@ -746,15 +746,17 @@ enum Goes {
 /// the app can fix. Among the libraries kept, some errors are not faults
 /// either and stay breadcrumbs: the clipboard logs as an error a paste that
 /// finds nothing it can read (an empty clipboard, an image where text was
-/// asked); the MCP server, a client that hung up before its answer was sent;
+/// asked); the MCP server, a client that hung up before its answer was sent
+/// or while its session's worker was still talking to it;
 /// wgpu, a Vulkan driver that fails to start, after which it tries the next
 /// backend.
 #[cfg(not(target_arch = "wasm32"))]
 fn filter(level: tracing::Level, target: &str) -> Goes {
     const FAULTS: [&str; 6] = ["newera", "eframe", "egui_wgpu", "wgpu", "naga", "rmcp"];
-    const NOT_FAULTS: [&str; 3] = [
+    const NOT_FAULTS: [&str; 4] = [
         "egui_winit::clipboard",
         "rmcp::service",
+        "rmcp::transport::worker",
         "wgpu_hal::vulkan::instance",
     ];
     let module = |prefix: &&str| {
@@ -932,6 +934,11 @@ mod tests {
         assert_eq!(
             filter(Level::ERROR, "wgpu_hal::vulkan::instance"),
             Goes::Breadcrumb
+        );
+        assert_eq!(
+            filter(Level::ERROR, "rmcp::transport::worker"),
+            Goes::Breadcrumb,
+            "a client that hung up (#229)"
         );
         assert_eq!(filter(Level::ERROR, "rmcp::transport"), Goes::Report);
         assert_eq!(filter(Level::ERROR, "eframe::native::run"), Goes::Report);
