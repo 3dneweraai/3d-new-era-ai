@@ -250,7 +250,10 @@ mod desktop {
                     let path = entry.unwrap().path();
                     if path.is_dir() {
                         stack.push(path);
-                    } else if path.extension().is_some_and(|e| e == "rs") {
+                    } else if path.extension().is_some_and(|e| e == "rs")
+                        // Runs only with no window open: see its header.
+                        && !path.ends_with("no_window.rs")
+                    {
                         let text = std::fs::read_to_string(&path).unwrap();
                         let needle = concat!("rfd::", "FileDialog");
                         if text.contains(needle) || text.contains(concat!("rfd::", "MessageDialog"))

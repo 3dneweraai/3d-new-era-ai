@@ -34,6 +34,11 @@ web-time = "1.1"
 newera-plugins.workspace = true
 newera-telemetry.workspace = true
 
+# The window through X11 when Wayland's OpenGL finds no surface (`gpu.rs`):
+# eframe's own winit, with its features.
+[target.'cfg(target_os = "linux")'.dependencies]
+winit = { version = "0.30.13", default-features = false }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The tab can close at any moment: the project is mirrored into the browser's
 # own storage, and that storage takes text.

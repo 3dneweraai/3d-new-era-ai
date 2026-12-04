@@ -119,6 +119,21 @@ All notable changes to this project are documented here. The format follows
   turns the door, and with an explicit `angle` it keeps the angle and says when `into` is on
   the other side. A door's measured opening also gives its jambs in plan coordinates, since
   `span` counts from the wall's axis end, half a wall beyond the room's face (#238).
+- The desktop editor opens on more machines (#219). The device no longer asks the GPU for
+  more than it offers (older GPUs refused 8192-pixel textures and 16 values between shader
+  stages). A window that cannot open now tries the next graphics backend in the same click:
+  Direct3D 12, Vulkan and OpenGL on Windows, and OpenGL, then OpenGL through X11, on Linux.
+  When none works, a system dialog names the GPU problem and points to the browser editor.
+- A lost GPU no longer takes the work with it (#218). wgpu's out-of-memory and validation
+  errors no longer close the window; they are logged, the first of each kind reported, and an
+  out-of-memory error is shown in the status bar. When the device is lost (a driver reset,
+  `0x887A0005`, the staging-buffer panic after it), the unsaved project is copied where the
+  autosaves go, the editor opens again by itself and offers that copy back.
+- Direct3D 12 starts on Windows machines with an old `dxcompiler.dll` on the path (#223): it
+  compiles shaders with FXC, which every Windows has. `WGPU_DX12_COMPILER` still chooses.
+- A sink or cooktop cabinet exactly as wide as its gap no longer aborts the editor (#225): the
+  gap's ends crossed by a rounding hair (11.8 and 11.799999999999997) and `f64::clamp`
+  panicked. Bounds worked out from lengths now go through `clamp_within`, which never panics.
 
 ## [3.5.0] - 2026-12-02
 

@@ -3111,6 +3111,12 @@ impl eframe::App for NewEraApp {
         self.answer_file_dialog(&ctx);
         #[cfg(not(target_arch = "wasm32"))]
         crate::gpu::drew_frame();
+        #[cfg(not(target_arch = "wasm32"))]
+        if crate::gpu::ran_out_of_memory() {
+            self.set_status(crate::i18n::tr(
+                "⚠ A placa de vídeo ficou sem memória: parte da cena pode não aparecer.",
+            ));
+        }
         self.follow_document_camera();
         crate::ai::announce(self);
         if self

@@ -81,6 +81,22 @@ once:
 The one-line installers skip these prompts.
 </details>
 
+<details>
+<summary>If the window does not open</summary>
+
+The editor draws with the GPU. When a graphics backend fails at launch it tries the
+next one by itself (Direct3D 12, Vulkan, OpenGL on Windows; OpenGL, then OpenGL through
+X11, on Linux), and when none works it says so in a dialog. To choose one by hand:
+
+- `WGPU_BACKEND=vulkan`, `dx12`, `metal` or `gl` picks the backend.
+- `WGPU_DX12_COMPILER=dxc` uses a `dxcompiler.dll` you provide instead of the
+  built-in FXC compiler.
+- On Linux without a GPU driver, Mesa's software renderer draws the window:
+  `LIBGL_ALWAYS_SOFTWARE=1 WGPU_BACKEND=gl newera`.
+
+A virtual machine with no GPU support can use the [browser editor](https://3dneweraai.com/app/).
+</details>
+
 ## Connect your AI
 
 **Hosted, nothing to install.** In Claude or ChatGPT, add a custom connector with the

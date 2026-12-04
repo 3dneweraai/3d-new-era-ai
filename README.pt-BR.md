@@ -81,6 +81,21 @@ sistema pergunta uma vez:
 Os instaladores de uma linha evitam esses avisos.
 </details>
 
+<details>
+<summary>Se a janela não abrir</summary>
+
+O editor desenha com a placa de vídeo. Quando um backend gráfico falha ao abrir, ele tenta
+o próximo sozinho (Direct3D 12, Vulkan e OpenGL no Windows; OpenGL e depois OpenGL pelo X11
+no Linux) e, se nenhum funcionar, avisa numa caixa de diálogo. Para escolher à mão:
+
+- `WGPU_BACKEND=vulkan`, `dx12`, `metal` ou `gl` escolhe o backend.
+- `WGPU_DX12_COMPILER=dxc` usa um `dxcompiler.dll` seu no lugar do compilador FXC embutido.
+- No Linux sem driver de vídeo, o renderizador por software do Mesa desenha a janela:
+  `LIBGL_ALWAYS_SOFTWARE=1 WGPU_BACKEND=gl newera`.
+
+Numa máquina virtual sem suporte a GPU, use o [editor no navegador](https://3dneweraai.com/app/).
+</details>
+
 ## Conecte sua IA
 
 **Na nuvem, sem instalar nada.** No Claude ou no ChatGPT, adicione um conector

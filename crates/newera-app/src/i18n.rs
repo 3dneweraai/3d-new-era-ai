@@ -4789,6 +4789,40 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Розподілити по вертикалі",
         ],
         "Desligado" => ["Off", "Desactivado", "Désactivé", "Вимкнено"],
+        "A placa de vídeo parou e o editor foi reaberto. O que não estava salvo foi guardado." => {
+            [
+                "The graphics card stopped and the editor was reopened. What was not saved has been kept.",
+                "La tarjeta gráfica se detuvo y el editor se volvió a abrir. Lo que no estaba guardado se conservó.",
+                "La carte graphique s'est arrêtée et l'éditeur a été rouvert. Ce qui n'était pas enregistré a été conservé.",
+                "Відеокарта зупинилася, і редактор відкрився знову. Те, що не було збережено, збережено.",
+            ]
+        }
+        "⚠ A placa de vídeo ficou sem memória: parte da cena pode não aparecer." => [
+            "⚠ The graphics card ran out of memory: part of the scene may not show.",
+            "⚠ La tarjeta gráfica se quedó sin memoria: parte de la escena puede no aparecer.",
+            "⚠ La carte graphique manque de mémoire : une partie de la scène peut ne pas s'afficher.",
+            "⚠ Відеокарті забракло пам'яті: частина сцени може не відображатися.",
+        ],
+        "Não foi possível abrir o editor" => [
+            "The editor could not open",
+            "No se pudo abrir el editor",
+            "Impossible d'ouvrir l'éditeur",
+            "Не вдалося відкрити редактор",
+        ],
+        "O editor não conseguiu usar a placa de vídeo deste computador: {}" => [
+            "The editor could not use this computer's graphics card: {}",
+            "El editor no pudo usar la tarjeta gráfica de este equipo: {}",
+            "L'éditeur n'a pas pu utiliser la carte graphique de cet ordinateur : {}",
+            "Редактор не зміг використати відеокарту цього комп'ютера: {}",
+        ],
+        "Atualize o driver de vídeo e abra de novo. Numa máquina virtual ou sem driver de vídeo, o editor no navegador funciona: {}" => {
+            [
+                "Update the graphics driver and open it again. On a virtual machine or without a graphics driver, the editor in the browser works: {}",
+                "Actualice el controlador de vídeo y vuelva a abrirlo. En una máquina virtual o sin controlador de vídeo, el editor en el navegador funciona: {}",
+                "Mettez à jour le pilote graphique et rouvrez-le. Sur une machine virtuelle ou sans pilote graphique, l'éditeur dans le navigateur fonctionne : {}",
+                "Оновіть драйвер відеокарти й відкрийте знову. На віртуальній машині або без драйвера відеокарти працює редактор у браузері: {}",
+            ]
+        }
         "Recuperar projeto" => [
             "Recover project",
             "Recuperar proyecto",

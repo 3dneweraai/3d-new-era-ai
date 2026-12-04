@@ -172,6 +172,38 @@ mod desktop {
         }
     }
 
+    /// Writes a copy of `doc` beside the windows' own, under a name no
+    /// window holds: the next window to open finds it as a copy whose window
+    /// is gone and offers it back. For a window whose GPU stopped, which
+    /// cannot wait for the next autosave. Nothing is written for a project
+    /// with no unsaved work, or a window built for a test.
+    ///
+    /// # Errors
+    /// When the folder or the file cannot be written.
+    pub(crate) fn rescue(doc: &Document) -> std::io::Result<Option<PathBuf>> {
+        let Some(dir) = default_dir() else {
+            return Ok(None);
+        };
+        if !doc.is_modified() {
+            return Ok(None);
+        }
+        let path = dir.join(format!("{PREFIX}{}-{}-gpu.json", std::process::id(), now()));
+        write(&path, &Snapshot::of(doc))?;
+        // The windows' own copies are older than this one: offered later,
+        // they would bring back less than was just kept.
+        for own in OWN
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .iter()
+        {
+            remove(own);
+        }
+        Ok(Some(path))
+    }
+
+    /// The copies this process's windows write to, for [`rescue`].
+    static OWN: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
+
     /// Removes a file, saying so when it cannot.
     fn remove(path: &Path) {
         match std::fs::remove_file(path) {
@@ -310,6 +342,9 @@ mod desktop {
                     now()
                 ));
                 let lock = claim(&lock_of(&json))?;
+                OWN.lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner)
+                    .push(json.clone());
                 Some(Copy {
                     json,
                     lock: Some(lock),
