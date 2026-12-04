@@ -88,6 +88,11 @@ All notable changes to this project are documented here. The format follows
   the same replay. A session the client ends is removed, and ones older than 30 days are
   cleared. A session worker that quits because its client hung up is a breadcrumb, not a
   crash report.
+- `fit_roof` no longer fails with "wall must be at least 1 cm long" when a wall ends at or
+  crosses a roof edge, or runs under a seam between two roof panels. Pieces shorter than 2 cm
+  are folded into their neighbour, and a seam leaves no notch in the wall. A wall that still
+  cannot be fitted is left as it was and named on a `failed:` line of the reply; the others
+  are fitted (#231).
 
 ## [3.5.0] - 2026-12-02
 
