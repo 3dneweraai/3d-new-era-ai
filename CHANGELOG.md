@@ -106,6 +106,12 @@ All notable changes to this project are documented here. The format follows
   in line), and within the leaf's width from the hinge jamb. A switch on the other face, outside
   an entrance door that opens inward, or on a wall meeting the door's wall at the corner is no
   longer reported.
+- `cabinet_run` with `dry` lists the neighbouring runs it would plan again under `adjusted`,
+  as the real run does. A run with `room` ends where the room does along the wall, even
+  where no wall separates it from a hallway, and so do the corner runs it plans again. The
+  new countertop keeps the material of the one it replaces unless `top_material` is given.
+  Planned again, a row takes away all its old modules in `from`/`to`, also those a moved
+  fridge or cooktop now stands on, and names the hand-drawn cabinets it leaves (#241).
 
 ## [3.5.0] - 2026-12-02
 

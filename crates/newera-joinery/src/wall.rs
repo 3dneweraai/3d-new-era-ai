@@ -7,7 +7,7 @@
 
 use crate::{Build, CutoutKind, EndKind, PARAMS_KEY, RunGap, RunOver, RunParams, RunRow};
 use newera_core::{
-    Command, Document, Furniture, FurnitureId, Home, Point2, RunBlock, RunObstacle, WallId,
+    Command, Document, Furniture, FurnitureId, Home, Point2, RoomId, RunBlock, RunObstacle, WallId,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -72,6 +72,10 @@ struct Request {
     to: Option<f64>,
     #[serde(default)]
     keep: Vec<String>,
+    /// Room the fronts face: the run ends where the room does along the
+    /// wall, even where no wall closes it off from a hallway.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    room: Option<RoomId>,
 }
 
 /// A module ready to become a furniture group.
@@ -291,6 +295,63 @@ fn brazilian(v: f64) -> String {
     }
 }
 
+/// `from..to` cut to where `room` runs along the face of `wall` on `side`:
+/// a kitchen open to a hallway ends at its own edge, not at the next wall.
+/// Unchanged when the room doesn't touch that stretch.
+fn room_span(
+    points: &[Point2],
+    wall: &newera_core::Wall,
+    side: f64,
+    from: f64,
+    to: f64,
+) -> (f64, f64) {
+    let length = wall.start.distance(wall.end).max(1e-9);
+    let u = (
+        (wall.end.x - wall.start.x) / length,
+        (wall.end.y - wall.start.y) / length,
+    );
+    // The line just off the face, where `resolve` looks for the room too.
+    let reach = wall.thickness / 2.0 + 1.0;
+    let origin = Point2::new(
+        wall.start.x - u.1 * side * reach,
+        wall.start.y + u.0 * side * reach,
+    );
+    let cross = |a: (f64, f64), b: (f64, f64)| a.0 * b.1 - a.1 * b.0;
+    let mut cuts = vec![from, to];
+    for (i, &a) in points.iter().enumerate() {
+        let b = points[(i + 1) % points.len()];
+        let e = (b.x - a.x, b.y - a.y);
+        let denom = cross(u, e);
+        if denom.abs() < 1e-9 {
+            continue;
+        }
+        let w = (a.x - origin.x, a.y - origin.y);
+        let (t, s) = (cross(w, e) / denom, cross(w, u) / denom);
+        if (0.0..=1.0).contains(&s) && t > from && t < to {
+            cuts.push(t);
+        }
+    }
+    cuts.sort_by(f64::total_cmp);
+    let mut span: Option<(f64, f64)> = None;
+    for pair in cuts.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        let mid = a.midpoint(b);
+        if b - a > 0.5
+            && inside(
+                points,
+                Point2::new(origin.x + u.0 * mid, origin.y + u.1 * mid),
+            )
+        {
+            span = Some(span.map_or((a, b), |(lo, _)| (lo, b)));
+        }
+    }
+    // A centimetre of slack: an outline drawn on a wall's face must not
+    // turn that wall's corner into a cut end.
+    span.map_or((from, to), |(lo, hi)| {
+        ((lo - 1.0).max(from), (hi + 1.0).min(to))
+    })
+}
+
 /// Which wall, which face, which choices, and a note saying which face when
 /// a room chose it.
 #[allow(clippy::too_many_lines)]
@@ -362,6 +423,7 @@ fn resolve(home: &Home, p: &CabinetRunParams) -> Result<(Request, Option<String>
         }
     };
     let mut said = None;
+    let mut room_id = None;
     let side = match (&p.room, near) {
         (Some(room), _) => {
             // By id or by name, as the user calls it: `r2` or `Cozinha`.
@@ -418,6 +480,7 @@ fn resolve(home: &Home, p: &CabinetRunParams) -> Result<(Request, Option<String>
                 num(front.x),
                 num(front.y)
             ));
+            room_id = Some(found.id);
             side
         }
         (None, Some(at)) => toward(at),
@@ -464,6 +527,7 @@ fn resolve(home: &Home, p: &CabinetRunParams) -> Result<(Request, Option<String>
         from: p.from,
         to: p.to,
         keep: p.keep.clone().unwrap_or_default(),
+        room: room_id,
     };
     Ok((request, said))
 }
@@ -488,6 +552,13 @@ fn plan(home: &Home, request: &Request) -> Result<Planned, String> {
         request.from.unwrap_or(0.0).clamp(0.0, length),
         request.to.unwrap_or(length).clamp(0.0, length),
     );
+    let (from, to) = match request
+        .room
+        .and_then(|id| home.rooms.iter().find(|r| r.id == id))
+    {
+        Some(room) => room_span(&room.points, &wall, side, from, to),
+        None => (from, to),
+    };
     if to - from < 1.0 {
         return Err(format!(
             "from/to leave nothing of {wall_id} ({} cm long)",
@@ -561,6 +632,23 @@ fn plan(home: &Home, request: &Request) -> Result<Planned, String> {
             removed.push(*id);
         }
     }
+    // Every module of this row on this face within the stretch goes too, even
+    // one no longer where the wall measures a piece (a fridge moved onto it,
+    // a deeper row): left standing, it would overlap the new modules.
+    let normal = (-u.1 * side, u.0 * side);
+    for f in &home.furniture {
+        let (dx, dy) = (f.position.x - wall.start.x, f.position.y - wall.start.y);
+        let c = dx * u.0 + dy * u.1;
+        if f.properties.get(RUN_KEY) == Some(&tag)
+            && dx * normal.0 + dy * normal.1 > 0.0
+            && c >= from - 0.5
+            && c <= to + 0.5
+            && !removed.contains(&f.id)
+            && replaceable(f)
+        {
+            removed.push(f.id);
+        }
+    }
     // Keys this call set: `p` is per call, the rest comes from the last one.
     let given = |key: &str| request.given.iter().any(|g| g == key);
     // Keep the finish of the cabinets being replaced unless told otherwise.
@@ -594,6 +682,30 @@ fn plan(home: &Home, request: &Request) -> Result<Planned, String> {
         if !given("front_t") {
             params.front_t = old.front_t;
         }
+    }
+    // …and the countertop's finish: a joinery top's material, or the texture
+    // of one drawn by hand.
+    if params.row == RunRow::Base
+        && !given("top_material")
+        && let Some(material) = removed.iter().filter_map(|id| piece(*id)).find_map(|f| {
+            match f
+                .properties
+                .get(PARAMS_KEY)
+                .and_then(|stored| serde_json::from_str::<Build>(stored).ok())
+            {
+                Some(Build::Countertop(top)) => top.material,
+                Some(_) => None,
+                None => {
+                    let name = plain(&f.name);
+                    f.texture
+                        .as_ref()
+                        .filter(|_| name.contains("bancada") || name.contains("tampo"))
+                        .map(ToString::to_string)
+                }
+            }
+        })
+    {
+        params.top_material = Some(material);
     }
     // A sink or cooktop already set into the old countertop keeps its place:
     // the new run puts its cabinet and cutout right there.
@@ -730,7 +842,6 @@ fn plan(home: &Home, request: &Request) -> Result<Planned, String> {
     // at from the front: its cabinet and the room to open it stay clear of
     // this run, which stops short of them rather than standing in front.
     if params.row == RunRow::Base {
-        let normal = (-u.1 * side, u.0 * side);
         let face = wall.thickness / 2.0;
         for top in home.furniture.iter().filter(|f| {
             other_run(f).is_some()
@@ -1054,8 +1165,10 @@ fn plan(home: &Home, request: &Request) -> Result<Planned, String> {
                     if piece(*id).and_then(other_run).is_some())
         })
     };
+    // This row's own modules are never kept back: the new plan replaces them.
     let kept_back: Vec<FurnitureId> = removed
         .iter()
+        .filter(|id| piece(**id).is_some_and(|f| f.properties.get(RUN_KEY) != Some(&tag)))
         .filter(|id| {
             along_of(id).is_some_and(|c| {
                 !gaps.iter().any(|g| c >= g.from - 1.0 && c <= g.to + 1.0)
@@ -1088,6 +1201,13 @@ fn plan(home: &Home, request: &Request) -> Result<Planned, String> {
         .into_iter()
         .filter(|id| !kept_back.contains(id))
         .collect();
+    if !kept_back.is_empty() {
+        let ids: Vec<String> = kept_back.iter().map(ToString::to_string).collect();
+        notes.push(format!(
+            "Ficaram de pé, fora de qualquer trecho livre (nenhum módulo novo no lugar): {}.",
+            ids.join(", ")
+        ));
+    }
     // Say where the sink or cooktop already there got its cabinet.
     for m in &modules {
         let (kind, text) = match m.role {
@@ -1112,7 +1232,6 @@ fn plan(home: &Home, request: &Request) -> Result<Planned, String> {
     notes.retain(|n| seen.insert(n.clone()));
 
     let angle = wall_angle + if side < 0.0 { 180.0 } else { 0.0 };
-    let normal = (-u.1 * side, u.0 * side);
     let mut pending: Vec<Pending> = modules
         .into_iter()
         .map(|m| {
@@ -1300,7 +1419,8 @@ fn commands(doc: &mut Document, planned: &Planned) -> Result<(Vec<Command>, Valu
     Ok((list, Value::Array(rows)))
 }
 
-/// Whether a new plan for a run builds exactly what is already there.
+/// Whether a new plan for a run builds exactly what is already there, in
+/// the stretch it replaces (a run cut to a room leaves the rest alone).
 fn unchanged(home: &Home, tag: &str, planned: &Planned) -> bool {
     let key = |build: &str, p: Point2, elevation: f64| {
         format!("{build}@{:.1},{:.1},{:.1}", p.x, p.y, elevation)
@@ -1309,6 +1429,7 @@ fn unchanged(home: &Home, tag: &str, planned: &Planned) -> bool {
         .furniture
         .iter()
         .filter(|f| f.properties.get(RUN_KEY).is_some_and(|t| t == tag))
+        .filter(|f| planned.removed.contains(&f.id))
         .filter_map(|f| Some(key(f.properties.get(PARAMS_KEY)?, f.position, f.elevation)))
         .collect();
     let mut after: Vec<String> = planned
@@ -1350,15 +1471,8 @@ pub fn cabinet_run(doc: &mut Document, p: &CabinetRunParams) -> Result<Value, St
     if let Some(said) = said {
         planned.notes.insert(0, said);
     }
-    if p.dry {
-        let rows: Vec<Value> = planned
-            .modules
-            .iter()
-            .map(|m| json!(["", m.role, num(m.from), num(m.width)]))
-            .collect();
-        return Ok(summary(&planned, Value::Array(rows)));
-    }
-    // Work on a copy first: neighbors are planned against the new run.
+    // Work on a copy first: neighbors are planned against the new run. A dry
+    // run goes through the same steps, so it lists the same `adjusted` runs.
     let mut scratch = Document::new(doc.home().clone());
     let (mut all, rows) = commands(&mut scratch, &planned)?;
     scratch
@@ -1369,7 +1483,7 @@ pub fn cabinet_run(doc: &mut Document, p: &CabinetRunParams) -> Result<Value, St
     let mut reply = summary(&planned, rows);
     let mut adjusted = Vec::new();
     for tag in &planned.neighbors {
-        let Some(stored) = scratch
+        let Some(mut stored) = scratch
             .home()
             .furniture
             .iter()
@@ -1379,6 +1493,11 @@ pub fn cabinet_run(doc: &mut Document, p: &CabinetRunParams) -> Result<Value, St
         else {
             continue;
         };
+        // A neighbor planned without a room stays in this run's room where
+        // that room runs along its wall, not out in the hallway.
+        if stored.room.is_none() {
+            stored.room = planned.request.room;
+        }
         let again = plan(scratch.home(), &stored)
             .map_err(|e| format!("{tag}, planejado de novo por encontrar este: {e}"))?;
         if unchanged(scratch.home(), tag, &again) {
@@ -1393,13 +1512,32 @@ pub fn cabinet_run(doc: &mut Document, p: &CabinetRunParams) -> Result<Value, St
         all.extend(list);
         adjusted.push(summary(&again, rows));
     }
+    if !adjusted.is_empty() {
+        reply["adjusted"] = Value::Array(adjusted);
+    }
+    if p.dry {
+        without_ids(&mut reply);
+        return Ok(reply);
+    }
     // Same ids on the real document, then one undoable step.
     let last = scratch.new_furniture_id();
     while doc.new_furniture_id().0 + 1 < last.0 {}
     doc.execute(Command::Batch { commands: all })
         .map_err(|e| e.to_string())?;
-    if !adjusted.is_empty() {
-        reply["adjusted"] = Value::Array(adjusted);
-    }
     Ok(reply)
+}
+
+/// Blanks the module ids of a reply and of its adjusted runs: a dry run
+/// takes none.
+fn without_ids(reply: &mut Value) {
+    if let Some(rows) = reply.get_mut("modules").and_then(Value::as_array_mut) {
+        for row in rows {
+            row[0] = json!("");
+        }
+    }
+    if let Some(runs) = reply.get_mut("adjusted").and_then(Value::as_array_mut) {
+        for run in runs {
+            without_ids(run);
+        }
+    }
 }

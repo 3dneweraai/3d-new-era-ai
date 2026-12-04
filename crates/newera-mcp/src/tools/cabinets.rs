@@ -833,4 +833,197 @@ mod tests {
         assert_eq!(bowl.color, Some([20, 20, 20]));
         assert!(bowl.texture.as_ref().is_some_and(|t| t.pattern.is_some()));
     }
+
+    #[test]
+    fn a_dry_run_lists_the_neighbouring_runs_the_real_one_rebuilds() {
+        let s = server();
+        let params: CreateParams = serde_json::from_str(
+            r#"{"walls":[{"pts":[[0,0],[400,0],[400,300],[0,300]],"closed":true}],"rooms":[{"name":"Cozinha","at":[200,150]}]}"#,
+        )
+        .unwrap();
+        s.create(Parameters(params)).unwrap();
+        let run = |json: &str| -> serde_json::Value {
+            let p: newera_joinery::CabinetRunParams = serde_json::from_str(json).unwrap();
+            serde_json::from_str(&s.cabinet_run(Parameters(p)).unwrap()).unwrap()
+        };
+        run(r#"{"wall":"w1"}"#);
+        let before = s.document.read().home().furniture.len();
+        // w4 meets w1 in an L: the dry run says w1 is planned again, as the
+        // real one then does, and changes nothing.
+        let dry = run(r#"{"wall":"w4","dry":true}"#);
+        assert_eq!(s.document.read().home().furniture.len(), before);
+        let real = run(r#"{"wall":"w4"}"#);
+        assert_eq!(real["adjusted"][0]["wall"], "w1", "{real}");
+        let spans = |reply: &serde_json::Value| -> Vec<serde_json::Value> {
+            reply["adjusted"][0]["modules"]
+                .as_array()
+                .unwrap_or_else(|| panic!("no adjusted runs: {reply}"))
+                .iter()
+                .map(|m| serde_json::json!([m[1], m[2], m[3]]))
+                .collect()
+        };
+        assert_eq!(spans(&dry), spans(&real), "{dry}");
+        // Ids are only taken by the real run.
+        assert!(
+            dry["adjusted"][0]["modules"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|m| m[0].as_str().is_some_and(str::is_empty)),
+            "{dry}"
+        );
+    }
+
+    #[test]
+    fn a_run_and_the_runs_it_adjusts_stay_inside_their_room() {
+        let s = server();
+        // A kitchen open to a hallway: no wall at x = 300.
+        let params: CreateParams = serde_json::from_str(
+            r#"{"walls":[{"pts":[[0,0],[600,0],[600,300],[0,300]],"closed":true}],"rooms":[{"name":"Cozinha","pts":[[0,0],[300,0],[300,300],[0,300]]}]}"#,
+        )
+        .unwrap();
+        s.create(Parameters(params)).unwrap();
+        let run = |json: &str| -> serde_json::Value {
+            let p: newera_joinery::CabinetRunParams = serde_json::from_str(json).unwrap();
+            serde_json::from_str(&s.cabinet_run(Parameters(p)).unwrap()).unwrap()
+        };
+        let end = |modules: &serde_json::Value| {
+            modules
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|m| m[2].as_f64().unwrap() + m[3].as_f64().unwrap())
+                .fold(0.0, f64::max)
+        };
+        // w1 runs from x = 0 to 600: facing the kitchen, it ends where the kitchen does.
+        let kitchen = run(r#"{"wall":"w1","room":"Cozinha"}"#);
+        assert!(end(&kitchen["modules"]) <= 301.5, "{kitchen}");
+        s.document.write().undo().unwrap();
+        // The whole wall first; then w4, in the kitchen, plans w1 again only
+        // as far as the kitchen goes.
+        run(r#"{"wall":"w1"}"#);
+        let side = run(r#"{"wall":"w4","room":"Cozinha"}"#);
+        let adjusted = &side["adjusted"][0];
+        assert_eq!(adjusted["wall"], "w1", "{side}");
+        assert!(end(&adjusted["modules"]) <= 301.5, "{side}");
+        let issues = s.check_layout(Parameters(CheckParams::default())).unwrap();
+        assert!(!issues.contains("overlap"), "{issues}");
+    }
+
+    #[test]
+    fn a_run_planned_again_keeps_the_finish_of_the_countertop_it_replaces() {
+        let s = server();
+        let params: CreateParams = serde_json::from_str(
+            r#"{"walls":[{"pts":[[0,0],[400,0],[400,300],[0,300]],"closed":true}],"rooms":[{"name":"Cozinha","at":[200,150]}]}"#,
+        )
+        .unwrap();
+        s.create(Parameters(params)).unwrap();
+        let run = |json: &str| -> serde_json::Value {
+            let p: newera_joinery::CabinetRunParams = serde_json::from_str(json).unwrap();
+            serde_json::from_str(&s.cabinet_run(Parameters(p)).unwrap()).unwrap()
+        };
+        let countertop = |reply: &serde_json::Value| {
+            reply["modules"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|m| m[1] == "countertop")
+                .unwrap_or_else(|| panic!("no countertop: {reply}"))[0]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let first = run(r#"{"wall":"w1"}"#);
+        // The countertop turned to wood afterwards, with joinery.
+        let top = countertop(&first);
+        s.joinery(Parameters(
+            serde_json::from_str::<JoineryParams>(&format!(
+                r#"{{"id":"{top}","p":{{"material":"wood"}}}}"#
+            ))
+            .unwrap(),
+        ))
+        .unwrap();
+        // Planned again for other reasons, the new countertop is wood too.
+        let again = run(r#"{"wall":"w1","p":{"drawers":2}}"#);
+        let top = countertop(&again);
+        let doc = s.document.read();
+        let stored = &doc
+            .home()
+            .find_piece(top.parse().unwrap())
+            .unwrap()
+            .properties[newera_joinery::PARAMS_KEY];
+        assert!(stored.contains(r#""material":"wood""#), "{stored}");
+    }
+
+    #[test]
+    fn a_run_planned_again_takes_away_every_module_of_its_row_and_names_what_stays() {
+        let s = server();
+        let params: CreateParams = serde_json::from_str(
+            r#"{"walls":[{"pts":[[0,0],[400,0],[400,300],[0,300]],"closed":true}],"rooms":[{"name":"Cozinha","at":[200,150]}]}"#,
+        )
+        .unwrap();
+        s.create(Parameters(params)).unwrap();
+        let place: PlaceParams =
+            serde_json::from_str(r#"{"items":[{"cat":"fridge","wall":"w1","along":355}]}"#)
+                .unwrap();
+        s.place(Parameters(place)).unwrap();
+        let run = |json: &str| -> serde_json::Value {
+            let p: newera_joinery::CabinetRunParams = serde_json::from_str(json).unwrap();
+            serde_json::from_str(&s.cabinet_run(Parameters(p)).unwrap()).unwrap()
+        };
+        let first = run(r#"{"wall":"w1"}"#);
+        let old: Vec<String> = first["modules"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|m| m[0].as_str().unwrap().to_owned())
+            .collect();
+        // The fridge moves to the middle of the wall, onto the modules, and a
+        // cabinet drawn by hand stands there too.
+        let loose = {
+            let mut doc = s.document.write();
+            let mut fridge = doc
+                .home()
+                .furniture
+                .iter()
+                .find(|f| f.catalog == "fridge")
+                .unwrap()
+                .clone();
+            fridge.position.x = 200.0;
+            doc.execute(newera_core::Command::update(fridge)).unwrap();
+            let loose = newera_core::Furniture {
+                id: doc.new_furniture_id(),
+                catalog: "box".into(),
+                name: "Armário solto".into(),
+                position: Point2::new(200.0, 7.5 + 29.0),
+                width: 60.0,
+                depth: 58.0,
+                height: 87.0,
+                ..newera_core::Furniture::default()
+            };
+            let id = loose.id;
+            doc.execute(newera_core::Command::insert(loose)).unwrap();
+            id
+        };
+        // Every module of the old run goes, even those the fridge now stands
+        // on; the hand-drawn cabinet behind the fridge has nothing to take its
+        // place, so it stays and is named.
+        let again = run(r#"{"wall":"w1"}"#);
+        let doc = s.document.read();
+        let standing: Vec<&String> = old
+            .iter()
+            .filter(|id| {
+                doc.home()
+                    .furniture
+                    .iter()
+                    .any(|f| f.id.to_string() == **id)
+            })
+            .collect();
+        assert!(standing.is_empty(), "{standing:?} left behind: {again}");
+        assert!(doc.home().furniture.iter().any(|f| f.id == loose));
+        assert!(
+            again["notes"].to_string().contains(&loose.to_string()),
+            "{again}"
+        );
+    }
 }
