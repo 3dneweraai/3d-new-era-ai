@@ -609,17 +609,18 @@ mod tests {
     /// it, named once (#226).
     #[test]
     fn companions_keep_texture_paths_with_spaces() {
+        // By file name: `Path::join` writes a backslash on Windows.
         let files: std::collections::HashMap<&str, &[u8]> = [
-            ("/m/house.obj", b"mtllib house.mtl\n".as_slice()),
+            ("house.obj", b"mtllib house.mtl\n".as_slice()),
             (
-                "/m/house.mtl",
+                "house.mtl",
                 b"newmtl a\nmap_Kd single house3/panel.jpg\nmap_Bump -bm 0.5 n.png\n".as_slice(),
             ),
         ]
         .into_iter()
         .collect();
         let found = super::model_companions_with(std::path::Path::new("/m/house.obj"), |p| {
-            files.get(p.to_str()?).map(|b| b.to_vec())
+            files.get(p.file_name()?.to_str()?).map(|b| b.to_vec())
         });
         assert_eq!(found, ["single house3/panel.jpg", "n.png", "house.mtl"]);
     }
