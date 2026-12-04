@@ -290,7 +290,6 @@ impl NewEraMcp {
         let asked: Vec<String> = p.items.iter().map(|i| i.id.clone()).collect();
         let elevs = asked_elevs(&p.items);
         if Dry::on(p.dry.as_ref()) {
-            on_variant(&mut self.document.write(), p.v)?;
             let doc = self.document.read();
             // A dry run answers for the variant `v` names, as the real write
             // would, but read-only: the active tab is left where it is.
