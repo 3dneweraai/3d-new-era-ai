@@ -1509,7 +1509,7 @@ pub fn loose_end(home: &Home, dim: &Dimension) -> Option<LooseEnd> {
     };
     let mut best: Option<(f64, f64, Hold)> = None;
     for solid in obstacles(home, &|_| false) {
-        let (min, max) = bounds_of(&solid.outline);
+        let (min, max) = hold_bounds(home, &solid);
         let (lo, hi, across_lo, across_hi) = match axis {
             Axis::X => (min.x, max.x, min.y, max.y),
             Axis::Y => (min.y, max.y, min.x, max.x),
@@ -1616,7 +1616,7 @@ fn touching(home: &Home, at: Point2, axis: Axis, from: Point2) -> Option<Hold> {
     let near = |a: f64, b: f64| (a - b).abs() <= 1.0;
     let mut best: Option<(f64, Hold)> = None;
     for solid in obstacles(home, &|_| false) {
-        let (min, max) = bounds_of(&solid.outline);
+        let (min, max) = hold_bounds(home, &solid);
         // The end has to be within the solid across the measured axis, and on
         // one of its two faces along it.
         let (lo, hi, across_lo, across_hi) = match axis {
@@ -1665,6 +1665,19 @@ fn touching(home: &Home, at: Point2, axis: Axis, from: Point2) -> Option<Hold> {
         }
     }
     best.map(|(_, hold)| hold)
+}
+
+/// The box a dimension holds onto: for a piece, [`plan_bounds`], the one
+/// [`element_bounds`] gives when the hold is followed later, not the
+/// bounds of its outline (a turned or notched solid's are smaller), so an
+/// anchored end is placed and then found again on the same face.
+fn hold_bounds(home: &Home, solid: &Obstacle) -> (Point2, Point2) {
+    match solid.what {
+        Solid::Piece(id) => home
+            .find_piece(id)
+            .map_or_else(|| bounds_of(&solid.outline), plan_bounds),
+        Solid::Wall(_) => bounds_of(&solid.outline),
+    }
 }
 
 fn bounds_of(points: &[Point2]) -> (Point2, Point2) {

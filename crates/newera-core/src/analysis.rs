@@ -1017,8 +1017,8 @@ fn leaf_hits(
     let head = door.elevation + door.height;
     if straight_flight(piece) {
         // Its underside climbs with the steps: a door beside the high end
-        // passes under it. The underside is a plane, so it is lowest at a
-        // corner of the shared area.
+        // passes under it. The underside only falls toward the front, so it
+        // is lowest at a corner of the shared area.
         return shared
             .iter()
             .flat_map(|p| p.exterior().coords())
@@ -1027,27 +1027,36 @@ fn leaf_hits(
     crate::solid::hits_prism(piece, swing, door.elevation + 1.0, |_| head)
 }
 
-/// A straight flight standing level — a catalog `stairs` or a solid given
-/// the role `stair` — climbing from the front of its box (`+y` in its
-/// frame) to the back, as [`crate::stairs`] lays one out. Turning flights
-/// and spirals are not one plane underneath, and keep their box.
+/// A catalog straight flight standing level: open treads between two
+/// sloped stringers, climbing from the front of its box (`+y` in its frame)
+/// to the back. Only its shape is known to be open underneath. A solid
+/// given the role `stair` may be a solid block, and turning flights and
+/// spirals are not one slope underneath: they keep their box.
 fn straight_flight(piece: &Furniture) -> bool {
-    piece.is_stairs()
-        && piece.children.is_empty()
+    piece.children.is_empty()
+        && piece.model.is_none()
         && piece.pitch == 0.0
         && piece.roll == 0.0
         && piece
             .stair_spec()
-            .is_none_or(|s| s.shape == crate::StairShape::Straight)
+            .is_some_and(|s| s.shape == crate::StairShape::Straight)
 }
 
-/// Height of a straight flight's underside above a plan point, cm. It
-/// rises with the steps, one riser under the line from the foot of the
-/// first step to the top of the last, and never below the flight's bottom.
+/// Height of a catalog straight flight's underside above a plan point, cm,
+/// as its model is built: the lower of the stringers' bottom edge (from the
+/// first tread's front at the floor to the back of the box at the top) and
+/// the line under the treads (each tread is at most 4 cm thick and its top
+/// is above the line from the foot of the flight to its top).
 fn flight_underside(piece: &Furniture, p: Point2) -> f64 {
     let (_, y) = piece.to_local(p);
-    let climbed = ((piece.depth / 2.0 - y) / piece.depth.max(1e-9)).clamp(0.0, 1.0);
-    piece.elevation + (piece.height * climbed - crate::MAX_RISER).max(0.0)
+    let (d, h) = (piece.depth.max(1e-9), piece.height);
+    let n = piece.stair_spec().map_or(2, |s| s.riser_count(h).max(2));
+    let (rise, run) = (h / f64::from(n), d / f64::from(n));
+    let band = (run * 1.5).min(d / 2.0);
+    let tread = 4.0_f64.min(rise * 0.4);
+    let stringer = h * ((d / 2.0 - band - y) / (d - band)).clamp(0.0, 1.0);
+    let treads = h * ((d / 2.0 - y) / d).clamp(0.0, 1.0) - tread;
+    piece.elevation + stringer.min(treads).max(0.0)
 }
 
 /// The roof slope that comes down into a piece that opens at the front, or
@@ -2690,15 +2699,18 @@ mod tests {
         );
     }
 
-    /// A flight's underside climbs with its steps: 50 cm in from its high
-    /// end it is about 215 cm up, and a 210 cm door's approach passes under
-    /// it. At the low end the steps are in the way.
+    /// A catalog flight's underside climbs with its steps: 50 cm in from
+    /// its high end it is about 228 cm up, and a 210 cm door's approach
+    /// passes under it. At the low end the steps are in the way. A block
+    /// given the role `stair` may be solid underneath, and stays a box.
     #[test]
     fn a_door_beside_the_high_end_of_a_flight_passes_under_it() {
         use crate::furniture::OpeningKind;
-        // Built by hand: 280 cm up over 300 cm, climbing toward -y.
-        let mut stair = piece(2, (0.0, 0.0), (90.0, 300.0, 280.0));
-        stair
+        // 280 cm up over 300 cm, climbing toward -y.
+        let mut flight = piece(2, (0.0, 0.0), (90.0, 300.0, 280.0));
+        flight.catalog = "stairs".into();
+        let mut block = piece(2, (0.0, 0.0), (90.0, 300.0, 280.0));
+        block
             .properties
             .insert(Furniture::ROLE_KEY.into(), "stair".into());
         // A sliding door: its approach reaches 70 cm each way, 50 cm of it
@@ -2712,7 +2724,7 @@ mod tests {
             });
             door
         };
-        let blocked = |door: &Furniture| {
+        let blocked = |door: &Furniture, stair: &Furniture| {
             let mut home = Home::default();
             home.furniture = vec![door.clone(), stair.clone()];
             let found = check_layout(&home).contains(&Issue::BlocksDoor {
@@ -2722,8 +2734,9 @@ mod tests {
             assert_eq!(found, door_blocked_by(&home, door) == [FurnitureId(2)]);
             found
         };
-        assert!(!blocked(&door_at(-170.0)), "beside the high end");
-        assert!(blocked(&door_at(170.0)), "beside the low end");
+        assert!(!blocked(&door_at(-170.0), &flight), "beside the high end");
+        assert!(blocked(&door_at(170.0), &flight), "beside the low end");
+        assert!(blocked(&door_at(-170.0), &block), "a solid block");
     }
 
     /// A worktop drawn as an L with `pts`: a door or a window in the empty
