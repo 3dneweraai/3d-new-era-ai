@@ -2191,6 +2191,38 @@ mod tests {
                 crate::symbols::SymbolShape::Line { .. } => false,
             });
         assert!(!corner_filled, "the L's empty corner is not filled");
+
+        let sofa = find("sofa-l")
+            .unwrap()
+            .instantiate(FurnitureId(3), Point2::new(0.0, 0.0));
+        let (hw, hd) = (sofa.width / 2.0, sofa.depth / 2.0);
+        let shapes = crate::symbols::plan_symbol(&sofa);
+        let fills: Vec<_> = shapes
+            .iter()
+            .filter_map(|shape| match shape {
+                crate::symbols::SymbolShape::Fill { points, .. } => Some(points),
+                crate::symbols::SymbolShape::Line { .. } => None,
+            })
+            .collect();
+        assert!(!fills.is_empty(), "the sofa-l is filled");
+        let corner = (-hw * 0.9, hd * 0.9);
+        let inside = |poly: &[(f64, f64)], p: (f64, f64)| {
+            let mut odd = false;
+            let mut j = poly.len() - 1;
+            for i in 0..poly.len() {
+                let (a, b) = (poly[i], poly[j]);
+                if (a.1 > p.1) != (b.1 > p.1) && p.0 < (b.0 - a.0) * (p.1 - a.1) / (b.1 - a.1) + a.0
+                {
+                    odd = !odd;
+                }
+                j = i;
+            }
+            odd
+        };
+        assert!(
+            fills.iter().all(|poly| !inside(poly, corner)),
+            "the sofa-l's empty corner is not filled"
+        );
     }
 
     #[test]

@@ -220,6 +220,12 @@ impl Fixture {
         if by_catalog.is_some() {
             return by_catalog;
         }
+        // A hand-drawn solid is a mass — a slab, a pool's concrete — and its
+        // name describes it, not a fixture: "VASO DE LA PISCINA" is a pool
+        // vessel in Spanish, no toilet.
+        if piece.catalog == "solid" {
+            return None;
+        }
         // By name only a piece of a fixture's size whose name starts with it:
         // "Pia centralizada", "10 — Vaso suíte" — never "Gavetão pia —
         // moldura", a part of the cabinet under it.
@@ -1398,6 +1404,36 @@ mod tests {
             piece(22, "shower", "Box", (150.0, 200.0), (90.0, 90.0, 200.0)),
         ];
         home
+    }
+
+    #[test]
+    fn a_hand_drawn_solid_is_never_a_fixture_by_its_name() {
+        let pool = piece(
+            40,
+            "solid",
+            "VASO DE LA PISCINA (hormigón armado y relleno)",
+            (286.0, 1944.0),
+            (522.0, 361.0, 115.0),
+        );
+        assert_eq!(Fixture::of(&pool), None);
+        let mut home = Home::default();
+        home.furniture = vec![pool];
+        assert!(
+            !check(&home).iter().any(|f| f.key.ends_with(":f40")),
+            "{:?}",
+            check(&home).into_iter().map(|f| f.key).collect::<Vec<_>>()
+        );
+        // A catalog toilet and an imported piece named as one still are.
+        let toilet = piece(41, "toilet", "Vaso", (0.0, 0.0), (40.0, 63.0, 62.0));
+        assert_eq!(Fixture::of(&toilet), Some(Fixture::Toilet));
+        let imported = piece(
+            42,
+            "imported",
+            "10 — Vaso suíte",
+            (0.0, 0.0),
+            (40.0, 63.0, 62.0),
+        );
+        assert_eq!(Fixture::of(&imported), Some(Fixture::Toilet));
     }
 
     #[test]
