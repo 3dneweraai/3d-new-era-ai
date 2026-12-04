@@ -40,6 +40,60 @@ fn finish(piece: &mut newera_core::Furniture, raw: &str, color_given: bool) -> E
     Ok(())
 }
 
+/// The pieces a group is drawn with: its parts, and theirs in turn. A group
+/// has no surface of its own, so a color kept on it alone changes nothing
+/// on screen.
+fn leaves_mut(piece: &mut newera_core::Furniture) -> Vec<&mut newera_core::Furniture> {
+    if piece.children.is_empty() {
+        return vec![piece];
+    }
+    piece.children.iter_mut().flat_map(leaves_mut).collect()
+}
+
+/// Gives a group's color and finish to the parts that draw it — a roof's
+/// panels, the pieces of a group put together with `arrange`. Glass stays
+/// glass: a skylight in a roof keeps its tint unless every part is glass.
+fn paint_parts(
+    group: &mut newera_core::Furniture,
+    color: Option<[u8; 3]>,
+    mat: Option<&str>,
+) -> EditResult<()> {
+    let mut parts = leaves_mut(group);
+    if parts.iter().any(|p| p.opacity.is_none()) {
+        parts.retain(|p| p.opacity.is_none());
+    }
+    for part in parts {
+        part.color = color.or(part.color);
+        if let Some(raw) = mat {
+            finish(part, raw, color.is_some())?;
+        }
+    }
+    Ok(())
+}
+
+/// Where a joinery build's color or finish is set. Its parts are rebuilt
+/// from its parameters on every change, so a color given to the group
+/// would be drawn by nothing and one given to the parts lost on the next
+/// rebuild. `None` when the piece is not a joinery build.
+fn joinery_finish(piece: &newera_core::Furniture) -> Option<String> {
+    let kind = piece.properties.get(newera_joinery::KIND_KEY)?;
+    let id = piece.id;
+    let in_run = piece.properties.contains_key(newera_joinery::RUN_KEY);
+    Some(match (kind.as_str(), in_run) {
+        ("countertop", true) => {
+            "the run builds it: use cabinet_run on its wall with p.top_material".into()
+        }
+        ("countertop", false) => format!("use joinery id={id} p.material"),
+        (_, true) => "the run builds it: use cabinet_run on its wall with p.color (carcass) or p.front (fronts)".into(),
+        ("cabinet" | "filler", false) => {
+            format!("use joinery id={id} p.color (carcass) or p.front (fronts)")
+        }
+        ("slats", false) => format!("use joinery id={id} p.finish"),
+        ("sofa", false) => format!("use joinery id={id} p.color"),
+        (other, false) => format!("a {other} takes no color or finish of its own"),
+    })
+}
+
 /// Resolves a wall type id; `none` clears it.
 fn wall_type(raw: &str) -> EditResult<Option<&'static newera_core::WallType>> {
     if raw == "none" {
@@ -1192,6 +1246,17 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
                 Element::Label(l)
             }
             Element::Furniture(mut f) => {
+                // A joinery build's group draws nothing itself and its parts
+                // are rebuilt: the color goes where the build reads it.
+                if let Some(field) = [("color", spec.color.is_some()), ("mat", spec.mat.is_some())]
+                    .into_iter()
+                    .find_map(|(field, given)| given.then_some(field))
+                    && let Some(instead) = joinery_finish(&f)
+                {
+                    return Err(format!(
+                        "`{field}` on {id} would not be drawn: its parts are rebuilt from its parameters; {instead}"
+                    ));
+                }
                 if let Some(pts) = &spec.pts {
                     if !matches!(f.shape, Some(newera_core::SolidShape::Outline(_))) {
                         return Err(format!(
@@ -1310,6 +1375,11 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
                 // is renamed on the pieces that moved.
                 if spec.stretch.is_none() && f.is_group() && f.children == before.children {
                     f.follow_group_change(&before);
+                }
+                // Painted after its pieces followed the box: they are what
+                // is drawn, and the check above compares them unpainted.
+                if f.is_group() && (spec.color.is_some() || spec.mat.is_some()) {
+                    paint_parts(&mut f, spec.color, spec.mat.as_deref())?;
                 }
                 Element::Furniture(f)
             }
@@ -1549,6 +1619,11 @@ fn rename_part(
                 "to change its `{bad}`, take it out with arrange ungroup ids=[{}] and group again after",
                 owner.id
             )
+        } else if let Some(instead) =
+            joinery_finish(owner).filter(|_| ["color", "mat"].contains(&bad.as_str()))
+        {
+            // The group refuses it too: say where the finish is set.
+            format!("`{bad}` belongs to the group; {instead}")
         } else {
             format!("`{bad}` belongs to the group")
         };
@@ -2392,6 +2467,151 @@ mod tests {
             "{err}"
         );
         assert!(!err.contains("belongs to the group"), "{err}");
+    }
+
+    #[test]
+    fn a_color_given_to_a_group_reaches_the_parts_that_draw_it() {
+        // `update color` on a roof answered "changed" and its panels stayed
+        // red: only the group, which draws nothing, took the color.
+        let mut doc = Document::default();
+        let params: CreateParams = serde_json::from_str(
+            r#"{"roofs":[{"pts":[[0,0],[600,0],[600,400],[0,400]],"skylights":[{"at":[300,100]}]}]}"#,
+        )
+        .unwrap();
+        let roof = create(&mut doc, params).unwrap().ids.pop().unwrap();
+        update(
+            &mut doc,
+            vec![UpdateSpec {
+                id: roof.clone(),
+                color: Some([60, 60, 60]),
+                ..UpdateSpec::default()
+            }],
+        )
+        .unwrap();
+        let id: newera_core::FurnitureId = roof.parse().unwrap();
+        let group = doc.home().find_piece(id).unwrap().clone();
+        let (glass, panels): (Vec<_>, Vec<_>) = group
+            .visible_leaves()
+            .into_iter()
+            .partition(|p| p.opacity.is_some());
+        assert!(!panels.is_empty() && !glass.is_empty(), "{group:?}");
+        for panel in panels {
+            assert_eq!(panel.color, Some([60, 60, 60]), "{}", panel.name);
+        }
+        // The skylight stays glass.
+        for pane in glass {
+            assert_eq!(pane.color, Some([168, 206, 226]), "{}", pane.name);
+        }
+
+        // A group put together by hand takes a finish the same way.
+        let ids = place(
+            &mut doc,
+            vec![
+                PlaceSpec {
+                    cat: "wardrobe".into(),
+                    at: Some(Point2::new(100.0, 700.0)),
+                    ..PlaceSpec::default()
+                },
+                PlaceSpec {
+                    cat: "wardrobe".into(),
+                    at: Some(Point2::new(300.0, 700.0)),
+                    ..PlaceSpec::default()
+                },
+            ],
+        )
+        .unwrap();
+        let parts: Vec<ElementId> = ids.iter().map(|i| i.parse().unwrap()).collect();
+        let arranged = newera_core::arrange::group(&mut doc, &parts, "").unwrap();
+        update(
+            &mut doc,
+            vec![UpdateSpec {
+                id: arranged.to_string(),
+                mat: Some("#c8b89a".into()),
+                ..UpdateSpec::default()
+            }],
+        )
+        .unwrap();
+        for raw in &ids {
+            let part = doc.home().find_piece(raw.parse().unwrap()).unwrap();
+            assert_eq!(part.color, Some([0xc8, 0xb8, 0x9a]), "{}", part.name);
+        }
+    }
+
+    #[test]
+    fn a_color_given_to_joinery_is_sent_to_the_parameter_that_draws_it() {
+        // `update mat` on a cabinet_run countertop changed the group and
+        // left its top in stone; on a cabinet it changed nothing drawn.
+        let mut doc = Document::default();
+        let insert = |doc: &mut Document, build: &newera_joinery::Build, run: bool| {
+            let output = newera_joinery::generate(build).unwrap();
+            let id = doc.new_furniture_id();
+            let mut next = || doc.new_furniture_id();
+            let mut group = newera_joinery::assemble(
+                build,
+                &output,
+                id,
+                Point2::new(100.0, 100.0),
+                0.0,
+                0.0,
+                &mut next,
+            );
+            if run {
+                group
+                    .properties
+                    .insert(newera_joinery::RUN_KEY.into(), "w1:base".into());
+            }
+            doc.execute(Command::insert(group)).unwrap();
+            id
+        };
+        let cabinet = insert(
+            &mut doc,
+            &newera_joinery::Build::Cabinet(newera_joinery::CabinetParams::default()),
+            false,
+        );
+        let top = insert(
+            &mut doc,
+            &newera_joinery::Build::Countertop(newera_joinery::CountertopParams::default()),
+            true,
+        );
+        let before = doc.home().clone();
+        let err = update(
+            &mut doc,
+            vec![UpdateSpec {
+                id: cabinet.to_string(),
+                color: Some([139, 106, 79]),
+                ..UpdateSpec::default()
+            }],
+        )
+        .unwrap_err();
+        assert!(
+            err.contains(&format!("joinery id={cabinet} p.color")),
+            "{err}"
+        );
+        assert!(err.contains("p.front"), "{err}");
+        let err = update(
+            &mut doc,
+            vec![UpdateSpec {
+                id: top.to_string(),
+                mat: Some("marble".into()),
+                ..UpdateSpec::default()
+            }],
+        )
+        .unwrap_err();
+        assert!(err.contains("cabinet_run"), "{err}");
+        assert!(err.contains("p.top_material"), "{err}");
+        // Its top, refused as a part, points at the same place.
+        let slab = doc.home().find_piece(top).unwrap().children[0].id;
+        let err = update(
+            &mut doc,
+            vec![UpdateSpec {
+                id: slab.to_string(),
+                mat: Some("marble".into()),
+                ..UpdateSpec::default()
+            }],
+        )
+        .unwrap_err();
+        assert!(err.contains("p.top_material"), "{err}");
+        assert_eq!(doc.home(), &before, "nothing is written");
     }
 
     #[test]

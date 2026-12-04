@@ -75,6 +75,12 @@ All notable changes to this project are documented here. The format follows
   much. A door beside the high end of a straight flight passes under it. A solid drawn with
   `pts` blocks a door or a window only by its outline. An L sofa covers its seat and chaise, so
   a coffee table in the corner is not an overlap, and `measure` finds the sofa only there (#230).
+- `update color` or `mat` on a group reaches the parts that draw it: a roof's panels, and the
+  pieces of a group made with `arrange`. Skylights stay glass. On a joinery build or a
+  `cabinet_run` countertop, whose parts are rebuilt from parameters, it is refused and names
+  the field to use (`joinery p.color` / `p.front`, `cabinet_run p.top_material`) instead of
+  answering "changed" while nothing on screen changed. A rebuild by `joinery` keeps a name the
+  build was given, and answers with it; `p.name` renames it (#236).
 
 ## [3.5.0] - 2026-12-02
 
