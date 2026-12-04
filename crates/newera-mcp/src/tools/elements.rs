@@ -986,6 +986,18 @@ mod tests {
             }))
             .unwrap();
         };
+        let deepen_to = |id: &str, d: f64, anchor: &str| {
+            s.update(Parameters(UpdateParams {
+                items: serde_json::from_str(&format!(
+                    r#"[{{"id":"{id}","d":{d},"anchor":"{anchor}"}}]"#
+                ))
+                .unwrap(),
+                rename: None,
+                v: None,
+                dry: None,
+            }))
+            .unwrap();
+        };
 
         deepen("f5", "back");
         let home = s.document.read();
@@ -1021,6 +1033,16 @@ mod tests {
         let counter = home.home().find_piece("f5".parse().unwrap()).unwrap();
         let (min, _) = newera_core::plan_bounds(counter);
         assert!((min.y - (-2.5)).abs() < 0.01, "{min:?}");
+        drop(home);
+
+        // `center` says that out loud, as joinery accepts it, instead of
+        // failing the whole batch.
+        deepen_to("f5", 120.0, "center");
+        let home = s.document.read();
+        let counter = home.home().find_piece("f5".parse().unwrap()).unwrap();
+        let (min, max) = newera_core::plan_bounds(counter);
+        assert!((min.y - (-12.5)).abs() < 0.01, "{min:?}");
+        assert!((max.y - 107.5).abs() < 0.01, "{max:?}");
     }
     #[test]
     fn labels_and_dimensions_in_3d() {
