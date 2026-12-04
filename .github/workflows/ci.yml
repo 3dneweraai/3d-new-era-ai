@@ -139,6 +139,17 @@ jobs:
       # Every finding over a fixed corpus, at every Brazilian way of naming a
       # place: too slow unoptimised, so it has its own job and profile.
       - run: cargo test --profile quick -p newera-ergonomics --test golden --locked -- --ignored
+      # A snapshot that moved is written again and kept as an artifact, so
+      # the new files can be read and committed without running the corpus
+      # on a machine of one's own. The job still fails: the diff is for a
+      # person to read.
+      - if: failure()
+        run: NEWERA_UPDATE_GOLDEN=1 cargo test --profile quick -p newera-ergonomics --test golden --locked -- --ignored
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: golden-snapshots
+          path: crates/newera-ergonomics/tests/fixtures/*.txt
 
   msrv:
     name: MSRV (1.95)
