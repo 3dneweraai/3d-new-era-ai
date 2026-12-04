@@ -30,7 +30,7 @@
   <section id="pt" lang="pt-BR" data-title="Privacidade — 3D New Era AI" data-description="O que o 3D New Era AI coleta, onde fica e como desligar: o app no seu computador, o editor no navegador, o relay de IA e o serviço na nuvem.">
   <p class="legal__back"><a href="/">← 3D New Era AI</a> · <a href="/pricing/">Apoiar</a> · <a href="/terms/">Termos</a> · <a href="/refund/">Reembolso</a> · <span class="legal__lang" role="group" aria-label="Idioma / Language"><button type="button" data-lang="pt" aria-pressed="true" lang="pt-BR">PT</button><button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button></span></p>
   <h1>Política de privacidade</h1>
-  <p class="legal__meta">Vigente desde 29 de outubro de 2026.</p>
+  <p class="legal__meta">Vigente desde 2 de dezembro de 2026.</p>
 
   <p>O 3D New Era AI é um editor de plantas e interiores de código aberto, com quatro formas de
   uso. Cada uma trata dados de um jeito, e esta página diz exatamente como. Quem responde por
@@ -46,8 +46,17 @@
   o app envia:</p>
   <ul>
     <li><strong>Relatórios de falha</strong> ao Sentry: o erro, o rastro do código, o sistema
-    operacional e a versão do app. Não vão endereço IP, nome da máquina, o token do MCP nem a
-    planta.</li>
+    operacional e a versão do app, com as linhas de log que vieram antes dele. Não vão endereço
+    IP, nome da máquina, o token do MCP nem a planta.</li>
+    <li><strong>Falhas do próprio processo</strong> (um driver de vídeo que derruba o app, por
+    exemplo) vão como <em>minidump</em>: o estado das threads no instante da queda, com a memória
+    das suas pilhas. Essa memória pode conter um trecho do que o app estava processando, inclusive
+    da planta; ela é usada só para achar a causa da queda.</li>
+    <li><strong>Saúde e desempenho</strong>, também ao Sentry: que o app abriu e se fechou
+    normalmente ou caiu (para medir a estabilidade de cada versão), as linhas de log do app (que
+    podem citar nomes de arquivo, com a pasta pessoal trocada por <code>~</code>), e
+    quanto tempo levou cada ferramenta MCP — só o nome da ferramenta, nunca o que foi pedido a
+    ela.</li>
     <li><strong>Uma contagem de uso</strong> quando o app abre: um identificador aleatório
     desta instalação, a versão, o sistema, a arquitetura e o modo (janela, servidor, stdio). Ela
     passa por um endereço nosso (<code>3dneweraai.com/ping</code>) e de lá vai ao Google
@@ -70,6 +79,16 @@
   <p>O projeto fica na sua aba e no armazenamento local do navegador (para recuperar depois de
   um fechamento acidental). O site usa o Google Analytics para contar visitas, com cookies do
   próprio Google.</p>
+  <p>O site, o editor e o visualizador enviam ao Sentry os erros da página, quanto tempo ela levou
+  para carregar e, em uma visita a cada dez e em toda visita com erro, uma <em>gravação da
+  sessão</em>: a reconstrução do que aconteceu na página (cliques, rolagem, mudanças na tela),
+  não um vídeo. Todo campo de formulário é mascarado, e no editor e no visualizador todo texto e
+  toda imagem também, então nomes de cômodos e anotações da planta não saem do navegador. Tudo
+  passa por um endereço nosso (<code>3dneweraai.com/ping/sentry</code>), e o Sentry não recebe
+  seu endereço IP. Não usa cookies; a gravação guarda um identificador no armazenamento da aba,
+  que some quando ela fecha.</p>
+  <p>No editor e no visualizador, o botão <em>Relatar problema</em> envia ao Sentry o que você
+  escrever, com a gravação da sessão; o e-mail e a captura de tela só vão se você os incluir.</p>
 
   <h2>3. O relay de IA (mcp.3dneweraai.com)</h2>
   <p>Quando você liga o MCP no editor do navegador, a aba recebe um endereço com dois segredos
@@ -123,7 +142,7 @@
   <section id="en" lang="en" data-title="Privacy policy — 3D New Era AI" data-description="What 3D New Era AI collects, where it lives and how to turn it off: the desktop app, the browser editor, the AI relay and the cloud service.">
   <p class="legal__back"><a href="/">← 3D New Era AI</a> · <a href="/pricing/">Support</a> · <a href="/terms/">Terms</a> · <a href="/refund/">Refund</a> · <span class="legal__lang" role="group" aria-label="Idioma / Language"><button type="button" data-lang="pt" aria-pressed="true" lang="pt-BR">PT</button><button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button></span></p>
   <h1>Privacy policy</h1>
-  <p class="legal__meta">Effective October 29, 2026.</p>
+  <p class="legal__meta">Effective December 2, 2026.</p>
   <p>3D New Era AI is an open-source floor plan and interior design editor, used four ways.
   Each handles data differently. The controller is <strong>Leandro Ferreira</strong>, who
   maintains the project, in Brazil. Contact: <a href="mailto:privacidade@3dneweraai.com">privacidade@3dneweraai.com</a>.</p>
@@ -132,7 +151,13 @@
   to the app over loopback (<code>127.0.0.1</code>) or stdio; nothing of the project reaches us.
   With telemetry on (the default; off in the menu, with <code>newera telemetry off</code>, or
   <code>NEWERA_TELEMETRY=0</code> for one run) the app sends crash reports to Sentry (the
-  error, backtrace, OS and app version — never IP address, hostname, MCP token or the plan), one
+  error, backtrace, OS and app version, with the log lines before it — never IP address,
+  hostname, MCP token or the plan); for a crash of the process itself (a graphics driver taking
+  it down, say), a minidump — the threads' state at that moment, with the memory of their stacks,
+  which may hold a fragment of what the app was working on, the plan included, used only to find
+  the cause; whether each run ended normally or crashed, the app's log lines (which may name
+  files, with the home folder replaced by <code>~</code>), and how long each
+  MCP tool took (the tool's name only, never what it was asked); one
   usage ping when it opens (a random install id, version, OS, architecture and mode) through an
   endpoint of ours, <code>3dneweraai.com/ping</code>, which forwards the count to Google
   Analytics without passing your IP address on — only the country, which Cloudflare already
@@ -146,6 +171,15 @@
   <h2>2. The editor in the browser</h2>
   <p>The project lives in your tab and in the browser's local storage, for recovery. The site
   counts visits with Google Analytics, which sets Google's cookies.</p>
+  <p>The site, the editor and the viewer send Sentry the page's errors, how long it took to
+  load and, for one visit in ten and every visit with an error, a <em>session replay</em>: a
+  reconstruction of what happened on the page (clicks, scrolling, changes on screen), not a
+  video. Every form field is masked, and in the editor and the viewer every text and image too,
+  so a plan's room names and notes never leave the browser. It all goes through an address of
+  ours (<code>3dneweraai.com/ping/sentry</code>), and Sentry never gets your IP address. No
+  cookies; the replay keeps an id in the tab's storage, gone when the tab closes.</p>
+  <p>In the editor and the viewer, the <em>Report a problem</em> button sends Sentry what you
+  write, with the session replay; your email and a screenshot go only if you add them.</p>
   <h2>3. The AI relay (mcp.3dneweraai.com)</h2>
   <p>Messages between your AI and your tab pass through and are not stored; the relay keeps only
   the room in memory while it exists, and the IP address of who opens rooms for at most an hour,

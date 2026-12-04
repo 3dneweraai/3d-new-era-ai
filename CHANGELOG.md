@@ -6,6 +6,47 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Crash reports now cover native crashes. A graphics driver, a stack overflow or an abort
+  ends the process before a panic handler runs. A small crash reporter process now writes a
+  minidump when the app dies and sends it. Panics and native crashes carry the debug-file ids
+  that Sentry matches against the uploaded symbols, so each frame shows a function name and a
+  line.
+- Each release gets a crash-free rate. Every run of the app is a session that ends healthy or,
+  on a panic, crashed. A native crash is reported as its own fatal event with the minidump; its
+  session gets no end status. Each release is created in Sentry with its commits and deploy, so a new issue can
+  name the change that likely caused it.
+- Sentry now receives the app's log lines and the timing of every MCP tool call. Only the tool's
+  name is sent, never its arguments. This shows which tools are slow or refuse most often.
+- The site, the browser editor and the viewer report their errors and page load times to
+  Sentry. A tenth of visits, and every visit with an error, also send a session replay. In the
+  editor, all text and fields are masked. Reports go through the site's own endpoint, so no
+  visitor IP address reaches Sentry, and the SDK is served from the site itself.
+- The browser editor and the viewer have a "Report a problem" button. The report goes to
+  Sentry's user feedback with the replay of what led to it. An email and a screenshot are
+  sent only if the person adds them.
+- The weekly run that warms the release build cache reports to a Sentry cron monitor. If it
+  fails or does not run, Sentry opens an issue.
+
+### Fixed
+
+- Errors logged by other libraries no longer reach Sentry as crash reports: the X11 and
+  Wayland clipboard losing its connection, the desktop settings portal answering late, and
+  winit's event loop shutting down. They stay as breadcrumbs. Errors from the app itself and
+  from the window, GPU and MCP layers are still reported (#285).
+- `place` with both `wall` and `at` puts the piece on the side of the wall where `at` is,
+  instead of always facing the centre of the house. The dry run says so (`side of at`) (#288).
+- `delete`, `move`, `accept`, `edit_history` and `edit_levels` take `v`, so a write lands on
+  the plan version it names even when someone switches tabs meanwhile (#221, #289).
+- A dry-run `update` with `v` answers for that version without switching the active tab, and
+  its reply names the version it measured (#293).
+- A hand-drawn solid is never taken for a plumbing fixture by its name. "VASO DE LA PISCINA"
+  no longer asks for a toilet's water and sewer (#290).
+- `update` accepts `anchor: "center"`, the default, instead of failing the batch (#291).
+- The plan symbol of `sofa-l` is its L shape, so a table or rug in the corner beside the
+  chaise stays visible (#292).
+
 ## [3.5.0] - 2026-12-02
 
 Thank you to everyone who built this release with us: Eugene Vereshchagin

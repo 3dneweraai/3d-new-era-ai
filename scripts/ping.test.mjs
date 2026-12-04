@@ -11,7 +11,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { onRequestPost as count, payloadFor } from '../functions/ping/index.js';
-import { onRequestPost as crash, ingest, withoutDsn } from '../functions/ping/sentry.js';
+import { onRequestPost as crash, ingest, withoutDsn, MAX_BODY } from '../functions/ping/sentry.js';
 
 /** A POST the way the app makes it. */
 const posting = (body, url = 'https://3dneweraai.com/ping') =>
@@ -148,4 +148,25 @@ test('a crash report with nowhere to go is accepted and dropped', async () => {
   const { answer, calls } = await sent(crash, { request, env: {} });
   assert.equal(answer.status, 204);
   assert.equal(calls.length, 0);
+});
+
+test('a native crash, minidump and all, goes through; a body far larger does not', async () => {
+  const dsn = { NEWERA_SENTRY_DSN: 'https://thekey@o1.ingest.sentry.io/2' };
+  const header = '{"event_id":"abc"}\n{"type":"attachment","attachment_type":"event.minidump","length":4194304}\n';
+  const minidump = new Uint8Array(4 * 1024 * 1024);
+  const body = new Uint8Array(header.length + minidump.length);
+  body.set(new TextEncoder().encode(header));
+  body.set(minidump, header.length);
+  const request = new Request('https://3dneweraai.com/ping/sentry', { method: 'POST', body });
+  const { answer, calls } = await sent(crash, { request, env: dsn });
+  assert.equal(answer.status, 204);
+  assert.equal(calls[0].options.body.length, body.length);
+
+  const huge = new Request('https://3dneweraai.com/ping/sentry', {
+    method: 'POST',
+    body: new Uint8Array(MAX_BODY + 1),
+  });
+  const refused = await sent(crash, { request: huge, env: dsn });
+  assert.equal(refused.answer.status, 413);
+  assert.equal(refused.calls.length, 0);
 });

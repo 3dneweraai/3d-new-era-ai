@@ -262,9 +262,18 @@ A lista completa de ferramentas MCP, os modos de linha de comando e como compila
 ## Privacidade e telemetria
 
 O app envia relatórios de erro pelo Sentry, junto com as notas que os agentes deixam pela
-ferramenta `feedback` do MCP. Vem **ligada por padrão** e desliga com um clique em
+ferramenta `feedback` do MCP: panics e minidumps de quedas do próprio processo (um driver de
+vídeo que derruba o app), com as linhas de log antes deles; uma sessão por execução, para medir
+quantas execuções de cada versão terminam sem queda; os logs do app; e quanto tempo levou cada
+ferramenta MCP, só pelo nome. Vem **ligada por padrão** e desliga com um clique em
 **Ajuda → Enviar relatórios de erro** (também em **Editar → Preferências…**) ou com `newera telemetry off`. Nada do projeto é
-enviado, nem o IP nem o nome da máquina. Pela mesma chave, abrir o app conta um `app_open` —
+enviado — exceto o que a memória das pilhas de um minidump guardar no instante de uma queda
+nativa, e o que um agente escrever numa nota de `feedback` (o objetivo, a chamada com seus
+argumentos e a resposta, que podem citar cômodos e outros detalhes da planta) —, nem o IP nem
+o nome da máquina; as linhas de log podem citar nomes de arquivo, com a
+pasta pessoal trocada por `~`, e o token do MCP sai de todo relatório (menos da memória de um minidump, que vai como estava). O site e o editor no
+navegador enviam seus erros, tempos de carregamento e gravações de sessão mascaradas do mesmo
+jeito (veja a [política de privacidade](https://3dneweraai.com/privacy/)). Pela mesma chave, abrir o app conta um `app_open` —
 id sorteado da instalação, versão, sistema, arquitetura e modo —, o pedido de apoio conta um
 `support_prompt` quando aparece e qual botão o fechou, e os instaladores contam uma
 instalação e uma desinstalação, dizendo o sistema e se o app veio de uma versão publicada ou

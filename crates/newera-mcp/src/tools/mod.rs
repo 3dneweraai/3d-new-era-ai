@@ -202,11 +202,19 @@ impl ServerHandler for NewEraMcp {
         request: rmcp::model::CallToolRequestParams,
         context: rmcp::service::RequestContext<rmcp::RoleServer>,
     ) -> Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
+        let known = self.tool_router.map.contains_key(request.name.as_ref());
+        // Timed under the tool's name only — never its arguments — and a name
+        // the server does not know is not recorded at all.
+        let timing = newera_telemetry::ToolCall::start(if known {
+            request.name.as_ref()
+        } else {
+            "unknown"
+        });
         let args = serde_json::Value::Object(request.arguments.clone().unwrap_or_default());
         if let Some(why) = self.unknown_argument(&request.name, &args) {
+            timing.finish(newera_telemetry::Outcome::Refused);
             return Ok(refused(why));
         }
-        let known = self.tool_router.map.contains_key(request.name.as_ref());
         #[cfg(not(target_arch = "wasm32"))]
         let answer = if matches!(
             request.name.as_ref(),
@@ -232,6 +240,15 @@ impl ServerHandler for NewEraMcp {
             }
             other => other,
         };
+        timing.finish(match &answer {
+            Ok(rmcp::model::CallToolResponse::Complete(result))
+                if result.is_error == Some(true) =>
+            {
+                newera_telemetry::Outcome::Refused
+            }
+            Ok(_) => newera_telemetry::Outcome::Ok,
+            Err(_) => newera_telemetry::Outcome::Failed,
+        });
         answer.map(|response| match response {
             rmcp::model::CallToolResponse::Complete(mut result) => {
                 crate::output::structure(&mut result);

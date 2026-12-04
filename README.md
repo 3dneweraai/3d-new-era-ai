@@ -387,10 +387,17 @@ crates/
 ## Privacy and telemetry
 
 The app sends crash reports through Sentry, along with the notes agents leave with the MCP
-`feedback` tool. It is **on by default** and off with one click in
+`feedback` tool: panics, and minidumps of native crashes (a graphics driver taking the process
+down), with the log lines before them; one session per run, for each release's crash-free
+rate; the app's logs; and how long each MCP tool took, by name only. It is **on by default** and off with one click in
 **Help → Send error reports** (also in **Edit → Preferences…**), or `newera telemetry off`; `NEWERA_TELEMETRY=0` turns it off
-for a single run. Nothing of the project is sent, nor the IP address or the machine's name,
-and the MCP token is removed from every report. Notes are always kept locally in the config
+for a single run. Nothing of the project is sent — except what a minidump's stack memory may
+hold at the moment of a native crash, and what an agent writes in a `feedback` note (its goal,
+the call it made with its arguments and the answer, which can name rooms and other details of
+the plan) — nor the IP address or the machine's name. Log lines may
+name files, with the home folder replaced by `~`, and the MCP token is removed from every
+report (a minidump's stack memory aside, which is sent as it was). The site and the browser editor report their errors,
+load times and masked session replays the same way (see the [privacy policy](https://3dneweraai.com/privacy/)). Notes are always kept locally in the config
 folder (`notes.jsonl`).
 
 Under the same switch, opening the app counts one `app_open` — a random installation id, the

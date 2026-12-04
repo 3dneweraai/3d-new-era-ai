@@ -118,7 +118,7 @@ Functions:
 | Route | What it does |
 |---|---|
 | `/ping` | One usage event — `app_open` from the app, `install` and `uninstall` from the installers — forwarded to Google Analytics. |
-| `/ping/sentry` | A crash envelope from a build with no DSN, signed with the one the site holds and forwarded to Sentry. |
+| `/ping/sentry` | An envelope from a build with no DSN, or from the site and the browser editor, signed with the DSN the site holds and forwarded to Sentry. Up to 20 MiB, for a native crash's minidump. |
 
 They exist because of where a secret can live. Baked into a binary, a key only reaches the
 builds CI makes: everyone who compiles the app themselves counted for nothing, and a release
