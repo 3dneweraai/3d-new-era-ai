@@ -1998,7 +1998,7 @@ pub(crate) fn set_background(
 mod tests {
     use super::*;
 
-    fn square(doc: &mut Document) -> Vec<String> {
+    pub(super) fn square(doc: &mut Document) -> Vec<String> {
         create(
             doc,
             CreateParams {
@@ -4734,7 +4734,7 @@ mod place_tests {
     #[test]
     fn a_door_goes_into_a_wall_moved_in_the_same_call() {
         let mut doc = Document::default();
-        let walls = square(&mut doc);
+        let walls = super::tests::square(&mut doc);
         let ids = place(
             &mut doc,
             vec![PlaceSpec {
