@@ -37,6 +37,11 @@ All notable changes to this project are documented here. The format follows
   from the window, GPU and MCP layers are still reported (#285).
 - `place` with both `wall` and `at` puts the piece on the side of the wall where `at` is,
   instead of always facing the centre of the house. The dry run says so (`side of at`) (#288).
+- `update` keeps a wall end where it is given. It used to pull the end up to 5 cm onto another
+  wall, so a T written 4 cm from a corner became a corner and the wall tapered. Now only an
+  end that misses a face or a corner by 2 cm or less is welded. An end welded back to where it
+  already was is no longer answered "already had the values asked for". The reply and the dry
+  run name the weld in `welded` (#237).
 - `delete`, `move`, `accept`, `edit_history` and `edit_levels` take `v`, so a write lands on
   the plan version it names even when someone switches tabs meanwhile (#221, #289).
 - A dry-run `update` with `v` answers for that version without switching the active tab, and

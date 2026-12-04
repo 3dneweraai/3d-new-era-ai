@@ -422,9 +422,17 @@ pub(crate) struct RoofSpec {
 /// Ends listed in `fixed` (`(wall, at_start)`) are left alone: an `update`
 /// that moved one end of a wall must not pull the other one somewhere.
 ///
+/// `reach` is how far an end may be pulled: [`newera_core::TOUCH_TOLERANCE`]
+/// for walls being drawn, [`GIVEN_END_REACH`] for ends an `update` places.
+///
 /// Returns each end it moved, `w3.b→[x,y]` (`a` the start, `b` the end), so
 /// the caller is told its coordinates changed.
-fn weld(doc: &Document, walls: &mut [Wall], fixed: &[(newera_core::WallId, bool)]) -> Vec<String> {
+fn weld(
+    doc: &Document,
+    walls: &mut [Wall],
+    fixed: &[(newera_core::WallId, bool)],
+    reach: f64,
+) -> Vec<String> {
     if walls.is_empty() {
         return Vec::new();
     }
@@ -445,7 +453,7 @@ fn weld(doc: &Document, walls: &mut [Wall], fixed: &[(newera_core::WallId, bool)
         .map(|w| w.id)
         .collect();
     let mut moved = Vec::new();
-    for (id, at_start, to) in newera_core::weld_ends(&all, &ids) {
+    for (id, at_start, to) in newera_core::weld_ends_within(&all, &ids, reach) {
         if fixed.contains(&(id, at_start)) {
             continue;
         }
@@ -461,6 +469,14 @@ fn weld(doc: &Document, walls: &mut [Wall], fixed: &[(newera_core::WallId, bool)
     }
     moved
 }
+
+/// How far (cm) `update` pulls a wall end it was given onto another wall.
+///
+/// An end moved by `update` was placed on purpose, one coordinate at a time:
+/// pulling it 4 cm onto the end of the wall beside it turned a T into a
+/// corner and tapered the wall. Only a slip short of a face, or a corner
+/// missed by a centimetre or two, is closed.
+const GIVEN_END_REACH: f64 = 2.0;
 
 /// What [`create`] made: the new ids in order, and the wall ends it moved
 /// onto walls they nearly touched (see [`weld`]).
@@ -535,7 +551,7 @@ pub(crate) fn create(doc: &mut Document, params: CreateParams) -> EditResult<Cre
     let welded = if params.exact {
         Vec::new()
     } else {
-        weld(doc, &mut new_walls, &[])
+        weld(doc, &mut new_walls, &[], newera_core::TOUCH_TOLERANCE)
     };
     let short = new_walls
         .iter()
@@ -923,7 +939,8 @@ pub(crate) fn missing(home: &newera_core::Home, id: ElementId) -> String {
 }
 
 /// Changes elements by id in one step. Returns the wall ends it welded onto
-/// walls they nearly touch (see [`weld`]; only ends that were given move), and
+/// walls they nearly touch (see [`weld`]; only ends that were given move, and
+/// no further than [`GIVEN_END_REACH`]), and
 /// the doors and windows of a reshaped wall that no longer fit in it and were
 /// left where they were.
 pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<Updated> {
@@ -1302,7 +1319,7 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
         }
         commands.push(Command::Update { element: updated });
     }
-    let welded = weld(doc, &mut reshaped, &kept_ends);
+    let welded = weld(doc, &mut reshaped, &kept_ends, GIVEN_END_REACH);
     for wall in reshaped {
         if let Some(command) = commands
             .iter_mut()
@@ -1939,11 +1956,46 @@ mod tests {
         assert_eq!(stub.end, Point2::new(200.0, 10.5), "b was not given");
         assert!(welded.is_empty(), "{welded:?}");
 
-        // The end that is given is welded, and the reply says so.
-        let welded = set(&mut doc, serde_json::json!({"id": id, "b": [200, 10.5]}));
-        assert!(doc.home().walls[1].end.y < 10.5);
+        // An end given a centimetre short of the face is welded, and the
+        // reply says so.
+        let welded = set(&mut doc, serde_json::json!({"id": id, "b": [200, 8.5]}));
+        assert_eq!(doc.home().walls[1].end, Point2::new(200.0, 0.0));
         assert_eq!(welded.len(), 1, "{welded:?}");
         assert!(welded[0].starts_with(&format!("{id}.b→")), "{welded:?}");
+
+        // 3 cm short is where it was asked to be: it stays there.
+        let welded = set(&mut doc, serde_json::json!({"id": id, "b": [200, 10.5]}));
+        assert_eq!(doc.home().walls[1].end, Point2::new(200.0, 10.5));
+        assert!(welded.is_empty(), "{welded:?}");
+    }
+
+    #[test]
+    fn update_keeps_a_t_given_beside_a_corner_as_a_t() {
+        let mut doc = Document::default();
+        let wall = Wall::new(
+            doc.new_wall_id(),
+            Point2::new(0.0, 0.0),
+            Point2::new(400.0, 0.0),
+        );
+        let stub = Wall::new(
+            doc.new_wall_id(),
+            Point2::new(3.7, 300.0),
+            Point2::new(3.7, 100.0),
+        );
+        let id = stub.id.to_string();
+        doc.execute(Command::Batch {
+            commands: vec![Command::insert(wall), Command::insert(stub)],
+        })
+        .unwrap();
+        // Onto the centerline, 3.7 cm from the wall's end: a T there, not
+        // the corner it is beside.
+        let updated = update(
+            &mut doc,
+            vec![serde_json::from_value(serde_json::json!({"id": id, "b": [3.7, 0]})).unwrap()],
+        )
+        .unwrap();
+        assert_eq!(doc.home().walls[1].end, Point2::new(3.7, 0.0));
+        assert!(updated.welded.is_empty(), "{:?}", updated.welded);
     }
 
     #[test]
