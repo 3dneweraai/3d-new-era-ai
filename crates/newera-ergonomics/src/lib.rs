@@ -4898,6 +4898,7 @@ mod tests {
             profile: &profile,
             findings: Vec::new(),
             glass: std::collections::BTreeMap::new(),
+            not_applicable: Vec::new(),
         };
         // Tier A, checked at the source: an error stays an error.
         review.push_ref(
