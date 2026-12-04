@@ -911,6 +911,29 @@ mod tests {
     }
 
     #[test]
+    fn a_run_in_a_room_that_steps_back_from_the_wall_skips_the_notch() {
+        let s = server();
+        // The kitchen steps back from w1 between x = 150 and 350 (a closet
+        // with no walls drawn): it touches w1 in two stretches.
+        let params: CreateParams = serde_json::from_str(
+            r#"{"walls":[{"pts":[[0,0],[600,0],[600,300],[0,300]],"closed":true}],"rooms":[{"name":"Cozinha","pts":[[0,0],[150,0],[150,100],[350,100],[350,0],[600,0],[600,300],[0,300]]}]}"#,
+        )
+        .unwrap();
+        s.create(Parameters(params)).unwrap();
+        let p: newera_joinery::CabinetRunParams =
+            serde_json::from_str(r#"{"wall":"w1","room":"Cozinha"}"#).unwrap();
+        let reply: serde_json::Value =
+            serde_json::from_str(&s.cabinet_run(Parameters(p)).unwrap()).unwrap();
+        for m in reply["modules"].as_array().unwrap() {
+            let (from, w) = (m[2].as_f64().unwrap(), m[3].as_f64().unwrap());
+            assert!(
+                from + w <= 151.5 || from >= 348.5,
+                "{m} in the notch: {reply}"
+            );
+        }
+    }
+
+    #[test]
     fn a_run_planned_again_keeps_the_finish_of_the_countertop_it_replaces() {
         let s = server();
         let params: CreateParams = serde_json::from_str(

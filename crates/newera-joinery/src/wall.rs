@@ -332,21 +332,33 @@ fn room_span(
         }
     }
     cuts.sort_by(f64::total_cmp);
-    let mut span: Option<(f64, f64)> = None;
+    // Each stretch the room runs along without a break: a room that steps
+    // back from the wall (a U around a shaft or closet) touches it twice,
+    // and the run takes one of them, never the notch between.
+    let mut spans: Vec<(f64, f64)> = Vec::new();
+    let mut open = false;
     for pair in cuts.windows(2) {
         let (a, b) = (pair[0], pair[1]);
-        let mid = a.midpoint(b);
-        if b - a > 0.5
-            && inside(
-                points,
-                Point2::new(origin.x + u.0 * mid, origin.y + u.1 * mid),
-            )
-        {
-            span = Some(span.map_or((a, b), |(lo, _)| (lo, b)));
+        if b - a <= 0.5 {
+            continue;
         }
+        let mid = a.midpoint(b);
+        let here = inside(
+            points,
+            Point2::new(origin.x + u.0 * mid, origin.y + u.1 * mid),
+        );
+        match spans.last_mut() {
+            Some(last) if here && open => last.1 = b,
+            _ if here => spans.push((a, b)),
+            _ => {}
+        }
+        open = here;
     }
-    // A centimetre of slack: an outline drawn on a wall's face must not
-    // turn that wall's corner into a cut end.
+    // The longest one; a centimetre of slack, so an outline drawn on a
+    // wall's face doesn't turn that wall's corner into a cut end.
+    let span = spans
+        .into_iter()
+        .max_by(|p, q| (p.1 - p.0).total_cmp(&(q.1 - q.0)));
     span.map_or((from, to), |(lo, hi)| {
         ((lo - 1.0).max(from), (hi + 1.0).min(to))
     })
