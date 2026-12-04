@@ -1010,6 +1010,18 @@ struct Snap {
     keep_hinge: bool,
 }
 
+/// What the specs of one call give a door or window that its seating in a
+/// wall would otherwise replace: the last depth, angle and side to open into,
+/// and whether any spec named the hinge. A spec after the one with `at` still
+/// has the last word.
+#[derive(Default)]
+struct Held {
+    d: Option<f64>,
+    angle: Option<f64>,
+    into: Option<Point2>,
+    keep_hinge: bool,
+}
+
 /// Seats the doors and windows moved with `at` into the walls as `commands`
 /// leave them, on the storeys they end on. Says which wall each one went
 /// into, or that it is in none.
@@ -1029,6 +1041,9 @@ fn snap_openings(
             *slot = w.clone();
         }
     }
+    // An arc wall cuts no openings and is measured here by its chord: a door
+    // seated in it would stand off the wall, cutting nothing.
+    staged.walls.retain(|w| !w.is_arc());
     for snap in snaps {
         let Some(f) = commands.iter_mut().find_map(|c| match c {
             Command::Update {
@@ -1092,6 +1107,7 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
     let mut commands = Vec::with_capacity(items.len());
     let mut notes = Vec::new();
     let mut snaps: Vec<Snap> = Vec::new();
+    let mut held: Vec<(newera_core::FurnitureId, Held)> = Vec::new();
     let mut reshaped: Vec<Wall> = Vec::new();
     // The ends of reshaped walls that were not given: they stay put.
     let mut kept_ends: Vec<(newera_core::WallId, bool)> = Vec::new();
@@ -1385,6 +1401,20 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
                         keep_hinge: spec.hinge_right.is_some(),
                     });
                 }
+                if f.is_opening() {
+                    let at = held
+                        .iter()
+                        .position(|(id, _)| *id == f.id)
+                        .unwrap_or_else(|| {
+                            held.push((f.id, Held::default()));
+                            held.len() - 1
+                        });
+                    let h = &mut held[at].1;
+                    h.d = spec.d.or(h.d);
+                    h.angle = spec.angle.or(h.angle);
+                    h.into = spec.into.or(h.into);
+                    h.keep_hinge |= spec.hinge_right.is_some();
+                }
                 if let Some(anchor) = &spec.anchor {
                     hold_face(&mut f, anchor, was)?;
                 }
@@ -1512,6 +1542,16 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
             *command = Command::Update {
                 element: Element::Wall(wall),
             };
+        }
+    }
+    // Every spec for a door has its say once it is seated, not only the one
+    // that moved it.
+    for snap in &mut snaps {
+        if let Some((_, h)) = held.iter().find(|(id, _)| *id == snap.id) {
+            snap.d = h.d;
+            snap.angle = h.angle;
+            snap.into = h.into;
+            snap.keep_hinge = h.keep_hinge;
         }
     }
     snap_openings(doc.home(), &mut commands, snaps, &mut notes)?;
@@ -4771,6 +4811,99 @@ mod place_tests {
         assert_eq!(
             updated.notes,
             [format!("{} snapped into {}", ids[0], walls[1])]
+        );
+    }
+
+    #[test]
+    fn a_later_spec_for_a_moved_door_keeps_its_depth_and_angle() {
+        let mut doc = Document::default();
+        let walls = super::tests::square(&mut doc);
+        let ids = place(
+            &mut doc,
+            vec![PlaceSpec {
+                cat: "door".into(),
+                wall: Some(walls[0].clone()),
+                along: Some(200.0),
+                ..PlaceSpec::default()
+            }],
+        )
+        .unwrap();
+        // Moved first, then given a depth and an angle by a second spec.
+        update(
+            &mut doc,
+            vec![
+                UpdateSpec {
+                    id: ids[0].clone(),
+                    at: Some(Point2::new(150.0, 0.0)),
+                    ..UpdateSpec::default()
+                },
+                UpdateSpec {
+                    id: ids[0].clone(),
+                    d: Some(30.0),
+                    angle: Some(45.0),
+                    ..UpdateSpec::default()
+                },
+            ],
+        )
+        .unwrap();
+        let door = doc.home().find_piece(ids[0].parse().unwrap()).unwrap();
+        assert!(door.position.distance(Point2::new(150.0, 0.0)) < 1e-6);
+        assert!((door.depth - 30.0).abs() < 1e-6, "{}", door.depth);
+        assert!((door.angle - 45.0).abs() < 1e-6, "{}", door.angle);
+    }
+
+    #[test]
+    fn a_door_moved_onto_an_arc_wall_is_not_snapped_into_it() {
+        let mut doc = Document::default();
+        let walls = create(
+            &mut doc,
+            CreateParams {
+                walls: vec![
+                    WallPath {
+                        pts: vec![Point2::new(0.0, 0.0), Point2::new(400.0, 0.0)],
+                        arc: Some(180.0),
+                        ..WallPath::default()
+                    },
+                    WallPath {
+                        pts: vec![Point2::new(0.0, 600.0), Point2::new(400.0, 600.0)],
+                        ..WallPath::default()
+                    },
+                ],
+                ..CreateParams::default()
+            },
+        )
+        .unwrap()
+        .ids;
+        let ids = place(
+            &mut doc,
+            vec![PlaceSpec {
+                cat: "door".into(),
+                wall: Some(walls[1].clone()),
+                along: Some(200.0),
+                ..PlaceSpec::default()
+            }],
+        )
+        .unwrap();
+        // On the arc's chord: an arc cuts no openings, so the door stays put.
+        let notes = update(
+            &mut doc,
+            vec![UpdateSpec {
+                id: ids[0].clone(),
+                at: Some(Point2::new(200.0, 0.0)),
+                ..UpdateSpec::default()
+            }],
+        )
+        .unwrap()
+        .notes;
+        let door = doc.home().find_piece(ids[0].parse().unwrap()).unwrap();
+        assert!(door.position.distance(Point2::new(200.0, 0.0)) < 1e-6);
+        assert!(
+            notes.iter().any(|n| n.contains("is in no wall")),
+            "{notes:?}"
+        );
+        assert!(
+            !notes.iter().any(|n| n.contains("snapped into")),
+            "{notes:?}"
         );
     }
 
