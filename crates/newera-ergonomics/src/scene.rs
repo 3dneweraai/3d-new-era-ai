@@ -84,6 +84,39 @@ impl Unit<'_> {
     }
 }
 
+impl<'a> Unit<'a> {
+    /// What it holds, for counting: itself, or — when it is a plain group the
+    /// review reads as nothing in particular — the pieces inside it, however
+    /// deep. A bedroom set grouped, or a pair of wardrobes grouped with one
+    /// of them mirrored, is still beds and wardrobes. A joinery build is one
+    /// piece, and an embedded appliance is a unit of its own already.
+    pub(crate) fn contents(&self) -> Vec<(&'a Furniture, Use)> {
+        let mut out = Vec::new();
+        gather(self.piece, self.what, self.params.is_some(), &mut out);
+        out
+    }
+}
+
+fn gather<'a>(piece: &'a Furniture, what: Use, built: bool, out: &mut Vec<(&'a Furniture, Use)>) {
+    if what != Use::Other || built || piece.children.is_empty() {
+        out.push((piece, what));
+        return;
+    }
+    for child in piece
+        .children
+        .iter()
+        .filter(|c| c.visible && !c.is_opening() && !c.properties.contains_key("joinery:embedded"))
+    {
+        let params = joinery(child);
+        gather(
+            child,
+            classify(child, params.as_ref()),
+            params.is_some(),
+            out,
+        );
+    }
+}
+
 fn joinery(piece: &Furniture) -> Option<serde_json::Value> {
     serde_json::from_str(piece.properties.get("joinery:params")?).ok()
 }
@@ -359,6 +392,10 @@ fn room_use_by_name(room: &Room) -> Option<RoomUse> {
         RoomUse::Kitchen
     } else if says.has(M::Laundry) {
         RoomUse::Laundry
+    } else if says.has(M::Business) {
+        // A shop or a showroom is not a living room because it says "sala",
+        // nor a bedroom because a bed is on display in it.
+        RoomUse::Other
     } else if says.has(M::Dining) {
         RoomUse::Dining
     } else if says.any(&[M::Living, M::Tv]) {
@@ -404,6 +441,16 @@ impl Space<'_> {
                 .room
                 .mentions()
                 .has(newera_core::vocabulary::Mention::Closet)
+    }
+
+    /// A room named as a shop or a showroom: what stands in it is on
+    /// display, not installed for anybody to live with.
+    pub(crate) fn on_display(&self) -> bool {
+        self.what == RoomUse::Other
+            && self
+                .room
+                .mentions()
+                .has(newera_core::vocabulary::Mention::Business)
     }
 
     pub fn label(&self) -> String {

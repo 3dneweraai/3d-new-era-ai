@@ -351,6 +351,11 @@ impl NewEraMcp {
         if !orphaned.is_empty() {
             out["orphaned"] = serde_json::json!(orphaned);
         }
+        // Checks set aside, so a showroom with no bathroom finding is not
+        // read as one whose bathroom passed.
+        if !report.not_applicable.is_empty() {
+            out["not_applicable"] = serde_json::json!(report.not_applicable);
+        }
         out.to_string()
     }
     /// Layout check that also applies acceptances; the tools split that between `layout` and `accept`.

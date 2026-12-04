@@ -195,8 +195,21 @@ pub struct Capacity {
     pub bathrooms: u32,
     pub dining_seats: u32,
     pub living_seats: u32,
-    /// Wardrobe front length in bedrooms and dedicated closets, cm.
+    /// Wardrobe front length in bedrooms, dedicated closets and any room a
+    /// bed stands in, cm.
     pub wardrobe_cm: f64,
+}
+
+/// A check that was not made because what it presumes does not hold here:
+/// the residents of a showroom, the gas of a stove on display. Said, so that
+/// silence is not read as a pass.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct NotApplicable {
+    /// The rules set aside, by the id their findings are keyed with:
+    /// `no_toilet`.
+    pub rules: Vec<&'static str>,
+    pub place: String,
+    pub why: Text,
 }
 
 impl Capacity {
@@ -222,6 +235,8 @@ pub struct Report {
     pub capacity: Capacity,
     /// Worst first.
     pub findings: Vec<Finding>,
+    /// Checks set aside because the project is not what they presume.
+    pub not_applicable: Vec<NotApplicable>,
     /// The sources the findings stand on, each one once.
     pub refs: Vec<&'static Standard>,
     /// Where this review was conducted, which is what decides how much each
@@ -256,6 +271,7 @@ struct Review<'s, 'a> {
     /// Every figure the rules ask for, resolved at `place` once.
     figures: std::collections::BTreeMap<&'static str, Resolved>,
     findings: Vec<Finding>,
+    not_applicable: Vec<NotApplicable>,
     /// Glass that lights and airs each room, shared across rooms open to
     /// each other — see [`glass_by_room`].
     glass: std::collections::BTreeMap<newera_core::RoomId, f64>,
@@ -277,21 +293,56 @@ fn house_capacity(home: &Home, scene: &Scene<'_>) -> Capacity {
     })
 }
 
-/// What one storey holds.
+/// What one storey holds: every piece, inside groups too, wherever it
+/// stands.
 fn capacity_of(scene: &Scene<'_>) -> Capacity {
     let mut c = Capacity::default();
-    for (i, u) in scene.units.iter().enumerate() {
-        let room = scene.spaces.iter().find(|s| s.units.contains(&i));
-        match u.what {
+    // Each piece with the room it stands in, groups opened up.
+    let pieces: Vec<(Option<usize>, Use, f64)> = scene
+        .units
+        .iter()
+        .enumerate()
+        .flat_map(|(i, u)| {
+            let room = scene.spaces.iter().position(|s| s.units.contains(&i));
+            u.contents().into_iter().map(move |(piece, what)| {
+                // A piece inside a group stands where it stands, not where
+                // the group's centre falls: a group may span two rooms.
+                let at = if std::ptr::eq(piece, u.piece) {
+                    room
+                } else {
+                    scene.room_at(piece.position).and_then(|k| {
+                        let id = scene.home.rooms[k].id;
+                        scene.spaces.iter().position(|s| s.room.id == id)
+                    })
+                };
+                (at, what, piece.width)
+            })
+        })
+        .collect();
+    // Where somebody sleeps, whatever the room is called: the bed and the
+    // wardrobe of a studio stand in its living room.
+    let sleeps = |room: usize| {
+        pieces
+            .iter()
+            .any(|&(r, what, _)| r == Some(room) && matches!(what, Use::Bed(_) | Use::Crib))
+    };
+    // Not the linen cabinet of a laundry: clothes are kept where people
+    // sleep and dress.
+    let dresses = |room: Option<usize>| {
+        room.is_none_or(|k| {
+            let space = &scene.spaces[k];
+            space.what == RoomUse::Bedroom || space.is_closet() || sleeps(k)
+        })
+    };
+    for &(room, what, width) in &pieces {
+        match what {
             Use::Bed(n) => c.beds += n,
             Use::Crib => c.beds += 1,
             Use::DiningTable(n) | Use::DiningSet(n) => c.dining_seats += n,
             Use::Stool => c.dining_seats += 1,
             Use::Sofa(n) => c.living_seats += n,
             Use::Armchair => c.living_seats += 1,
-            Use::Wardrobe if room.is_none_or(|r| r.what == RoomUse::Bedroom || r.is_closet()) => {
-                c.wardrobe_cm += u.piece.width;
-            }
+            Use::Wardrobe if dresses(room) => c.wardrobe_cm += width,
             _ => {}
         }
     }
@@ -309,7 +360,42 @@ fn capacity_of(scene: &Scene<'_>) -> Capacity {
     c
 }
 
+/// Whether the project is a home. One whose rooms name a shop, a showroom or
+/// a commercial suite, and none of them a bedroom, is not: the rules about
+/// the people who live there have nobody to count.
+fn dwelling(home: &Home, c: &Capacity) -> bool {
+    // What the room says it is: a declared use wins over its name.
+    c.bedrooms > 0
+        || !home
+            .rooms
+            .iter()
+            .any(|r| r.mentions().has(newera_core::vocabulary::Mention::Business))
+}
+
 impl Review<'_, '_> {
+    /// Rules set aside at `place`, and why; one entry per place and reason.
+    fn not_applicable(&mut self, rules: &[Rule], place: &str, why: Text) {
+        let ids = rules.iter().copied().map(Rule::id);
+        match self
+            .not_applicable
+            .iter_mut()
+            .find(|n| n.place == place && n.why == why)
+        {
+            Some(same) => {
+                for id in ids {
+                    if !same.rules.contains(&id) {
+                        same.rules.push(id);
+                    }
+                }
+            }
+            None => self.not_applicable.push(NotApplicable {
+                rules: ids.collect(),
+                place: place.to_owned(),
+                why,
+            }),
+        }
+    }
+
     fn room_program(&mut self) {
         for space in &self.scene.spaces {
             let sanitary: Vec<_> = space
@@ -464,10 +550,28 @@ impl Review<'_, '_> {
         }
     }
 
-    fn occupancy(&mut self, c: &Capacity) {
+    fn occupancy(&mut self, c: &Capacity, dwelling: bool) {
         let p = self.profile.clone();
         let people = p.occupants.max(1);
         let home = "Casa";
+        if !dwelling {
+            self.not_applicable(
+                &[
+                    Rule::SleepingPlaces,
+                    Rule::BedroomCrowding,
+                    Rule::BedroomSharing,
+                    Rule::NoBedroom,
+                    Rule::NoToilet,
+                    Rule::BathroomCount,
+                    Rule::DiningSeats,
+                    Rule::LivingSeats,
+                    Rule::WardrobeCapacity,
+                ],
+                home,
+                say!("Projeto não residencial: há loja, showroom ou sala comercial e nenhum dormitório, então camas, banheiros, lugares e guarda-roupa de moradores não se aplicam."),
+            );
+            return;
+        }
         if c.beds < people {
             self.push(
                 Rule::SleepingPlaces,
@@ -508,6 +612,14 @@ impl Review<'_, '_> {
                     say!("{} moradores por dormitório; com {} dormitórios ninguém divide com mais de uma pessoa.", cm(per), people.div_ceil(most.bound.value() as u32)),
                 );
             }
+        } else if people > 1 && c.beds > 0 {
+            // Somewhere to sleep, only not a room of its own: a studio.
+            self.push(
+                Rule::NoBedroom,
+                Severity::Dica,
+                home,
+                "Nenhum dormitório separado: as camas estão num ambiente de uso comum, como numa quitinete ou num estúdio. Se há quarto, nomeie-o (Quarto, Suíte).",
+            );
         } else if people > 1 {
             self.push(
                 Rule::NoBedroom,
@@ -1841,8 +1953,18 @@ impl Review<'_, '_> {
             }
             // --- NBR 13103: a gas appliance needs permanent ventilation ---
             if let Some(stove) = find(|u| matches!(u, Use::Stove)) {
-                let gas = !electric(&stove.piece.name);
-                if gas {
+                let gas = !electric(stove.piece);
+                if gas && space.on_display() {
+                    self.not_applicable(
+                        &[
+                            Rule::GasVentPartial,
+                            Rule::GasWithoutVent,
+                            Rule::GasWindowNotVent,
+                        ],
+                        &label,
+                        say!("Loja ou showroom: o fogão está exposto, não instalado, e as regras de gás não se aplicam. Se ele for ligado ao gás, declare o ambiente como cozinha."),
+                    );
+                } else if gas {
                     let glass = self.glass.get(&space.room.id).copied().unwrap_or_default();
                     // A permanent grille to the outside, low and high.
                     let grilles = scene
@@ -2099,8 +2221,14 @@ impl Review<'_, '_> {
             let sleeps = units.iter().any(|u| matches!(u.what, Use::Bed(_)));
             let gas_cooking = units
                 .iter()
-                .any(|u| u.what == Use::Stove && !electric(&u.piece.name));
-            if sleeps && gas_cooking {
+                .any(|u| u.what == Use::Stove && !electric(u.piece));
+            if sleeps && gas_cooking && space.on_display() {
+                self.not_applicable(
+                    &[Rule::GasCookingInBedroom],
+                    &label,
+                    say!("Loja ou showroom: o fogão está exposto, não instalado, e as regras de gás não se aplicam. Se ele for ligado ao gás, declare o ambiente como cozinha."),
+                );
+            } else if sleeps && gas_cooking {
                 self.push_ref(
                     Rule::GasCookingInBedroom,
                     Severity::Dica,
@@ -2272,19 +2400,33 @@ fn without_distance(mut fix: serde_json::Value) -> serde_json::Value {
 }
 
 /// Whether `p` lies on the outline of a polygon, within `tolerance` cm.
-/// Does the name say the cooktop burns nothing?
-fn electric(name: &str) -> bool {
-    let n = name.to_lowercase();
-    [
-        "induç",
-        "induc",
-        "induction",
-        "elétric",
-        "eletric",
-        "electric",
+/// Does the piece say the cooktop burns nothing? Its name, or else what an
+/// imported model carries: its commercial model, its description, its file.
+/// A hob named by its brand says "induction" only there. Gas said anywhere
+/// wins: a gas stove "com acendimento elétrico" still burns gas.
+fn electric(piece: &newera_core::Furniture) -> bool {
+    let info = &piece.info;
+    let said: Vec<String> = [
+        Some(&piece.name),
+        info.model_name.as_ref(),
+        info.description.as_ref(),
+        info.information.as_ref(),
+        piece.model.as_ref(),
     ]
-    .iter()
-    .any(|w| n.contains(w))
+    .into_iter()
+    .flatten()
+    .map(String::as_str)
+    .map(newera_core::fold)
+    .collect();
+    let gas = said.iter().any(|n| {
+        n.split(|c: char| !c.is_alphanumeric())
+            .any(|w| matches!(w, "gas" | "glp"))
+    });
+    !gas && said.iter().any(|n| {
+        ["induc", "eletric", "electric", "vitroceram"]
+            .iter()
+            .any(|w| n.contains(w))
+    })
 }
 
 /// Distance from a point to the outline of a room, cm.
@@ -2655,9 +2797,10 @@ fn review_with(home: &Home, profile: &Profile, weigh_fixes: bool) -> Report {
         place: place.clone(),
         profile,
         findings: Vec::new(),
+        not_applicable: Vec::new(),
     };
     let capacity = house_capacity(home, &scene);
-    review.occupancy(&capacity);
+    review.occupancy(&capacity, dwelling(home, &capacity));
     review.clearances();
     review.doors();
     review.rooms();
@@ -2670,6 +2813,7 @@ fn review_with(home: &Home, profile: &Profile, weigh_fixes: bool) -> Report {
     review.electrical();
     review.plumbing();
     review.guards();
+    let not_applicable = review.not_applicable;
     // Establish identity before presentation grouping: accepting a warning
     // for one room or piece must never accept the same text elsewhere.
     let mut findings: Vec<Finding> = Vec::new();
@@ -2796,6 +2940,7 @@ fn review_with(home: &Home, profile: &Profile, weigh_fixes: bool) -> Report {
         score: 100u32.saturating_sub(penalty),
         capacity,
         findings,
+        not_applicable,
         refs,
         place,
     }
@@ -3404,6 +3549,222 @@ mod tests {
             assert_eq!(findings[0].key, key);
             assert!(findings[0].message.contains("0.61 m²"));
         }
+    }
+
+    /// A studio: the double bed and the wardrobe stand in the living room.
+    /// Two people have somewhere to sleep and somewhere to keep their
+    /// clothes; what the flat lacks is a room of its own for sleeping.
+    #[test]
+    fn a_studio_sleeps_two_and_keeps_its_wardrobe_in_the_living_room() {
+        let mut home = Home::default();
+        square(&mut home, "Sala", 500.0, 400.0);
+        home.furniture = vec![
+            piece(20, "bed-double", (120.0, 117.5), (160.0, 200.0, 50.0), 0.0),
+            piece(21, "sofa-2", (350.0, 340.0), (160.0, 80.0, 85.0), 180.0),
+            piece(22, "wardrobe", (380.0, 40.0), (180.0, 60.0, 220.0), 0.0),
+        ];
+        let report = review(&home, &Profile::default());
+        assert_eq!(report.capacity.beds, 2, "{:?}", report.capacity);
+        assert_eq!(report.capacity.bedrooms, 0, "{:?}", report.capacity);
+        assert!(
+            (report.capacity.wardrobe_cm - 180.0).abs() < 0.01,
+            "the wardrobe beside the bed is the studio's: {:?}",
+            report.capacity
+        );
+        let at = |key: &str| report.findings.iter().find(|f| f.key == key);
+        assert!(at("sleeping_places:casa").is_none(), "{report:#?}");
+        assert!(at("wardrobe_capacity:casa").is_none(), "{report:#?}");
+        let no_bedroom = at("no_bedroom:casa").unwrap_or_else(|| panic!("{report:#?}"));
+        assert_eq!(no_bedroom.severity, Severity::Dica);
+        assert!(no_bedroom.message.contains("separado"), "{no_bedroom:?}");
+
+        // Nowhere to sleep at all is still the warning it was.
+        home.furniture.remove(0);
+        let report = review(&home, &Profile::default());
+        let no_bedroom = report
+            .findings
+            .iter()
+            .find(|f| f.key == "no_bedroom:casa")
+            .unwrap_or_else(|| panic!("{report:#?}"));
+        assert_eq!(no_bedroom.severity, Severity::Alerta);
+    }
+
+    /// Pieces grouped together are still what they are: a bed, a sofa and two
+    /// wardrobes — one mirrored, one a joinery build — inside a group.
+    #[test]
+    fn beds_seats_and_wardrobes_inside_a_group_are_counted() {
+        let mut home = Home::default();
+        square(&mut home, "Quarto", 500.0, 400.0);
+        let mut mirrored = piece(33, "wardrobe", (380.0, 40.0), (100.0, 60.0, 220.0), 0.0);
+        mirrored.mirrored = true;
+        let mut built = piece(34, "", (380.0, 360.0), (120.0, 60.0, 220.0), 180.0);
+        built.name = "Armário".into();
+        built.properties.insert(
+            "joinery:params".into(),
+            r#"{"kind":"cabinet","w":120,"h":220,"d":60}"#.into(),
+        );
+        let mut group = piece(30, "", (250.0, 200.0), (480.0, 380.0, 220.0), 0.0);
+        group.name = "Conjunto".into();
+        group.children = vec![
+            piece(31, "bed-double", (120.0, 117.5), (160.0, 200.0, 50.0), 0.0),
+            piece(32, "sofa-2", (150.0, 340.0), (160.0, 80.0, 85.0), 180.0),
+            mirrored,
+            built,
+        ];
+        home.furniture.push(group);
+        let report = review(&home, &Profile::default());
+        assert_eq!(report.capacity.beds, 2, "{:?}", report.capacity);
+        assert_eq!(report.capacity.living_seats, 2, "{:?}", report.capacity);
+        assert!(
+            (report.capacity.wardrobe_cm - 220.0).abs() < 0.01,
+            "{:?}",
+            report.capacity
+        );
+        assert!(
+            !report
+                .findings
+                .iter()
+                .any(|f| f.key == "sleeping_places:casa"),
+            "{report:#?}"
+        );
+    }
+
+    /// An imported hob named by its brand says "induction" in its model, not
+    /// in its name: it burns nothing, and the gas standard does not apply.
+    #[test]
+    fn an_induction_hob_said_so_only_in_its_model_is_not_gas() {
+        let mut home = Home::default();
+        square(&mut home, "Cozinha", 380.0, 185.0);
+        let mut hob = piece(21, "", (200.0, 7.5 + 31.0), (60.0, 52.0, 90.0), 0.0);
+        hob.name = "Fogão Fischer".into();
+        home.furniture = vec![
+            piece(20, "sink-counter", (80.0, 37.5), (120.0, 60.0, 90.0), 0.0),
+            hob,
+            piece(22, "fridge", (330.0, 42.5), (70.0, 70.0, 180.0), 0.0),
+        ];
+        let gas = |h: &Home| {
+            review(h, &Profile::default())
+                .findings
+                .iter()
+                .any(|f| f.key.starts_with("gas_"))
+        };
+        assert!(gas(&home), "a stove that says nothing is read as gas");
+        home.furniture[1].info.model_name = Some("Indução Slim Touch 4Q".into());
+        assert!(!gas(&home), "{:#?}", review(&home, &Profile::default()));
+        home.furniture[1].info.model_name = None;
+        home.furniture[1].model = Some("models/cooktop-inducao.glb".into());
+        assert!(!gas(&home));
+        // Gas said anywhere wins over an electric word elsewhere.
+        home.furniture[1].info.description = Some("A gás, com acendimento elétrico".into());
+        assert!(gas(&home));
+    }
+
+    /// A showroom shows a kitchen and a bed; nobody lives there. The rules of
+    /// a home are set aside and said to be, and a home keeps them.
+    #[test]
+    fn a_showroom_is_not_held_to_the_rules_of_a_home() {
+        let mut home = Home::default();
+        square(&mut home, "Showroom", 600.0, 400.0);
+        home.furniture = vec![
+            piece(20, "sink-counter", (80.0, 37.5), (120.0, 60.0, 90.0), 0.0),
+            piece(21, "stove", (200.0, 38.5), (60.0, 62.0, 90.0), 0.0),
+            piece(22, "fridge", (330.0, 42.5), (70.0, 70.0, 180.0), 0.0),
+            piece(23, "bed-double", (480.0, 270.0), (160.0, 200.0, 50.0), 0.0),
+        ];
+        let report = review(&home, &Profile::default());
+        for rule in [
+            "no_toilet:",
+            "sleeping_places:",
+            "no_bedroom:",
+            "gas_without_vent:",
+            "gas_cooking_in_bedroom:",
+        ] {
+            assert!(
+                !report.findings.iter().any(|f| f.key.starts_with(rule)),
+                "{rule} in a showroom: {report:#?}"
+            );
+        }
+        let set_aside = |report: &Report, rule: &str| {
+            report
+                .not_applicable
+                .iter()
+                .any(|n| n.rules.contains(&rule))
+        };
+        for rule in ["no_toilet", "gas_without_vent", "gas_cooking_in_bedroom"] {
+            assert!(set_aside(&report, rule), "{rule}: {report:#?}");
+        }
+        assert_eq!(
+            report.capacity.bedrooms, 0,
+            "a bed on display is no bedroom"
+        );
+
+        // The same room called a living room is a home, held to all of it.
+        home.rooms[0].name = "Sala".into();
+        let report = review(&home, &Profile::default());
+        for rule in ["no_toilet:", "gas_without_vent:"] {
+            assert!(
+                report.findings.iter().any(|f| f.key.starts_with(rule)),
+                "{rule} in a home: {report:#?}"
+            );
+        }
+        assert!(report.not_applicable.is_empty(), "{report:#?}");
+
+        // Named a shop but declared a kitchen or a bedroom: the declaration
+        // wins, and the home keeps its rules.
+        home.rooms[0].name = "Loja".into();
+        for usage in [newera_core::RoomUse::Kitchen, newera_core::RoomUse::Bedroom] {
+            home.rooms[0].usage = usage;
+            let report = review(&home, &Profile::default());
+            assert!(
+                report
+                    .findings
+                    .iter()
+                    .any(|f| f.key.starts_with("no_toilet:")),
+                "{usage:?}: {report:#?}"
+            );
+            assert!(report.not_applicable.is_empty(), "{usage:?}: {report:#?}");
+        }
+        // A hostel ("alojamento") is not a shop because it holds "loja".
+        home.rooms[0].usage = newera_core::RoomUse::Auto;
+        home.rooms[0].name = "Alojamento".into();
+        let report = review(&home, &Profile::default());
+        assert!(report.not_applicable.is_empty(), "{report:#?}");
+    }
+
+    /// A group whose centre falls in the living room, with a wardrobe that
+    /// stands in the bedroom next door: the wardrobe is the bedroom's.
+    #[test]
+    fn a_piece_of_a_group_is_counted_in_the_room_it_stands_in() {
+        let mut home = Home::default();
+        for (id, name, x0, x1) in [(1, "Sala", 0.0, 300.0), (2, "Quarto", 312.0, 612.0)] {
+            home.rooms.push(Room::new(
+                RoomId(id),
+                name,
+                vec![
+                    Point2::new(x0, 0.0),
+                    Point2::new(x1, 0.0),
+                    Point2::new(x1, 300.0),
+                    Point2::new(x0, 300.0),
+                ],
+            ));
+        }
+        let mut group = piece(30, "", (150.0, 150.0), (290.0, 290.0, 220.0), 0.0);
+        group.name = "Conjunto".into();
+        group.children = vec![
+            piece(31, "sofa-2", (150.0, 250.0), (160.0, 80.0, 85.0), 180.0),
+            piece(32, "wardrobe", (460.0, 35.0), (140.0, 60.0, 220.0), 0.0),
+        ];
+        home.furniture = vec![
+            piece(20, "bed-double", (460.0, 180.0), (160.0, 200.0, 50.0), 0.0),
+            group,
+        ];
+        let report = review(&home, &Profile::default());
+        assert_eq!(report.capacity.living_seats, 2, "{:?}", report.capacity);
+        assert!(
+            (report.capacity.wardrobe_cm - 140.0).abs() < 0.01,
+            "{:?}",
+            report.capacity
+        );
     }
 
     #[test]
@@ -4537,6 +4898,7 @@ mod tests {
             profile: &profile,
             findings: Vec::new(),
             glass: std::collections::BTreeMap::new(),
+            not_applicable: Vec::new(),
         };
         // Tier A, checked at the source: an error stays an error.
         review.push_ref(

@@ -59,6 +59,9 @@ pub enum Mention {
     Uncovered,
     Garage,
     Outdoor,
+    /// A room open to the public for business: a shop, a showroom, a
+    /// consulting room. Not a home, whatever stands in it.
+    Business,
 }
 
 /// Everything a name mentions.
@@ -119,9 +122,9 @@ impl Language {
 }
 
 use Mention::{
-    Balcony, Bathroom, Bedroom, Closet, Corridor, Dining, Entrance, Garage, Gourmet, HomeTheater,
-    Kitchen, Laundry, Lavatory, Living, Office, Outdoor, Pantry, Stairs, Storage, Study, Technical,
-    Tv, Uncovered,
+    Balcony, Bathroom, Bedroom, Business, Closet, Corridor, Dining, Entrance, Garage, Gourmet,
+    HomeTheater, Kitchen, Laundry, Lavatory, Living, Office, Outdoor, Pantry, Stairs, Storage,
+    Study, Technical, Tv, Uncovered,
 };
 
 const PORTUGUESE: &[(&str, Mention)] = &[
@@ -174,6 +177,10 @@ const PORTUGUESE: &[(&str, Mention)] = &[
     ("area de lazer", Outdoor),
     ("gramado", Outdoor),
     ("deck", Outdoor),
+    ("loja", Business),
+    ("showroom", Business),
+    ("comercial", Business),
+    ("consultorio", Business),
 ];
 
 const ENGLISH: &[(&str, Mention)] = &[
@@ -218,7 +225,22 @@ const ENGLISH: &[(&str, Mention)] = &[
     ("patio", Outdoor),
     ("outdoor", Outdoor),
     ("lawn", Outdoor),
+    ("showroom", Business),
+    ("retail", Business),
+    ("storefront", Business),
+    ("commercial", Business),
 ];
+
+/// Whether `word` begins a word of `name`: "lojas", not "alojamento". The
+/// words that say a room is a business are short and hide inside others.
+fn starts_a_word(name: &str, word: &str) -> bool {
+    name.match_indices(word).any(|(at, _)| {
+        name[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric())
+    })
+}
 
 /// What `name` mentions, in any language we hold.
 #[must_use]
@@ -227,7 +249,13 @@ pub fn mentions(name: &str) -> Mentions {
     Language::ALL
         .iter()
         .flat_map(|language| language.words())
-        .filter(|(word, _)| name.contains(word))
+        .filter(|&&(word, mention)| {
+            if mention == Mention::Business {
+                starts_a_word(&name, word)
+            } else {
+                name.contains(word)
+            }
+        })
         .fold(Mentions::default(), |found, &(_, mention)| {
             found.with(mention)
         })
@@ -269,6 +297,12 @@ mod tests {
         assert!(suite.has(Bathroom) && suite.has(Bedroom));
         assert!(mentions("Depósito").any(&[Storage, Technical]));
         assert!(mentions("Azul").is_empty());
+        // A "sala comercial" is an office suite to let, not a living room
+        // that happens to be commercial: the review decides which wins.
+        assert!(mentions("Sala comercial").has(Business));
+        assert!(mentions("Showroom").has(Business));
+        assert!(mentions("Lojas do térreo").has(Business));
+        assert!(!mentions("Alojamento").has(Business));
     }
 
     #[test]
