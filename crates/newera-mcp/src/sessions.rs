@@ -19,7 +19,7 @@ use rmcp::transport::streamable_http_server::session::store::{
 };
 
 /// How long a session nobody ended is kept.
-const KEEP: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const KEEP: Duration = Duration::from_hours(30 * 24);
 
 /// Sessions kept as one JSON file each in a folder.
 #[derive(Debug, Clone)]
@@ -251,7 +251,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         std::fs::write(dir.join("x.json"), b"{}").unwrap();
         let sessions = FileSessions { dir: dir.clone() };
-        sessions.clear_older_than(Duration::from_secs(3600));
+        sessions.clear_older_than(Duration::from_hours(1));
         assert!(dir.join("x.json").exists(), "recent");
         sessions.clear_older_than(Duration::ZERO);
         std::thread::sleep(Duration::from_millis(5));
