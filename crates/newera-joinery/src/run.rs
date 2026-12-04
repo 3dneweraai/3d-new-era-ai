@@ -899,7 +899,9 @@ mod tests {
     /// gap's start, and the clamp between the two aborted the editor (#225).
     #[test]
     fn a_sink_as_wide_as_its_gap_does_not_panic() {
-        let (modules, _) = plan_run(
+        // A 32.2 cm cabinet is too narrow for the bowl, which the run may
+        // say; what it must not do is abort.
+        let planned = plan_run(
             &[gap(11.8, 44.0, EndKind::Free, EndKind::Free)],
             &[],
             &[],
@@ -908,9 +910,10 @@ mod tests {
                 sink_w: 32.2,
                 ..RunParams::default()
             },
-        )
-        .unwrap();
-        if let Some(sink) = modules.iter().find(|m| m.role == Role::Sink) {
+        );
+        if let Ok((modules, _)) = planned
+            && let Some(sink) = modules.iter().find(|m| m.role == Role::Sink)
+        {
             assert!((sink.from - 11.8).abs() < 1e-6, "{}", sink.from);
         }
     }
