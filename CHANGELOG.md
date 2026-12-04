@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.6.0] - 2026-12-04
+
+Thank you to Sentry's Seer, which proposed six of the fixes below from the crash reports
+(#288 to #293).
+
 ### Added
 
 - Crash reports now cover native crashes. A graphics driver, a stack overflow or an abort
@@ -1759,7 +1764,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.5.0...HEAD
+[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.6.0...HEAD
+[3.6.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.4.1...v3.5.0
 [3.4.1]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.4.0...v3.4.1
 [3.4.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.3.0...v3.4.0
