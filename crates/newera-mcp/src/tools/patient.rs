@@ -19,6 +19,8 @@ use std::time::Duration;
 const WAIT: Duration = Duration::from_secs(10);
 
 /// `read(path)`, or after [`WAIT`] an answer that it is still waiting.
+// The browser build reads inline and only borrows `path`.
+#[cfg_attr(target_arch = "wasm32", allow(clippy::needless_pass_by_value))]
 pub(super) fn read_file<T: Send + 'static>(
     path: PathBuf,
     read: impl FnOnce(&Path) -> Result<T, String> + Send + 'static,
