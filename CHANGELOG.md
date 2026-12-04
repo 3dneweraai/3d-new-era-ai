@@ -134,6 +134,13 @@ All notable changes to this project are documented here. The format follows
 - A sink or cooktop cabinet exactly as wide as its gap no longer aborts the editor (#225): the
   gap's ends crossed by a rounding hair (11.8 and 11.799999999999997) and `f64::clamp`
   panicked. Bounds worked out from lengths now go through `clamp_within`, which never panics.
+- The ergonomics review counts what is there. A wardrobe in any room with a bed counts, so a
+  studio with a double bed in the living room sleeps two and keeps its clothes, and is told
+  it has no separate bedroom (a tip) instead of no bedroom at all. Beds, seats and wardrobes
+  inside a group count, mirrored and joinery ones too. A hob whose model, description or file
+  says induction is not gas. A project whose rooms name a shop, showroom or commercial suite
+  and none a bedroom gets no home rules (bathroom, beds, seats, wardrobe), and a stove on
+  display there gets no gas rules: `ergonomics` lists them under `not_applicable` (#235).
 
 ## [3.5.0] - 2026-12-02
 

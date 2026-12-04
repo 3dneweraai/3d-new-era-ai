@@ -884,6 +884,18 @@ pub static ENGLISH: &[(&str, &str)] = &[
         "No bedroom identified: name the rooms (Bedroom, Suite) or place beds.",
     ),
     (
+        "Nenhum dormitório separado: as camas estão num ambiente de uso comum, como numa quitinete ou num estúdio. Se há quarto, nomeie-o (Quarto, Suíte).",
+        "No separate bedroom: the beds stand in a room shared with the day, as in a studio flat. If there is a bedroom, name it (Bedroom, Suite).",
+    ),
+    (
+        "Projeto não residencial: há loja, showroom ou sala comercial e nenhum dormitório, então camas, banheiros, lugares e guarda-roupa de moradores não se aplicam.",
+        "Not a home: there is a shop, showroom or commercial suite and no bedroom, so residents' beds, bathrooms, seats and wardrobes do not apply.",
+    ),
+    (
+        "Loja ou showroom: o fogão está exposto, não instalado, e as regras de gás não se aplicam. Se ele for ligado ao gás, declare o ambiente como cozinha.",
+        "Shop or showroom: the stove is on display, not installed, and the gas rules do not apply. If it is connected to gas, declare the room a kitchen.",
+    ),
+    (
         "Nenhum banheiro com vaso sanitário.",
         "No bathroom with a toilet.",
     ),
