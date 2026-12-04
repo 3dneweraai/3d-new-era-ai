@@ -899,6 +899,37 @@ fn movable(f: &Furniture) -> bool {
     )
 }
 
+/// Whether two walls run along one line: the same wall, or one wall drawn
+/// as two pieces end to end.
+fn along_one_line(a: &crate::elements::Wall, b: &crate::elements::Wall) -> bool {
+    if a.id == b.id {
+        return true;
+    }
+    let (da, db) = (
+        (a.end.x - a.start.x, a.end.y - a.start.y),
+        (b.end.x - b.start.x, b.end.y - b.start.y),
+    );
+    let (la, lb) = (da.0.hypot(da.1), db.0.hypot(db.1));
+    if la < 1e-9 || lb < 1e-9 {
+        return false;
+    }
+    let sine = (da.0 * db.1 - da.1 * db.0) / (la * lb);
+    sine.abs() < 0.02
+        && distance_to_segment(b.start, a.start, a.end)
+            .min(distance_to_line(b.start, a.start, a.end))
+            <= a.thickness.max(b.thickness)
+}
+
+/// Distance from `p` to the infinite line through `a` and `b`.
+fn distance_to_line(p: Point2, a: Point2, b: Point2) -> f64 {
+    let (dx, dy) = (b.x - a.x, b.y - a.y);
+    let len = dx.hypot(dy);
+    if len < 1e-9 {
+        return p.distance(a);
+    }
+    ((p.x - a.x) * dy - (p.y - a.y) * dx).abs() / len
+}
+
 /// Why a wall point in its wall is in the way, if so: behind the leaf of a
 /// hinged door on its hinge side. A point behind furniture or set into it is
 /// not a defect; a drain under a piece standing on the floor is, since it
@@ -943,7 +974,7 @@ pub fn hidden(home: &Home, piece: &Furniture) -> Option<Text> {
     if !wall_mounted(&piece.catalog) {
         return None;
     }
-    in_wall(&view, piece)?;
+    let wall = in_wall(&view, piece)?;
     let lo = piece.elevation;
     for f in view
         .furniture
@@ -963,9 +994,14 @@ pub fn hidden(home: &Home, piece: &Furniture) -> Option<Text> {
             } else {
                 -half - x
             };
+            // The leaf swings to the door's front (local +y) and folds back
+            // against its own wall: a point on the other face, or on a wall
+            // meeting this one at the corner, is never behind it.
             if beyond > 0.0
                 && beyond <= f.width
-                && y.abs() <= f.depth / 2.0 + IN_WALL
+                && y > 0.0
+                && y <= f.depth / 2.0 + IN_WALL
+                && in_wall(&view, f).is_none_or(|door_wall| along_one_line(door_wall, wall))
                 && lo < f.elevation + f.height
             {
                 return Some(say!(
@@ -1354,6 +1390,62 @@ mod tests {
             "{issues:?}"
         );
         assert!(!issues.iter().any(|i| matches!(i, crate::analysis::Issue::Loose { piece, .. } if *piece == FurnitureId(10))));
+    }
+
+    /// Only a point on the face the leaf swings toward, on the door's own
+    /// wall and within the leaf from the hinge jamb, is behind it (#243).
+    #[test]
+    fn a_door_leaf_hides_only_its_own_face_of_its_own_wall() {
+        let mut home = Home::default();
+        let corners = [(0.0, 0.0), (400.0, 0.0), (400.0, 300.0), (0.0, 300.0)];
+        for k in 0..4 {
+            let (a, b) = (corners[k], corners[(k + 1) % 4]);
+            let mut w = Wall::new(
+                WallId(k as u64 + 1),
+                Point2::new(a.0, a.1),
+                Point2::new(b.0, b.1),
+            );
+            w.height = 270.0;
+            home.walls.push(w);
+        }
+        // A door near the corner, hinged on its left (x = 20), opening into
+        // the room (+y).
+        home.furniture.push(Furniture {
+            id: FurnitureId(5),
+            catalog: "door".into(),
+            name: "Porta".into(),
+            position: Point2::new(60.0, 0.0),
+            width: 80.0,
+            depth: 15.0,
+            height: 210.0,
+            opening: Some(Opening {
+                kind: OpeningKind::Door,
+                leaves: 1,
+                ..Opening::default()
+            }),
+            ..Furniture::default()
+        });
+        let switch = |at: (f64, f64)| Furniture {
+            catalog: "switch".into(),
+            name: "Interruptor".into(),
+            ..outlet(110.0, at)
+        };
+        assert!(
+            hidden(&home, &switch((10.0, 9.5))).is_some(),
+            "behind the open leaf, on the room's face"
+        );
+        assert!(
+            hidden(&home, &switch((10.0, -9.5))).is_none(),
+            "on the outside face, where the leaf never goes"
+        );
+        assert!(
+            hidden(&home, &switch((9.5, 15.0))).is_none(),
+            "on the wall meeting this one at the corner"
+        );
+        assert!(
+            hidden(&home, &switch((140.0, 9.5))).is_none(),
+            "on the handle side"
+        );
     }
 
     #[test]
