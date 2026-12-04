@@ -4198,7 +4198,7 @@ Escritório #5 / família
   Dica elec:network:r105 ref=nbr16264 w=1 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
   Dica elec:tv:r105 ref=nbr16264 w=1 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
 Apartamento #0 / casal
-  score=0 [architecture=38 electrical=53 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
+  score=0 [architecture=38 electrical=54 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
   refs nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
   Erro same_place:f110:f111 ref=- w=12 | Ocupa o mesmo lugar que nightstand f111: movendo f111 75 cm fica livre. | fix={"dx":-0.0,"dy":-75.0,"ids":["f111"],"tool":"move"}
   Erro same_place:f112:f113 ref=- w=12 | Ocupa o mesmo lugar que desk f113: não há lugar livre por perto, reorganize.
@@ -4240,11 +4240,10 @@ Apartamento #0 / casal
   Dica elec:tv:r131 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
   Dica elec:network:r146 ref=nbr16264 w=0 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
   Dica elec:tv:r146 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:hidden:f118 ref=nbr5410 w=0 | switch f118 fica atrás da folha aberta de door (f108): ponha-o do lado da maçaneta.
   Dica plumb:drain:r120 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
   Dica plumb:drain:r146 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
 Apartamento #0 / cadeirante
-  score=0 [architecture=16 electrical=53 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
+  score=0 [architecture=16 electrical=54 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
   refs nbr9050=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
   Erro same_place:f110:f111 ref=- w=12 | Ocupa o mesmo lugar que nightstand f111: movendo f111 75 cm fica livre. | fix={"dx":-0.0,"dy":-75.0,"ids":["f111"],"tool":"move"}
   Erro same_place:f112:f113 ref=- w=12 | Ocupa o mesmo lugar que desk f113: não há lugar livre por perto, reorganize.
@@ -4292,11 +4291,10 @@ Apartamento #0 / cadeirante
   Dica elec:tv:r131 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
   Dica elec:network:r146 ref=nbr16264 w=0 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
   Dica elec:tv:r146 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:hidden:f118 ref=nbr5410 w=0 | switch f118 fica atrás da folha aberta de door (f108): ponha-o do lado da maçaneta.
   Dica plumb:drain:r120 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
   Dica plumb:drain:r146 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
 Apartamento #0 / família
-  score=0 [architecture=3 electrical=53 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
+  score=0 [architecture=3 electrical=54 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
   refs ibge-adensamento=D nbr9050=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
   Erro sleeping_places:casa ref=- w=12 | 7 moradores e 4 lugares para dormir: faltam 3 (camas de casal contam 2).
   Erro same_place:f110:f111 ref=- w=12 | Ocupa o mesmo lugar que nightstand f111: movendo f111 75 cm fica livre. | fix={"dx":-0.0,"dy":-75.0,"ids":["f111"],"tool":"move"}
@@ -4346,11 +4344,10 @@ Apartamento #0 / família
   Dica elec:tv:r131 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
   Dica elec:network:r146 ref=nbr16264 w=0 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
   Dica elec:tv:r146 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:hidden:f118 ref=nbr5410 w=0 | switch f118 fica atrás da folha aberta de door (f108): ponha-o do lado da maçaneta.
   Dica plumb:drain:r120 ref=nbr8160 w=0 | Sem ralo: a área do box pede um ralo sifonado (caixa sifonada), que também recebe o lavatório.
   Dica plumb:drain:r146 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
 Apartamento #1 / casal
-  score=0 [architecture=10 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  score=0 [architecture=10 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   refs nbr15575g=A coe-municipal=A nbr5410=A nbr16264=A
   Erro no_toilet:casa ref=- w=12 | Nenhum banheiro com vaso sanitário.
   Erro same_place:f110:f111 ref=- w=12 | Ocupa o mesmo lugar que nightstand f111: movendo f111 120 cm fica livre. | fix={"dx":120.0,"dy":0.0,"ids":["f111"],"tool":"move"}
@@ -4378,15 +4375,14 @@ Apartamento #1 / casal
   Dica elec:tv:r119 ref=nbr16264 w=1 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
   Dica elec:network:r131 ref=nbr16264 w=1 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
   Dica elec:tv:r131 ref=nbr16264 w=1 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:hidden:f141 ref=nbr5410 w=1 | switch f141 fica atrás da folha aberta de door (f132): ponha-o do lado da maçaneta.
  @ curitiba
-  -  score=0 [architecture=10 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  -  score=0 [architecture=10 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   -  refs nbr15575g=A coe-municipal=A nbr5410=A nbr16264=A
   -  Alerta room_narrow_side:r106 ref=coe-municipal | Menor lado de 76 cm; para circulação a referência é pelo menos 90 cm.
-  +  score=0 [architecture=15 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  +  score=0 [architecture=15 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   +  refs nbr15575g=A nbr5410=A coe-municipal=A nbr16264=A
 Apartamento #1 / cadeirante
-  score=0 [architecture=0 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  score=0 [architecture=0 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   refs nbr9050=A nbr5410=A coe-municipal=A nbr16264=A
   Erro no_toilet:casa ref=- w=12 | Nenhum banheiro com vaso sanitário.
   Erro same_place:f110:f111 ref=- w=12 | Ocupa o mesmo lugar que nightstand f111: movendo f111 120 cm fica livre. | fix={"dx":120.0,"dy":0.0,"ids":["f111"],"tool":"move"}
@@ -4419,9 +4415,8 @@ Apartamento #1 / cadeirante
   Dica elec:tv:r119 ref=nbr16264 w=1 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
   Dica elec:network:r131 ref=nbr16264 w=1 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
   Dica elec:tv:r131 ref=nbr16264 w=1 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:hidden:f141 ref=nbr5410 w=1 | switch f141 fica atrás da folha aberta de door (f132): ponha-o do lado da maçaneta.
 Apartamento #1 / família
-  score=0 [architecture=0 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  score=0 [architecture=0 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   refs nbr15575g=A nbr9050=A coe-municipal=A nbr5410=A nbr16264=A
   Erro sleeping_places:casa ref=- w=12 | 7 moradores e 5 lugares para dormir: faltam 2 (camas de casal contam 2).
   Erro no_toilet:casa ref=- w=12 | Nenhum banheiro com vaso sanitário.
@@ -4445,17 +4440,16 @@ Apartamento #1 / família
   Alerta elec:outlets:r119 ref=nbr5410 w=1 | 0 de 3 tomadas de uso geral: a norma pede um a cada 5 m de perímetro (13,7 m).
   Alerta elec:light:r131 ref=nbr5410 w=1 | Sem ponto de luz: a norma pede ao menos um ponto de iluminação no teto de cada cômodo, comandado por interruptor.
   Alerta elec:outlets:r131 ref=nbr5410 w=1 | 0 de 3 tomadas de uso geral: a norma pede um a cada 5 m de perímetro (11,5 m).
-  Dica bedroom_sharing:casa ref=- w=0 | 2,3 moradores por dormitório; com 4 dormitórios ninguém divide com mais de uma pessoa.
-  Dica living_seats:casa ref=- w=0 | 0 lugares na sala para 7 moradores: todos sentam juntos com mais 7 lugar(es) (poltrona ou sofá maior).
-  Dica window_area:r107 ref=coe-municipal w=0 | Janelas somam 0,80 m² para 12,23 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 1,53 m², com metade abrindo para ventilar.
-  Dica window_area:r119 ref=coe-municipal w=0 | Janelas somam 0,97 m² para 11,66 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 1,46 m², com metade abrindo para ventilar.
-  Dica elec:network:r107 ref=nbr16264 w=0 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
-  Dica elec:tv:r107 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:network:r119 ref=nbr16264 w=0 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
-  Dica elec:tv:r119 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:network:r131 ref=nbr16264 w=0 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
-  Dica elec:tv:r131 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:hidden:f141 ref=nbr5410 w=0 | switch f141 fica atrás da folha aberta de door (f132): ponha-o do lado da maçaneta.
+  Dica bedroom_sharing:casa ref=- w=1 | 2,3 moradores por dormitório; com 4 dormitórios ninguém divide com mais de uma pessoa.
+  Dica living_seats:casa ref=- w=1 | 0 lugares na sala para 7 moradores: todos sentam juntos com mais 7 lugar(es) (poltrona ou sofá maior).
+  Dica window_area:r107 ref=coe-municipal w=1 | Janelas somam 0,80 m² para 12,23 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 1,53 m², com metade abrindo para ventilar.
+  Dica window_area:r119 ref=coe-municipal w=1 | Janelas somam 0,97 m² para 11,66 m² de piso; o Código Sanitário de SP pede 1/8 do piso: 1,46 m², com metade abrindo para ventilar.
+  Dica elec:network:r107 ref=nbr16264 w=1 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
+  Dica elec:tv:r107 ref=nbr16264 w=1 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
+  Dica elec:network:r119 ref=nbr16264 w=1 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
+  Dica elec:tv:r119 ref=nbr16264 w=1 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
+  Dica elec:network:r131 ref=nbr16264 w=1 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
+  Dica elec:tv:r131 ref=nbr16264 w=1 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
  @ curitiba
   -  refs nbr15575g=A nbr9050=A coe-municipal=A nbr5410=A nbr16264=A
   -  Alerta room_narrow_side:r106 ref=coe-municipal | Menor lado de 76 cm; para circulação a referência é pelo menos 90 cm.
@@ -5017,7 +5011,7 @@ Apartamento #4 / família
   -  Alerta room_narrow_side:r106 ref=coe-municipal | Menor lado de 66 cm; para circulação a referência é pelo menos 90 cm.
   +  refs ibge-adensamento=D nbr15575g=A nbr9050=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
 Apartamento #5 / casal
-  score=0 [architecture=17 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  score=0 [architecture=17 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   refs nbr15575g=A coe-municipal=A nbr5410=A nbr5626=A nbr8160=A nbr16264=A
   Erro no_toilet:casa ref=- w=12 | Nenhum banheiro com vaso sanitário.
   Erro same_place:f130:f133 ref=- w=12 | Ocupa o mesmo lugar que wardrobe f133: não há lugar livre por perto, reorganize.
@@ -5059,18 +5053,16 @@ Apartamento #5 / casal
   Dica elec:tv:r127 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
   Dica elec:network:r141 ref=nbr16264 w=0 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
   Dica elec:tv:r141 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:hidden:f115 ref=nbr5410 w=0 | switch f115 fica atrás da folha aberta de door (f108): ponha-o do lado da maçaneta.
-  Dica elec:hidden:f125 ref=nbr5410 w=0 | switch f125 fica atrás da folha aberta de door (f118): ponha-o do lado da maçaneta.
   Dica plumb:drain:r107 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:drain:r141 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
  @ curitiba
-  -  score=0 [architecture=17 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  -  score=0 [architecture=17 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   -  refs nbr15575g=A coe-municipal=A nbr5410=A nbr5626=A nbr8160=A nbr16264=A
   -  Alerta room_narrow_side:r106 ref=coe-municipal | Menor lado de 80 cm; para circulação a referência é pelo menos 90 cm.
-  +  score=0 [architecture=18 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  +  score=0 [architecture=18 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   +  refs nbr15575g=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
 Apartamento #5 / cadeirante
-  score=0 [architecture=11 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  score=0 [architecture=11 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   refs nbr9050=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A coe-municipal=A nbr16264=A
   Erro no_toilet:casa ref=- w=12 | Nenhum banheiro com vaso sanitário.
   Erro same_place:f130:f133 ref=- w=12 | Ocupa o mesmo lugar que wardrobe f133: não há lugar livre por perto, reorganize.
@@ -5118,12 +5110,10 @@ Apartamento #5 / cadeirante
   Dica elec:tv:r127 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
   Dica elec:network:r141 ref=nbr16264 w=0 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
   Dica elec:tv:r141 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:hidden:f115 ref=nbr5410 w=0 | switch f115 fica atrás da folha aberta de door (f108): ponha-o do lado da maçaneta.
-  Dica elec:hidden:f125 ref=nbr5410 w=0 | switch f125 fica atrás da folha aberta de door (f118): ponha-o do lado da maçaneta.
   Dica plumb:drain:r107 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:drain:r141 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
 Apartamento #5 / família
-  score=0 [architecture=0 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  score=0 [architecture=0 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   refs ibge-adensamento=D nbr15575g=A nbr9050=A coe-municipal=A nbr5410=A nbr5626=A nbr8160=A nbr16264=A
   Erro sleeping_places:casa ref=- w=12 | 7 moradores e 4 lugares para dormir: faltam 3 (camas de casal contam 2).
   Erro no_toilet:casa ref=- w=12 | Nenhum banheiro com vaso sanitário.
@@ -5174,8 +5164,6 @@ Apartamento #5 / família
   Dica elec:tv:r127 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
   Dica elec:network:r141 ref=nbr16264 w=0 | 0 de 2 pontos de rede RJ45: a norma de cabeamento residencial recomenda 2 neste cômodo, cada um com cabo de 4 pares até o distribuidor e uma tomada de energia ao lado.
   Dica elec:tv:r141 ref=nbr16264 w=0 | 0 de 1 pontos de TV: a norma de cabeamento residencial recomenda 1 neste cômodo (coaxial até 100 m do distribuidor).
-  Dica elec:hidden:f115 ref=nbr5410 w=0 | switch f115 fica atrás da folha aberta de door (f108): ponha-o do lado da maçaneta.
-  Dica elec:hidden:f125 ref=nbr5410 w=0 | switch f125 fica atrás da folha aberta de door (f118): ponha-o do lado da maçaneta.
   Dica plumb:drain:r107 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
   Dica plumb:drain:r141 ref=coe-municipal w=0 | Sem ralo no piso: o Código Sanitário de SP obriga captação de água no piso de banheiros, cozinhas, copas e lavanderias (pode ser ralo seco).
  @ curitiba

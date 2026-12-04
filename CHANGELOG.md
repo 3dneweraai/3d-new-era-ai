@@ -101,6 +101,11 @@ All notable changes to this project are documented here. The format follows
 - `move` with `dry` reads the version `v` names without switching the active tab, and never
   touches the plan or its revision. The real `move` reads `to` and writes under one lock, so
   an edit made in the window in between cannot change where the piece lands (#222).
+- The door-leaf check of `electrical check` and `place` flags only points behind the leaf (#243):
+  on the face of the wall the door swings toward, on the door's own wall (or one continuing it
+  in line), and within the leaf's width from the hinge jamb. A switch on the other face, outside
+  an entrance door that opens inward, or on a wall meeting the door's wall at the corner is no
+  longer reported.
 
 ## [3.5.0] - 2026-12-02
 

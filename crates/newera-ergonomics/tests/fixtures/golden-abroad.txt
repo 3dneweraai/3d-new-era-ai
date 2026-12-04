@@ -5770,7 +5770,7 @@ Escritório #5 / família
   +  Dica elec:outlets:r105 ref=nbr5410
 Apartamento #0 / casal
  @ miami
-  -  score=0 [architecture=38 electrical=53 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
+  -  score=0 [architecture=38 electrical=54 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
   -  refs nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
   -  Alerta elec:light:r106 ref=nbr5410
   -  Alerta elec:outlets:r106 ref=nbr5410
@@ -5822,7 +5822,7 @@ Apartamento #0 / casal
   +  Dica plumb:cold:f149 ref=nbr5626
   +  Dica plumb:sewer:f149 ref=nbr8160
  @ berlim
-  -  score=0 [architecture=38 electrical=53 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
+  -  score=0 [architecture=38 electrical=54 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
   -  refs nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
   -  Alerta elec:light:r106 ref=nbr5410
   -  Alerta elec:outlets:r106 ref=nbr5410
@@ -5872,7 +5872,7 @@ Apartamento #0 / casal
   +  Dica plumb:sewer:f149 ref=nbr8160
 Apartamento #0 / cadeirante
  @ miami
-  -  score=0 [architecture=16 electrical=53 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
+  -  score=0 [architecture=16 electrical=54 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
   -  refs nbr9050=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
   -  Alerta door_width_wheelchair:f121 ref=nbr9050
   -  Alerta door_width_wheelchair:f147 ref=nbr9050
@@ -5933,7 +5933,7 @@ Apartamento #0 / cadeirante
   +  Dica plumb:cold:f149 ref=nbr5626
   +  Dica plumb:sewer:f149 ref=nbr8160
  @ berlim
-  -  score=0 [architecture=16 electrical=53 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
+  -  score=0 [architecture=16 electrical=54 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
   -  refs nbr9050=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
   -  Alerta elec:light:r106 ref=nbr5410
   -  Alerta elec:outlets:r106 ref=nbr5410
@@ -5983,7 +5983,7 @@ Apartamento #0 / cadeirante
   +  Dica plumb:sewer:f149 ref=nbr8160
 Apartamento #0 / família
  @ miami
-  -  score=0 [architecture=3 electrical=53 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
+  -  score=0 [architecture=3 electrical=54 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
   -  refs ibge-adensamento=D nbr9050=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
   -  Alerta door_width_wheelchair:f121 ref=nbr9050
   -  Alerta door_width_wheelchair:f147 ref=nbr9050
@@ -6041,7 +6041,7 @@ Apartamento #0 / família
   +  Dica plumb:cold:f149 ref=nbr5626
   +  Dica plumb:sewer:f149 ref=nbr8160
  @ berlim
-  -  score=0 [architecture=3 electrical=53 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
+  -  score=0 [architecture=3 electrical=54 plumbing=66] capacity=Capacity { beds: 4, bedrooms: 2, bathrooms: 1, dining_seats: 0, living_seats: 0, wardrobe_cm: 360.0 }
   -  refs ibge-adensamento=D nbr9050=A nbr5410=A nbr5626=A nbr8160=A coe-municipal=A nbr16264=A
   -  Alerta elec:light:r106 ref=nbr5410
   -  Alerta elec:outlets:r106 ref=nbr5410
@@ -6091,7 +6091,7 @@ Apartamento #0 / família
   +  Dica plumb:sewer:f149 ref=nbr8160
 Apartamento #1 / casal
  @ miami
-  -  score=0 [architecture=10 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  -  score=0 [architecture=10 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   -  refs nbr15575g=A coe-municipal=A nbr5410=A nbr16264=A
   -  Alerta room_narrow_side:r106 ref=coe-municipal
   -  Alerta elec:light:r106 ref=nbr5410
@@ -6117,7 +6117,7 @@ Apartamento #1 / casal
   +  Dica elec:light:r131 ref=nbr5410
   +  Dica elec:outlets:r131 ref=nbr5410
  @ berlim
-  -  score=0 [architecture=10 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  -  score=0 [architecture=10 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   -  refs nbr15575g=A coe-municipal=A nbr5410=A nbr16264=A
   -  Alerta room_narrow_side:r106 ref=coe-municipal
   -  Alerta elec:light:r106 ref=nbr5410
@@ -6140,7 +6140,7 @@ Apartamento #1 / casal
   +  Dica elec:outlets:r131 ref=nbr5410
 Apartamento #1 / cadeirante
  @ miami
-  -  score=0 [architecture=0 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  -  score=0 [architecture=0 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   -  refs nbr9050=A nbr5410=A coe-municipal=A nbr16264=A
   -  Alerta door_width_wheelchair:f108 ref=nbr9050
   -  Alerta door_width_wheelchair:f120 ref=nbr9050
@@ -6176,7 +6176,7 @@ Apartamento #1 / cadeirante
   +  Dica elec:light:r131 ref=nbr5410
   +  Dica elec:outlets:r131 ref=nbr5410
  @ berlim
-  -  score=0 [architecture=0 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  -  score=0 [architecture=0 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   -  refs nbr9050=A nbr5410=A coe-municipal=A nbr16264=A
   -  Alerta elec:light:r106 ref=nbr5410
   -  Alerta elec:outlets:r106 ref=nbr5410
@@ -6198,7 +6198,7 @@ Apartamento #1 / cadeirante
   +  Dica elec:outlets:r131 ref=nbr5410
 Apartamento #1 / família
  @ miami
-  -  score=0 [architecture=0 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  -  score=0 [architecture=0 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   -  refs nbr15575g=A nbr9050=A coe-municipal=A nbr5410=A nbr16264=A
   -  Alerta door_width_wheelchair:f108 ref=nbr9050
   -  Alerta door_width_wheelchair:f120 ref=nbr9050
@@ -6232,7 +6232,7 @@ Apartamento #1 / família
   +  Dica elec:light:r131 ref=nbr5410
   +  Dica elec:outlets:r131 ref=nbr5410
  @ berlim
-  -  score=0 [architecture=0 electrical=61 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
+  -  score=0 [architecture=0 electrical=62 plumbing=100] capacity=Capacity { beds: 5, bedrooms: 3, bathrooms: 0, dining_seats: 0, living_seats: 0, wardrobe_cm: 540.0 }
   -  refs nbr15575g=A nbr9050=A coe-municipal=A nbr5410=A nbr16264=A
   -  Alerta room_narrow_side:r106 ref=coe-municipal
   -  Alerta elec:light:r106 ref=nbr5410
@@ -7111,7 +7111,7 @@ Apartamento #4 / família
   +  Dica plumb:sewer:f136 ref=nbr8160
 Apartamento #5 / casal
  @ miami
-  -  score=0 [architecture=17 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  -  score=0 [architecture=17 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   -  refs nbr15575g=A coe-municipal=A nbr5410=A nbr5626=A nbr8160=A nbr16264=A
   -  Alerta room_narrow_side:r106 ref=coe-municipal
   -  Alerta elec:light:r106 ref=nbr5410
@@ -7153,7 +7153,7 @@ Apartamento #5 / casal
   +  Dica plumb:cold:f146 ref=nbr5626
   +  Dica plumb:sewer:f146 ref=nbr8160
  @ berlim
-  -  score=0 [architecture=17 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  -  score=0 [architecture=17 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   -  refs nbr15575g=A coe-municipal=A nbr5410=A nbr5626=A nbr8160=A nbr16264=A
   -  Alerta room_narrow_side:r106 ref=coe-municipal
   -  Alerta elec:light:r106 ref=nbr5410
@@ -7194,7 +7194,7 @@ Apartamento #5 / casal
   +  Dica plumb:sewer:f146 ref=nbr8160
 Apartamento #5 / cadeirante
  @ miami
-  -  score=0 [architecture=11 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  -  score=0 [architecture=11 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   -  refs nbr9050=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A coe-municipal=A nbr16264=A
   -  Alerta door_width_wheelchair:f108 ref=nbr9050
   -  Alerta door_width_wheelchair:f118 ref=nbr9050
@@ -7248,7 +7248,7 @@ Apartamento #5 / cadeirante
   +  Dica plumb:cold:f146 ref=nbr5626
   +  Dica plumb:sewer:f146 ref=nbr8160
  @ berlim
-  -  score=0 [architecture=11 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  -  score=0 [architecture=11 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   -  refs nbr9050=A nbr5410=A nbr5626=A nbr8160=A nbr15575g=A coe-municipal=A nbr16264=A
   -  Alerta elec:light:r106 ref=nbr5410
   -  Alerta elec:outlets:r106 ref=nbr5410
@@ -7288,7 +7288,7 @@ Apartamento #5 / cadeirante
   +  Dica plumb:sewer:f146 ref=nbr8160
 Apartamento #5 / família
  @ miami
-  -  score=0 [architecture=0 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  -  score=0 [architecture=0 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   -  refs ibge-adensamento=D nbr15575g=A nbr9050=A coe-municipal=A nbr5410=A nbr5626=A nbr8160=A nbr16264=A
   -  Alerta door_width_wheelchair:f108 ref=nbr9050
   -  Alerta door_width_wheelchair:f118 ref=nbr9050
@@ -7340,7 +7340,7 @@ Apartamento #5 / família
   +  Dica plumb:cold:f146 ref=nbr5626
   +  Dica plumb:sewer:f146 ref=nbr8160
  @ berlim
-  -  score=0 [architecture=0 electrical=55 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
+  -  score=0 [architecture=0 electrical=57 plumbing=68] capacity=Capacity { beds: 4, bedrooms: 1, bathrooms: 0, dining_seats: 0, living_seats: 4, wardrobe_cm: 180.0 }
   -  refs ibge-adensamento=D nbr15575g=A nbr9050=A coe-municipal=A nbr5410=A nbr5626=A nbr8160=A nbr16264=A
   -  Alerta room_narrow_side:r106 ref=coe-municipal
   -  Alerta elec:light:r106 ref=nbr5410
