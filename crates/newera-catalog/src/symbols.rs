@@ -639,6 +639,31 @@ pub fn plan_symbol(piece: &Furniture) -> Vec<SymbolShape> {
         }
         return s.shapes;
     }
+    if model == Model::SofaL {
+        // Its own L only: the corner beside the chaise is left empty, so
+        // pieces set into it stay visible. Drawn in the local frame; mirroring
+        // is applied by `Furniture::to_plan`.
+        let seat_d = (d * 0.55).min(95.0);
+        let chaise = (w * 0.3).max(70.0).min(w * 0.5);
+        let back = 22.0_f64.min(seat_d * 0.25);
+        let l = vec![
+            (-hw, -hd),
+            (hw, -hd),
+            (hw, hd),
+            (hw - chaise, hd),
+            (hw - chaise, -hd + seat_d),
+            (-hw, -hd + seat_d),
+        ];
+        s.fill(l.clone(), false);
+        s.line(vec![(-hw, -hd + back), (hw, -hd + back)], false, false);
+        s.line(
+            vec![(hw - chaise, -hd + seat_d), (hw, -hd + seat_d)],
+            false,
+            false,
+        );
+        s.line(l, true, true);
+        return s.shapes;
+    }
 
     let round = matches!(
         model,
@@ -943,21 +968,6 @@ pub fn plan_symbol(piece: &Furniture) -> Vec<SymbolShape> {
                     false,
                 );
             }
-        }
-        Model::SofaL => {
-            let seat_d = (d * 0.55).min(95.0);
-            let chaise = (w * 0.3).max(70.0).min(w * 0.5);
-            let back = 22.0_f64.min(seat_d * 0.25);
-            s.line(vec![(-hw, -hd + back), (hw, -hd + back)], false, false);
-            s.line(
-                vec![
-                    (-hw, -hd + seat_d),
-                    (hw - chaise, -hd + seat_d),
-                    (hw - chaise, hd),
-                ],
-                false,
-                false,
-            );
         }
         Model::Fence | Model::GlassPanel => {
             s.line(vec![(-hw, 0.0), (hw, 0.0)], false, true);
