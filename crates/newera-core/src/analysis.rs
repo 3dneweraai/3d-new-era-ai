@@ -3057,9 +3057,11 @@ mod tilt_tests {
             let mut home = Home::default();
             home.furniture = vec![wardrobe.clone(), roof.clone()];
             check_layout(&home).into_iter().find_map(|i| match i {
-                Issue::Blocked { piece, against, cm } if piece == FurnitureId(1) => {
-                    Some((against, cm))
-                }
+                Issue::Blocked {
+                    piece: FurnitureId(1),
+                    against,
+                    cm,
+                } => Some((against, cm)),
                 _ => None,
             })
         };
