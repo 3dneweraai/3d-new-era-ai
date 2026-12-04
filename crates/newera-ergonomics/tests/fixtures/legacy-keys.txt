@@ -3557,7 +3557,6 @@ Apartamento #0 / casal
   nbr16264:r131:pontos-rede-norma-cabeamento
   nbr16264:r146:pontos-norma-cabeamento-residencial
   nbr16264:r146:pontos-rede-norma-cabeamento
-  nbr5410:f118:switch-fica-atras-folha
   nbr5410:f128:switch-esta-aberto-door
   nbr5410:f129:switch-esta-sobre-vidro
   nbr5410:f144:switch-esta-dentro-tomada
@@ -3600,7 +3599,6 @@ Apartamento #0 / cadeirante
   nbr16264:r131:pontos-rede-norma-cabeamento
   nbr16264:r146:pontos-norma-cabeamento-residencial
   nbr16264:r146:pontos-rede-norma-cabeamento
-  nbr5410:f118:switch-fica-atras-folha
   nbr5410:f128:switch-esta-aberto-door
   nbr5410:f129:switch-esta-sobre-vidro
   nbr5410:f144:switch-esta-dentro-tomada
@@ -3653,7 +3651,6 @@ Apartamento #0 / família
   nbr16264:r131:pontos-rede-norma-cabeamento
   nbr16264:r146:pontos-norma-cabeamento-residencial
   nbr16264:r146:pontos-rede-norma-cabeamento
-  nbr5410:f118:switch-fica-atras-folha
   nbr5410:f128:switch-esta-aberto-door
   nbr5410:f129:switch-esta-sobre-vidro
   nbr5410:f144:switch-esta-dentro-tomada
@@ -3699,7 +3696,6 @@ Apartamento #1 / casal
   nbr16264:r119:pontos-rede-norma-cabeamento
   nbr16264:r131:pontos-norma-cabeamento-residencial
   nbr16264:r131:pontos-rede-norma-cabeamento
-  nbr5410:f141:switch-fica-atras-folha
   nbr5410:r106:ponto-norma-pede-menos
   nbr5410:r106:tomadas-geral-norma-pede
   nbr5410:r107:ponto-norma-pede-menos
@@ -3725,7 +3721,6 @@ Apartamento #1 / cadeirante
   nbr16264:r119:pontos-rede-norma-cabeamento
   nbr16264:r131:pontos-norma-cabeamento-residencial
   nbr16264:r131:pontos-rede-norma-cabeamento
-  nbr5410:f141:switch-fica-atras-folha
   nbr5410:r106:ponto-norma-pede-menos
   nbr5410:r106:tomadas-geral-norma-pede
   nbr5410:r107:ponto-norma-pede-menos
@@ -3762,7 +3757,6 @@ Apartamento #1 / família
   nbr16264:r119:pontos-rede-norma-cabeamento
   nbr16264:r131:pontos-norma-cabeamento-residencial
   nbr16264:r131:pontos-rede-norma-cabeamento
-  nbr5410:f141:switch-fica-atras-folha
   nbr5410:r106:ponto-norma-pede-menos
   nbr5410:r106:tomadas-geral-norma-pede
   nbr5410:r107:ponto-norma-pede-menos
@@ -4293,8 +4287,6 @@ Apartamento #5 / casal
   nbr16264:r141:pontos-norma-cabeamento-residencial
   nbr16264:r141:pontos-rede-norma-cabeamento
   nbr5410:f114:switch-esta-sobre-vidro
-  nbr5410:f115:switch-fica-atras-folha
-  nbr5410:f125:switch-fica-atras-folha
   nbr5410:r106:ponto-norma-pede-menos
   nbr5410:r106:tomadas-geral-norma-pede
   nbr5410:r107:ponto-norma-pede-menos
@@ -4332,8 +4324,6 @@ Apartamento #5 / cadeirante
   nbr16264:r141:pontos-norma-cabeamento-residencial
   nbr16264:r141:pontos-rede-norma-cabeamento
   nbr5410:f114:switch-esta-sobre-vidro
-  nbr5410:f115:switch-fica-atras-folha
-  nbr5410:f125:switch-fica-atras-folha
   nbr5410:r106:ponto-norma-pede-menos
   nbr5410:r106:tomadas-geral-norma-pede
   nbr5410:r107:ponto-norma-pede-menos
@@ -4389,8 +4379,6 @@ Apartamento #5 / família
   nbr16264:r141:pontos-norma-cabeamento-residencial
   nbr16264:r141:pontos-rede-norma-cabeamento
   nbr5410:f114:switch-esta-sobre-vidro
-  nbr5410:f115:switch-fica-atras-folha
-  nbr5410:f125:switch-fica-atras-folha
   nbr5410:r106:ponto-norma-pede-menos
   nbr5410:r106:tomadas-geral-norma-pede
   nbr5410:r107:ponto-norma-pede-menos
