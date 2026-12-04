@@ -804,6 +804,34 @@ impl Furniture {
         )
     }
 
+    /// What it really covers on the plan: a solid's outline, the L of a
+    /// corner sofa (seat along the back, chaise on the right, `mirrored`
+    /// puts it on the left) or its box. Pieces set into the empty corner of
+    /// the L — a coffee table in front of the seat — touch nothing.
+    #[must_use]
+    pub fn plan_shape(&self) -> Vec<Point2> {
+        if let Some(outline) = self.plan_outline() {
+            return outline;
+        }
+        if self.catalog == "sofa-l" && self.pitch == 0.0 && self.roll == 0.0 {
+            // The proportions of the catalog's model and plan symbol.
+            let (hw, hd) = (self.width / 2.0, self.depth / 2.0);
+            let seat = (self.depth * 0.55).min(95.0);
+            let chaise = (self.width * 0.3).max(70.0).min(self.width * 0.5);
+            return [
+                (-hw, -hd),
+                (hw, -hd),
+                (hw, hd),
+                (hw - chaise, hd),
+                (hw - chaise, -hd + seat),
+                (-hw, -hd + seat),
+            ]
+            .map(|p| self.to_plan(p))
+            .to_vec();
+        }
+        self.projected_footprint().to_vec()
+    }
+
     /// Plan footprint of what it really covers once tilted.
     pub fn projected_footprint(&self) -> [Point2; 4] {
         if self.pitch == 0.0 && self.roll == 0.0 {

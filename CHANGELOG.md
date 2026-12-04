@@ -56,6 +56,11 @@ All notable changes to this project are documented here. The format follows
   files before locking the project. A read still waiting after 10 s answers that nothing was
   changed, and why: an iCloud Drive file prompts on macOS, and so do Desktop, Documents and
   Downloads. The other tools and the window keep working meanwhile.
+- `layout` measures pieces by their real shape instead of their box. A wardrobe under a roof
+  slope is `blocked` only where the slope's underside comes below its top, and `cm` says by how
+  much. A door beside the high end of a straight flight passes under it. A solid drawn with
+  `pts` blocks a door or a window only by its outline. An L sofa covers its seat and chaise, so
+  a coffee table in the corner is not an overlap, and `measure` finds the sofa only there (#230).
 
 ## [3.5.0] - 2026-12-02
 

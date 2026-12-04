@@ -532,7 +532,9 @@ pub fn obstacles(home: &Home, skip: &dyn Fn(&Furniture) -> bool) -> Vec<Obstacle
             out.push(Obstacle {
                 what: Solid::Piece(leaf.id),
                 name: leaf.name.clone(),
-                outline: leaf.projected_footprint().to_vec(),
+                // A notched solid or an L sofa stops a probe where it is,
+                // not across the empty corner of its box.
+                outline: leaf.plan_shape(),
                 z: leaf.height_range(),
             });
         }
