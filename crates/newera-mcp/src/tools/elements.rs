@@ -90,10 +90,15 @@ pub(crate) struct SplitParams {
 /// run `{}` — which read as "nothing to change here" when the request had
 /// simply asked for what was already there. Named, with the current values,
 /// it is a sentence instead of a silence.
+///
+/// A wall whose given end was welded back onto where it already was is not
+/// one of them: the value asked for was not kept, and `welded` says where the
+/// end went instead of "already had the values asked for".
 fn unchanged(
     before: &newera_core::Home,
     after: &newera_core::Home,
     asked: &[String],
+    welded: &[String],
 ) -> Vec<serde_json::Value> {
     let diff = crate::compact::diff(before, after);
     let moved: std::collections::BTreeSet<String> = ["changed", "added", "gone"]
@@ -111,9 +116,14 @@ fn unchanged(
             .map(newera_core::Element::Furniture),
         _ => home.element(id),
     };
+    // `w3.b→[x,y]`: the wall is what comes before the dot.
+    let snapped: std::collections::BTreeSet<&str> = welded
+        .iter()
+        .filter_map(|w| w.split_once('.').map(|(id, _)| id))
+        .collect();
     asked
         .iter()
-        .filter(|id| !moved.contains(*id))
+        .filter(|id| !moved.contains(*id) && !snapped.contains(id.as_str()))
         .filter_map(|raw| {
             let id: newera_core::ElementId = raw.parse().ok()?;
             if full(before, id) != full(after, id) {
@@ -196,6 +206,30 @@ fn with_variant(reply: &str, v: Option<usize>) -> String {
             }
         }
         None => reply.to_owned(),
+    }
+}
+
+/// A dry run's answer with `welded`: the wall ends the write would pull onto
+/// another wall, so the coordinates it reports are not taken for the ones
+/// asked.
+fn with_welded(reply: &str, welded: &[String]) -> String {
+    if welded.is_empty() {
+        return reply.to_owned();
+    }
+    match reply.find('{') {
+        Some(at) => {
+            let (head, body) = reply.split_at(at);
+            match serde_json::from_str::<serde_json::Value>(body) {
+                Ok(mut json) => {
+                    if let Some(object) = json.as_object_mut() {
+                        object.insert("welded".to_owned(), serde_json::json!(welded));
+                    }
+                    format!("{head}{json}")
+                }
+                Err(_) => reply.to_owned(),
+            }
+        }
+        None => format!("{reply} welded={}", welded.join(",")),
     }
 }
 
@@ -308,19 +342,20 @@ impl NewEraMcp {
             let before = base.home().clone();
             let (items, rename, v) = (p.items, p.rename, p.v);
             let mut scratch = newera_core::Document::new(before.clone());
-            apply(&mut scratch, items.clone(), rename.as_ref())?;
-            let still = unchanged(&before, scratch.home(), &asked);
+            let welded = apply(&mut scratch, items.clone(), rename.as_ref())?.welded;
+            let still = unchanged(&before, scratch.home(), &asked, &welded);
             let snapped = overridden(scratch.home(), &elevs);
             let answer = reply::preview_with(base, Dry::brief(p.dry.as_ref()), move |scratch| {
                 apply(scratch, items, rename.as_ref()).map(|_| ())
             })?;
-            return Ok(with_variant(&with_unchanged(&answer, &still, &snapped), v));
+            let answer = with_welded(&with_unchanged(&answer, &still, &snapped), &welded);
+            return Ok(with_variant(&answer, v));
         }
         let mut doc = self.document.write();
         on_variant(&mut doc, p.v)?;
         let before = doc.home().clone();
         let updated = apply(&mut doc, p.items, p.rename.as_ref())?;
-        let still = unchanged(&before, doc.home(), &asked);
+        let still = unchanged(&before, doc.home(), &asked, &updated.welded);
         let snapped = overridden(doc.home(), &elevs);
         let mut reply = with_unchanged(&applied(&doc, &before), &still, &snapped);
         if !updated.welded.is_empty() {
@@ -832,6 +867,48 @@ mod tests {
         assert!(!reply.contains("unchanged"), "{reply}");
         assert_eq!(prop(), None, "cleared");
         assert!(set(r#""maybe""#).is_err());
+    }
+
+    #[test]
+    fn a_wall_end_welded_back_where_it_was_is_not_called_unchanged() {
+        let s = server();
+        s.create(Parameters(
+            serde_json::from_str(
+                r#"{"walls":[{"pts":[[0,0],[400,0]]},{"pts":[[200,300],[200,0]]}]}"#,
+            )
+            .unwrap(),
+        ))
+        .unwrap();
+        let id = s.document.read().home().walls[1].id.to_string();
+        // A centimetre short of the face: the end is welded back onto the T
+        // it already made, so the wall comes out as it was, but not with
+        // the value asked for.
+        let ask = |dry: Option<Dry>| {
+            s.update(Parameters(UpdateParams {
+                items: serde_json::from_str(&format!(r#"[{{"id":"{id}","b":[200,8.5]}}]"#))
+                    .unwrap(),
+                rename: None,
+                v: None,
+                dry,
+            }))
+            .unwrap()
+        };
+        let weld = format!("{id}.b→");
+        let dry: serde_json::Value = serde_json::from_str(&ask(Some(Dry::All(true)))).unwrap();
+        assert!(dry.get("unchanged").is_none(), "{dry}");
+        assert!(
+            dry["welded"][0]
+                .as_str()
+                .is_some_and(|w| w.starts_with(&weld)),
+            "the dry run names the weld: {dry}"
+        );
+        let reply = ask(None);
+        assert!(!reply.contains("already had"), "{reply}");
+        assert!(reply.contains(&format!("welded={weld}")), "{reply}");
+        assert_eq!(
+            s.document.read().home().walls[1].end,
+            newera_core::Point2::new(200.0, 0.0)
+        );
     }
 
     #[test]

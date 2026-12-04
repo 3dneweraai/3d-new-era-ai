@@ -696,6 +696,25 @@ fn alongside(wall: &Wall, other: &Wall) -> bool {
 ///
 /// Returns the ends to move as `(wall, at_start, to)`.
 pub fn weld_ends(walls: &[Wall], moving: &[WallId]) -> Vec<(WallId, bool, Point2)> {
+    weld_ends_within(walls, moving, TOUCH_TOLERANCE)
+}
+
+/// [`weld_ends`] with a shorter reach: an end is pulled onto the end of
+/// another wall no more than `reach` cm away, or onto a wall whose face it
+/// stops no more than `reach` cm short of (an end inside the wall's body is
+/// always taken to its centerline). A `reach` above [`TOUCH_TOLERANCE`]
+/// counts as that.
+///
+/// For coordinates the caller chose one by one, as an `update` of a single
+/// end: those are meant where they are, and only a slip of a centimetre or
+/// two is taken as a slip. A T written 4 cm from a corner stays a T instead
+/// of being pulled into the corner.
+pub fn weld_ends_within(
+    walls: &[Wall],
+    moving: &[WallId],
+    reach: f64,
+) -> Vec<(WallId, bool, Point2)> {
+    let reach = reach.min(TOUCH_TOLERANCE);
     let mut moves = Vec::new();
     let boxes: Vec<[f64; 4]> = walls.iter().map(reach_box).collect();
     for (i, wall) in walls
@@ -712,11 +731,19 @@ pub fn weld_ends(walls: &[Wall], moving: &[WallId]) -> Vec<(WallId, bool, Point2
                 .enumerate()
                 .filter(|(j, other)| *j != i && !alongside(wall, other))
                 .flat_map(|(_, w)| [w.start, w.end])
-                .filter(|q| q.distance(p) <= TOUCH_TOLERANCE)
+                .filter(|q| q.distance(p) <= reach)
                 .min_by(|a, b| a.distance(p).total_cmp(&b.distance(p)));
             let to = corner.or_else(|| {
                 let along = tip(walls, i, 0, at_start).map(|e| e.dir);
-                host_at(walls, &boxes, p, &[i], along).map(|(_, _, at)| at)
+                host_at(walls, &boxes, p, &[i], along)
+                    .filter(|(h, ..)| {
+                        // How far short of the host's face the end stops.
+                        let host = &walls[*h];
+                        line_of(host).is_some_and(|(a, e, _)| {
+                            project(a, e, p).1.abs() - host.thickness / 2.0 <= reach
+                        })
+                    })
+                    .map(|(_, _, at)| at)
             });
             if let Some(to) = to
                 && to.distance(p) > 1e-9
@@ -1147,6 +1174,30 @@ mod tests {
         assert_eq!(
             weld_ends(&walls, &[WallId(2)]),
             vec![(WallId(2), true, Point2::new(200.0, 0.0))]
+        );
+    }
+
+    #[test]
+    fn a_shorter_reach_leaves_ends_that_were_meant_where_they_are() {
+        let walls = [
+            wall(1, (0.0, 0.0), (400.0, 0.0), 20.0),
+            wall(2, (200.0, 13.0), (200.0, 300.0), 10.0), // 3 cm short of the face
+            wall(3, (396.0, 0.0), (396.0, 300.0), 10.0),  // a T 4 cm from the corner
+            wall(4, (100.0, 11.0), (100.0, 300.0), 10.0), // 1 cm short of the face
+        ];
+        let ids: Vec<WallId> = walls[1..].iter().map(|w| w.id).collect();
+        assert_eq!(
+            weld_ends(&walls, &ids),
+            vec![
+                (WallId(2), true, Point2::new(200.0, 0.0)),
+                (WallId(3), true, Point2::new(400.0, 0.0)),
+                (WallId(4), true, Point2::new(100.0, 0.0)),
+            ],
+        );
+        // Only the slip of a centimetre is taken as one; the T stays a T.
+        assert_eq!(
+            weld_ends_within(&walls, &ids, 2.0),
+            vec![(WallId(4), true, Point2::new(100.0, 0.0))],
         );
     }
 

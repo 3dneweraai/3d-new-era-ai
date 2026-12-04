@@ -83,7 +83,7 @@ pub use home::Home;
 pub use ids::{
     DimensionId, ElementId, FurnitureId, LabelId, LevelId, ParseIdError, PolylineId, RoomId, WallId,
 };
-pub use joins::{JOIN_TOLERANCE, TOUCH_TOLERANCE, wall_outlines, weld_ends};
+pub use joins::{JOIN_TOLERANCE, TOUCH_TOLERANCE, wall_outlines, weld_ends, weld_ends_within};
 pub use layers::{LAYER_KEY, PlanLayer, layer_in_group, layer_of};
 pub use levels::{FloorShape, floor_shapes, stair_holes};
 pub use lighting::{LampType, RoomLighting};
