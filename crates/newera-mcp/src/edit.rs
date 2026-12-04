@@ -4442,47 +4442,52 @@ mod place_tests {
 
     #[test]
     fn a_piece_on_a_wall_stands_on_the_face_layout_checks_where_walls_join_out_of_line() {
-        // Two walls drawn 3.6 cm out of line and joined end to end: the
-        // joint bridges them, so near its end w1 reaches past its drawn
-        // face, and a fridge put on that face was 3 cm into the wall.
+        // Report 5K: two walls drawn 3.6 cm out of line, one carrying on
+        // where the other ends. Their ends join at one point, so one of the
+        // two bends toward the other and near the joint its outline passes
+        // its drawn face: w1's upper face if w1 bends, w2's lower face if
+        // w2 does. A fridge on each of those faces, by the joint, was 3 cm
+        // into whichever wall bent. The walls go in as drawn: `create`
+        // would weld the ends, which an imported plan does not.
         let mut doc = Document::default();
-        create(
-            &mut doc,
-            serde_json::from_value(serde_json::json!({"walls": [
-                {"pts": [[-3230, 496.4], [-2830, 496.4]], "t": 15},
-                {"pts": [[-2840, 500], [-2320, 500]], "t": 15}
-            ]}))
-            .unwrap(),
-        )
-        .unwrap();
+        for (a, b) in [
+            (Point2::new(-3230.0, 496.4), Point2::new(-2830.0, 496.4)),
+            (Point2::new(-2830.0, 500.0), Point2::new(-2320.0, 500.0)),
+        ] {
+            let mut wall = Wall::new(doc.new_wall_id(), a, b);
+            wall.thickness = 15.0;
+            doc.execute(Command::insert(wall)).unwrap();
+        }
+        let ids: Vec<String> = doc.home().walls.iter().map(|w| w.id.to_string()).collect();
         let placed = place_noting(
             &mut doc,
             vec![
                 serde_json::from_value(serde_json::json!({
-                    "cat": "fridge", "wall": "w1", "along": 335, "facing": "+y"
+                    "cat": "fridge", "w": 70, "wall": ids[0], "along": 363, "facing": "+y"
+                }))
+                .unwrap(),
+                serde_json::from_value(serde_json::json!({
+                    "cat": "fridge", "w": 70, "wall": ids[1], "along": 37, "facing": "-y"
                 }))
                 .unwrap(),
             ],
         )
         .unwrap();
         let home = doc.home();
-        let fridge = home
-            .furniture
-            .iter()
-            .find(|f| f.id.to_string() == placed.ids[0])
-            .unwrap();
         let in_wall: Vec<_> = newera_core::check_layout(home)
             .into_iter()
             .filter(|i| matches!(i, newera_core::Issue::InWall(..)))
             .collect();
-        assert!(in_wall.is_empty(), "{in_wall:?} {:?}", fridge.position);
-        let (back, _) = newera_core::plan_bounds(fridge);
-        assert!(back.y > 503.9 + 0.05, "still on the drawn face: {back:?}");
         assert!(
-            placed
-                .turned
+            in_wall.is_empty(),
+            "{in_wall:?} {:?}",
+            home.furniture
                 .iter()
-                .any(|t| t.contains("joined face of w1")),
+                .map(newera_core::plan_bounds)
+                .collect::<Vec<_>>()
+        );
+        assert!(
+            placed.turned.iter().any(|t| t.contains("joined face of")),
             "{:?}",
             placed.turned
         );
