@@ -188,6 +188,103 @@ fn asked_elevs(items: &[UpdateSpec]) -> Vec<(String, f64)> {
 /// `overridden`: the values asked for that the piece did not keep.
 /// Names, in a dry run's answer, the variant it was evaluated against, so a
 /// reply asked for `v` says which plan it measured.
+/// A copy of version `v` to read, when it is not the active one: a dry run
+/// answers for the version the real write would land on, but leaves the
+/// active tab where it is.
+fn version_to_read(
+    doc: &newera_core::Document,
+    v: Option<usize>,
+) -> Result<Option<newera_core::Document>, ErrorData> {
+    match v {
+        Some(v) if v != doc.active_variant() => {
+            let variant = doc
+                .variants()
+                .nth(v)
+                .ok_or(newera_core::CoreError::NoSuchVariant(v))
+                .map_err(core)?;
+            Ok(Some(newera_core::Document::new(variant.home().clone())))
+        }
+        _ => Ok(None),
+    }
+}
+
+/// How far `move` shifts: dx/dy, or what takes the first id to `to`.
+fn shift_of(
+    home: &newera_core::Home,
+    ids: &[newera_core::ElementId],
+    p: &MoveParams,
+) -> Result<(f64, f64), ErrorData> {
+    let Some(to) = p.to else {
+        return Ok((p.dx, p.dy));
+    };
+    let from = match ids.first() {
+        Some(newera_core::ElementId::Furniture(id)) => home.find_piece(*id).map(|f| f.position),
+        Some(newera_core::ElementId::Label(id)) => {
+            home.labels.iter().find(|l| l.id == *id).map(|l| l.position)
+        }
+        _ => None,
+    }
+    .ok_or_else(|| {
+        invalid("move takes dx/dy, or to=[x,y] with a piece or a label as the first id")
+    })?;
+    Ok((to.x - from.x, to.y - from.y))
+}
+
+/// The ids `delete` removes, each once, leaving out the parts of a group
+/// deleted in the same call (the group takes them along). Ids that name
+/// nothing, or a part of a group left standing, refuse the whole call before
+/// anything is removed, all of them named at once with the revision and the
+/// version the call looked at.
+fn deletable(
+    doc: &newera_core::Document,
+    asked: Vec<newera_core::ElementId>,
+) -> Result<Vec<newera_core::ElementId>, ErrorData> {
+    use newera_core::ElementId;
+    let home = doc.home();
+    let mut unique: Vec<ElementId> = Vec::with_capacity(asked.len());
+    for id in asked {
+        if !unique.contains(&id) {
+            unique.push(id);
+        }
+    }
+    let mut missing = Vec::new();
+    let mut parts = Vec::new();
+    let mut ids = Vec::with_capacity(unique.len());
+    for &id in &unique {
+        if home.contains(id) {
+            ids.push(id);
+            continue;
+        }
+        match id {
+            ElementId::Furniture(part) => match home.part_owner(part) {
+                Some(owner) if unique.contains(&ElementId::Furniture(owner.id)) => {}
+                Some(owner) => parts.push(format!("{part} in {}", owner.id)),
+                None => missing.push(id.to_string()),
+            },
+            _ => missing.push(id.to_string()),
+        }
+    }
+    if missing.is_empty() && parts.is_empty() {
+        return Ok(ids);
+    }
+    let mut why = Vec::new();
+    if !missing.is_empty() {
+        why.push(format!("missing [{}]", missing.join(", ")));
+    }
+    if !parts.is_empty() {
+        why.push(format!(
+            "parts of groups [{}]: delete the group, or ungroup it first (arrange action=ungroup)",
+            parts.join(", ")
+        ));
+    }
+    Err(invalid(format!(
+        "nothing deleted (rev={} v={}): {}",
+        doc.revision(),
+        doc.active_variant(),
+        why.join("; ")
+    )))
+}
+
 fn with_variant(reply: &str, v: Option<usize>) -> String {
     let Some(v) = v else {
         return reply.to_owned();
@@ -327,17 +424,7 @@ impl NewEraMcp {
             let doc = self.document.read();
             // A dry run answers for the variant `v` names, as the real write
             // would, but read-only: the active tab is left where it is.
-            let target = match p.v {
-                Some(v) if v != doc.active_variant() => {
-                    let variant = doc
-                        .variants()
-                        .nth(v)
-                        .ok_or(newera_core::CoreError::NoSuchVariant(v))
-                        .map_err(core)?;
-                    Some(newera_core::Document::new(variant.home().clone()))
-                }
-                _ => None,
-            };
+            let target = version_to_read(&doc, p.v)?;
             let base: &newera_core::Document = target.as_ref().unwrap_or(&*doc);
             let before = base.home().clone();
             let (items, rename, v) = (p.items, p.rename, p.v);
@@ -378,6 +465,7 @@ impl NewEraMcp {
         let ids = edit::parse_ids(&p.ids).map_err(invalid)?;
         let mut doc = self.document.write();
         on_variant(&mut doc, p.v)?;
+        let ids = deletable(&doc, ids)?;
         let home = doc.home();
         let gone: Vec<&newera_core::Furniture> = ids
             .iter()
@@ -437,37 +525,24 @@ impl NewEraMcp {
         Parameters(p): Parameters<MoveParams>,
     ) -> Result<String, ErrorData> {
         let ids = edit::parse_ids(&p.ids).map_err(invalid)?;
-        // The version first: `to` and a dry run read the one the write lands on.
-        on_variant(&mut self.document.write(), p.v)?;
         let joined = p.joined.unwrap_or(true);
-        let (dx, dy) = match p.to {
-            None => (p.dx, p.dy),
-            Some(to) => {
-                let doc = self.document.read();
-                let home = doc.home();
-                let from = match ids.first() {
-                    Some(newera_core::ElementId::Furniture(id)) => {
-                        home.find_piece(*id).map(|f| f.position)
-                    }
-                    Some(newera_core::ElementId::Label(id)) => {
-                        home.labels.iter().find(|l| l.id == *id).map(|l| l.position)
-                    }
-                    _ => None,
-                }
-                .ok_or_else(|| {
-                    invalid("move takes dx/dy, or to=[x,y] with a piece or a label as the first id")
-                })?;
-                (to.x - from.x, to.y - from.y)
-            }
-        };
         if Dry::on(p.dry.as_ref()) {
+            // Read-only, on the version `v` names: the active tab stays put
+            // and the plan is not touched.
             let doc = self.document.read();
-            return reply::preview_with(&doc, Dry::brief(p.dry.as_ref()), move |scratch| {
+            let target = version_to_read(&doc, p.v)?;
+            let base: &newera_core::Document = target.as_ref().unwrap_or(&*doc);
+            let (dx, dy) = shift_of(base.home(), &ids, &p)?;
+            let answer = reply::preview_with(base, Dry::brief(p.dry.as_ref()), move |scratch| {
                 ops::translate(scratch, &ids, dx, dy, joined).map_err(core)
-            });
+            })?;
+            return Ok(with_variant(&answer, p.v));
         }
+        // One lock from reading `to` to writing: an edit in the window in
+        // between cannot make the shift land somewhere else.
         let mut doc = self.document.write();
         on_variant(&mut doc, p.v)?;
+        let (dx, dy) = shift_of(doc.home(), &ids, &p)?;
         let before = doc.home().clone();
         ops::translate(&mut doc, &ids, dx, dy, joined).map_err(core)?;
         Ok(applied(&doc, &before))
@@ -517,6 +592,114 @@ mod tests {
     use crate::tools::furniture::PlaceParams;
     use crate::tools::read::GetHomeParams;
     use crate::tools::server;
+
+    fn placed(s: &NewEraMcp, items: &str) -> Vec<String> {
+        let reply = s
+            .place(Parameters(serde_json::from_str(items).unwrap()))
+            .unwrap();
+        reply
+            .rsplit("ids=")
+            .next()
+            .unwrap()
+            .split(',')
+            .map(|s| s.trim().to_owned())
+            .collect()
+    }
+
+    fn delete_ids(s: &NewEraMcp, ids: &[&str]) -> Result<String, ErrorData> {
+        s.delete(Parameters(
+            serde_json::from_value(serde_json::json!({ "ids": ids })).unwrap(),
+        ))
+    }
+
+    /// One id that names nothing refuses the whole call, every missing id
+    /// named, and the rest stay (#222).
+    #[test]
+    fn a_delete_with_a_missing_id_deletes_nothing_and_names_them_all() {
+        let s = server();
+        let ids = placed(
+            &s,
+            r#"{"items":[{"cat":"armchair","at":[100,100]},{"cat":"side-table","at":[200,100]}]}"#,
+        );
+        let before = s.document.read().home().clone();
+        let rev = s.document.read().revision();
+        let err = delete_ids(&s, &[&ids[0], "f9998", &ids[1], "f9999"]).unwrap_err();
+        let message = err.message.to_string();
+        assert!(message.contains("nothing deleted"), "{message}");
+        assert!(message.contains("missing [f9998, f9999]"), "{message}");
+        assert!(message.contains(&format!("rev={rev}")), "{message}");
+        let doc = s.document.read();
+        assert_eq!(doc.revision(), rev);
+        assert_eq!(doc.home(), &before);
+    }
+
+    /// A part of a group is listed by reads, but only its group can be
+    /// deleted: the call says whose part it is and changes nothing; a part
+    /// listed beside its own group goes with the group (#222).
+    #[test]
+    fn delete_tells_a_part_from_a_piece() {
+        let s = server();
+        let ids = placed(
+            &s,
+            r#"{"items":[{"cat":"armchair","at":[100,100]},{"cat":"side-table","at":[160,100]}]}"#,
+        );
+        let group = {
+            let mut doc = s.document.write();
+            let parts = edit::parse_ids(&ids).unwrap();
+            newera_core::arrange::group(&mut doc, &parts, "")
+                .unwrap()
+                .to_string()
+        };
+        let rev = s.document.read().revision();
+        let err = delete_ids(&s, &[&ids[0]]).unwrap_err();
+        let message = err.message.to_string();
+        assert!(
+            message.contains(&format!("{} in {group}", ids[0])),
+            "{message}"
+        );
+        assert!(message.contains("ungroup"), "{message}");
+        assert_eq!(s.document.read().revision(), rev);
+        // The group with one of its parts, the same id twice: the group goes.
+        delete_ids(&s, &[&group, &ids[1], &group]).unwrap();
+        assert!(s.document.read().home().furniture.is_empty());
+    }
+
+    /// A dry move answers and leaves everything as it was: the plan, its
+    /// revision and the active tab, on the version it names or the active
+    /// one (#222).
+    #[test]
+    fn a_dry_move_changes_nothing() {
+        let s = server();
+        let ids = placed(&s, r#"{"items":[{"cat":"armchair","at":[100,100]}]}"#);
+        s.document.write().add_variant(None, true);
+        s.document.write().switch_variant(0).unwrap();
+        let rev = s.document.read().revision();
+        let homes: Vec<newera_core::Home> = s
+            .document
+            .read()
+            .variants()
+            .map(|v| v.home().clone())
+            .collect();
+        for args in [
+            serde_json::json!({"ids":[ids[0]],"dx":50,"dry":true}),
+            serde_json::json!({"ids":[ids[0]],"to":[400,400],"dry":"summary"}),
+            serde_json::json!({"ids":[ids[0]],"dx":50,"dry":true,"v":1}),
+        ] {
+            let reply = s
+                .move_elements(Parameters(serde_json::from_value(args).unwrap()))
+                .unwrap();
+            assert!(reply.contains("dry"), "{reply}");
+        }
+        let doc = s.document.read();
+        assert_eq!(doc.revision(), rev);
+        assert_eq!(
+            doc.active_variant(),
+            0,
+            "the tab stays where the user left it"
+        );
+        let after: Vec<newera_core::Home> = doc.variants().map(|v| v.home().clone()).collect();
+        assert_eq!(after, homes);
+    }
 
     #[test]
     fn delete_and_move_land_on_the_version_they_name() {
