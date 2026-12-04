@@ -517,6 +517,8 @@ impl NewEraMcp {
             .map(|l| (l.id, l.text.clone()))
             .collect();
         let also = p.labels.unwrap_or(false);
+        // What went, named as asked (a group's parts go with it).
+        let removed: Vec<String> = ids.iter().map(ToString::to_string).collect();
         let commands = ids
             .into_iter()
             .chain(
@@ -527,7 +529,7 @@ impl NewEraMcp {
             .map(Command::remove)
             .collect();
         doc.execute(Command::Batch { commands }).map_err(core)?;
-        let reply = ok(&doc, &[]);
+        let reply = ok(&doc, &removed);
         Ok(match (left.is_empty(), also) {
             (true, _) => reply,
             (false, true) => format!(
@@ -683,8 +685,11 @@ mod tests {
         );
         assert!(message.contains("ungroup"), "{message}");
         assert_eq!(s.document.read().revision(), rev);
-        // The group with one of its parts, the same id twice: the group goes.
-        delete_ids(&s, &[&group, &ids[1], &group]).unwrap();
+        // The group with one of its parts, the same id twice: the group goes,
+        // and the reply names what went, once.
+        let reply = delete_ids(&s, &[&group, &ids[1], &group]).unwrap();
+        assert!(reply.contains(&format!(" ids={group}")), "{reply}");
+        assert!(!reply.contains(&format!("{group},")), "{reply}");
         assert!(s.document.read().home().furniture.is_empty());
     }
 
