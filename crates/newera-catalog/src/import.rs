@@ -231,9 +231,9 @@ fn load_obj(path: &Path, report: &mut ImportReport) -> Result<Mesh, ImportError>
                 alpha: m.dissolve.unwrap_or(1.0).clamp(0.0, 1.0),
                 texture: m
                     .diffuse_texture
-                    .as_ref()
-                    .filter(|t| !t.trim().is_empty())
-                    .map(|t| dir.join(t.trim())),
+                    .as_deref()
+                    .and_then(newera_core::mtl_map_file)
+                    .map(|t| dir.join(t)),
                 shininess: m.shininess.unwrap_or(0.0),
                 // An opacity map that is the color image itself cuts holes
                 // where its alpha is low: how an MTL says "cane weave".
@@ -304,8 +304,7 @@ fn load_obj(path: &Path, report: &mut ImportReport) -> Result<Mesh, ImportError>
 fn own_alpha(m: &tobj::Material) -> bool {
     let trimmed = |t: &Option<String>| {
         t.as_deref()
-            .map(str::trim)
-            .filter(|t| !t.is_empty())
+            .and_then(newera_core::mtl_map_file)
             .map(str::to_owned)
     };
     trimmed(&m.dissolve_texture).is_some()
@@ -315,8 +314,10 @@ fn own_alpha(m: &tobj::Material) -> bool {
 /// What of an MTL material is not drawn, or not found.
 fn obj_material_warnings(m: &tobj::Material, dir: &Path, warnings: &mut Vec<String>) {
     let name = &m.name;
-    if let Some(file) = m.diffuse_texture.as_deref().map(str::trim)
-        && !file.is_empty()
+    if let Some(file) = m
+        .diffuse_texture
+        .as_deref()
+        .and_then(newera_core::mtl_map_file)
         && !newera_core::vfs::exists(&dir.join(file))
     {
         warnings.push(format!(
@@ -1184,6 +1185,44 @@ mod memory_tests {
                 .any(|w| w.contains("glTF numbers are meters")),
             "{glb:?}"
         );
+        newera_core::vfs::unmount(dir);
+    }
+
+    /// A texture named after options, or in a folder with a space, is found
+    /// where the MTL says (#226).
+    #[test]
+    fn textures_are_found_past_options_and_spaces() {
+        let dir = Path::new("/virtual/catalog-map-options-test");
+        newera_core::vfs::mount(
+            dir,
+            [
+                (
+                    "house.obj".to_owned(),
+                    b"mtllib house.mtl\nusemtl a\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\nusemtl b\nf 1 2 3\n".to_vec(),
+                ),
+                (
+                    "house.mtl".to_owned(),
+                    b"newmtl a\nmap_Kd -s 1 1 1 wood.png\nnewmtl b\nmap_Kd single house3/panel.jpg\n".to_vec(),
+                ),
+                ("wood.png".to_owned(), b"png".to_vec()),
+                ("single house3/panel.jpg".to_owned(), b"jpg".to_vec()),
+            ],
+        );
+        let obj = load_model(&dir.join("house.obj")).unwrap();
+        let textures: Vec<_> = obj
+            .mesh
+            .materials
+            .iter()
+            .map(|m| m.texture.clone())
+            .collect();
+        assert_eq!(
+            textures,
+            [
+                Some(dir.join("wood.png")),
+                Some(dir.join("single house3/panel.jpg"))
+            ]
+        );
+        assert!(obj.report.warnings.is_empty(), "{:?}", obj.report.warnings);
         newera_core::vfs::unmount(dir);
     }
 

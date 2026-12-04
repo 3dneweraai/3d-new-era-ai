@@ -46,6 +46,11 @@ All notable changes to this project are documented here. The format follows
 - `update` accepts `anchor: "center"`, the default, instead of failing the batch (#291).
 - The plan symbol of `sofa-l` is its L shape, so a table or rug in the corner beside the
   chaise stays visible (#292).
+- An MTL texture path is read the same way when the model is drawn and when the project is
+  saved (#226). Options before the file name (`-s 1 1 1`, `-bm 0.5`, `-clamp on`, `-type
+  sphere`) are skipped, and the rest of the line is the name, spaces included. `map_Kd single
+  house3/panel.jpg` no longer saves with "not found, left out of the file" warnings, and
+  `map_Kd -s 1 1 1 wood.png` now draws its texture.
 
 ## [3.5.0] - 2026-12-02
 

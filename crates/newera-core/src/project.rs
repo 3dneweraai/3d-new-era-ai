@@ -151,6 +151,51 @@ pub fn model_companions(model: &Path) -> Vec<String> {
     model_companions_with(model, |p| crate::vfs::read(p).ok())
 }
 
+/// The file an MTL map statement names, from what follows its keyword:
+/// the options the format allows before it (`-s 1 1 1`, `-bm 0.5`,
+/// `-clamp on`, `-type sphere`, …) are skipped, and the rest of the line is
+/// the name, spaces and all — `map_Kd single house3/panel.jpg` names
+/// `single house3/panel.jpg`. The importer and the project file read a
+/// material through this one function, so a texture that draws is a
+/// texture that is saved. `None` when no name is left.
+#[must_use]
+pub fn mtl_map_file(value: &str) -> Option<&str> {
+    fn first_word(text: &str) -> (&str, &str) {
+        let text = text.trim_start();
+        match text.find(char::is_whitespace) {
+            Some(at) => (&text[..at], text[at..].trim_start()),
+            None => (text, ""),
+        }
+    }
+    let mut rest = value.trim();
+    loop {
+        let (option, after) = first_word(rest);
+        // Arguments each option takes: at least, at most.
+        let (least, most) = match option {
+            "-blendu" | "-blendv" | "-cc" | "-clamp" | "-bm" | "-boost" | "-texres"
+            | "-imfchan" | "-type" => (1, 1),
+            "-mm" => (2, 2),
+            "-o" | "-s" | "-t" => (1, 3),
+            _ => break,
+        };
+        rest = after;
+        for taken in 0..most {
+            let (word, after) = first_word(rest);
+            if word.is_empty() {
+                return None;
+            }
+            // The optional ones are numbers; a word that is not one is the
+            // file.
+            if taken >= least && word.parse::<f64>().is_err() {
+                break;
+            }
+            rest = after;
+        }
+    }
+    let rest = rest.trim();
+    (!rest.is_empty()).then_some(rest)
+}
+
 pub(crate) fn model_companions_with(
     model: &Path,
     read: impl Fn(&Path) -> Option<Vec<u8>>,
@@ -176,14 +221,11 @@ pub(crate) fn model_companions_with(
                         let is_map = ["map_", "bump", "norm", "disp", "refl"]
                             .iter()
                             .any(|k| line.starts_with(k));
-                        // The file name is the last token (options come first).
-                        if is_map && let Some(file) = line.split_whitespace().last() {
+                        if is_map
+                            && let Some((_, value)) = line.split_once(char::is_whitespace)
+                            && let Some(file) = mtl_map_file(value)
+                        {
                             out.push(file.to_owned());
-                            // The importer also accepts full texture names
-                            // containing spaces. Keep that reference as well.
-                            if let Some((_, rest)) = line.split_once(char::is_whitespace) {
-                                out.push(rest.trim().to_owned());
-                            }
                         }
                     }
                 }
@@ -540,6 +582,48 @@ pub fn resolve_project_path(project: Option<&Path>, stored: &str) -> PathBuf {
 
 #[cfg(test)]
 mod tests {
+    /// The importer and the project file name the same texture (#226).
+    #[test]
+    fn mtl_maps_name_their_file_after_the_options_spaces_and_all() {
+        use super::mtl_map_file;
+        assert_eq!(mtl_map_file("tex.jpg"), Some("tex.jpg"));
+        assert_eq!(mtl_map_file("-s 1 1 1 tex.jpg"), Some("tex.jpg"));
+        assert_eq!(mtl_map_file("-s 2 tex.jpg"), Some("tex.jpg"));
+        assert_eq!(
+            mtl_map_file("single house3/panel.jpg"),
+            Some("single house3/panel.jpg")
+        );
+        assert_eq!(
+            mtl_map_file("-o 0.5 0.5 -bm 0.3 -clamp on my textures/wood grain.png"),
+            Some("my textures/wood grain.png")
+        );
+        assert_eq!(
+            mtl_map_file("-mm 0 1 -type sphere sky.hdr"),
+            Some("sky.hdr")
+        );
+        assert_eq!(mtl_map_file("-s 1 1 1"), None);
+        assert_eq!(mtl_map_file("  "), None);
+    }
+
+    /// A model whose texture sits in a folder with a space is saved with
+    /// it, named once (#226).
+    #[test]
+    fn companions_keep_texture_paths_with_spaces() {
+        let files: std::collections::HashMap<&str, &[u8]> = [
+            ("/m/house.obj", b"mtllib house.mtl\n".as_slice()),
+            (
+                "/m/house.mtl",
+                b"newmtl a\nmap_Kd single house3/panel.jpg\nmap_Bump -bm 0.5 n.png\n".as_slice(),
+            ),
+        ]
+        .into_iter()
+        .collect();
+        let found = super::model_companions_with(std::path::Path::new("/m/house.obj"), |p| {
+            files.get(p.to_str()?).map(|b| b.to_vec())
+        });
+        assert_eq!(found, ["single house3/panel.jpg", "n.png", "house.mtl"]);
+    }
+
     use super::*;
     use crate::{Command, Point2, Wall};
 
