@@ -27,6 +27,8 @@ mod icon;
 mod jobs;
 #[cfg(not(target_arch = "wasm32"))]
 mod library;
+#[cfg(not(target_arch = "wasm32"))]
+mod no_window;
 mod painting;
 mod panels;
 mod photo;
@@ -139,35 +141,9 @@ pub fn after_window(result: &std::thread::Result<eframe::Result>) -> bool {
     if let Ok(Err(err @ eframe::Error::Wgpu(_))) = result
         && !gpu::drew()
     {
-        explain_no_gpu(&err.to_string());
+        no_window::explain_no_gpu(&err.to_string());
     }
     false
-}
-
-/// A system dialog saying the window could not open on this GPU, with
-/// wgpu's own words and what to do about it.
-#[cfg(not(target_arch = "wasm32"))]
-fn explain_no_gpu(detail: &str) {
-    if let Some(lang) = i18n::Lang::from_system() {
-        i18n::set(lang);
-    }
-    let text = format!(
-        "{}\n\n{}",
-        i18n::fill(
-            "O editor não conseguiu usar a placa de vídeo deste computador: {}",
-            &[&detail],
-        ),
-        i18n::fill(
-            "Atualize o driver de vídeo e abra de novo. Numa máquina virtual ou sem driver de vídeo, o editor no navegador funciona: {}",
-            &[&"https://3dneweraai.com/app/"],
-        ),
-    );
-    let _ = rfd::MessageDialog::new()
-        .set_level(rfd::MessageLevel::Error)
-        .set_title(i18n::tr("Não foi possível abrir o editor"))
-        .set_description(text)
-        .set_buttons(rfd::MessageButtons::Ok)
-        .show();
 }
 
 /// Where the settings live: language, theme, units, recent files. eframe would
