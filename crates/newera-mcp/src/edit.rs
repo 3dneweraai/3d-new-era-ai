@@ -1478,7 +1478,9 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
                         return Err(format!("`into` is for a door with a leaf; {id} has none"));
                     }
                     if !snapping {
-                        swing_into(&mut f, into, spec.hinge_right.is_some());
+                        // A hinge an earlier spec for this door gave holds too.
+                        let keep = held.iter().any(|(id, h)| *id == f.id && h.keep_hinge);
+                        swing_into(&mut f, into, keep || spec.hinge_right.is_some());
                     }
                 }
                 if let Some(glass) = &spec.glass {
@@ -4932,6 +4934,61 @@ mod place_tests {
                     into: Some(Point2::new(along, into_y)),
                     ..PlaceSpec::default()
                 }],
+            )
+            .unwrap();
+            let door = doc.home().find_piece(ids[0].parse().unwrap()).unwrap();
+            assert!(
+                !door.opening.as_ref().unwrap().hinge_right,
+                "hinge_right false, into y {into_y}"
+            );
+            let swing = newera_core::door_swing(door).unwrap();
+            #[allow(clippy::cast_precision_loss)]
+            let cy = swing.iter().map(|p| p.y).sum::<f64>() / swing.len() as f64;
+            assert!(cy * into_y > 0.0, "swings toward {into_y}: {cy}");
+        }
+    }
+
+    #[test]
+    fn a_hinge_from_an_earlier_spec_is_kept_by_a_later_into() {
+        let mut doc = Document::default();
+        create(
+            &mut doc,
+            CreateParams {
+                walls: vec![WallPath {
+                    pts: vec![Point2::new(0.0, 0.0), Point2::new(500.0, 0.0)],
+                    ..WallPath::default()
+                }],
+                ..CreateParams::default()
+            },
+        )
+        .unwrap();
+        for (along, into_y) in [(150.0, 100.0), (350.0, -100.0)] {
+            let ids = place(
+                &mut doc,
+                vec![PlaceSpec {
+                    cat: "door".into(),
+                    wall: Some("w1".into()),
+                    along: Some(along),
+                    ..PlaceSpec::default()
+                }],
+            )
+            .unwrap();
+            // The hinge comes with `at`; the side to open into, after it.
+            update(
+                &mut doc,
+                vec![
+                    UpdateSpec {
+                        id: ids[0].clone(),
+                        at: Some(Point2::new(along, 0.0)),
+                        hinge_right: Some(false),
+                        ..UpdateSpec::default()
+                    },
+                    UpdateSpec {
+                        id: ids[0].clone(),
+                        into: Some(Point2::new(along, into_y)),
+                        ..UpdateSpec::default()
+                    },
+                ],
             )
             .unwrap();
             let door = doc.home().find_piece(ids[0].parse().unwrap()).unwrap();
