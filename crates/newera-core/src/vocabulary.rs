@@ -231,6 +231,17 @@ const ENGLISH: &[(&str, Mention)] = &[
     ("commercial", Business),
 ];
 
+/// Whether `word` begins a word of `name`: "lojas", not "alojamento". The
+/// words that say a room is a business are short and hide inside others.
+fn starts_a_word(name: &str, word: &str) -> bool {
+    name.match_indices(word).any(|(at, _)| {
+        name[..at]
+            .chars()
+            .next_back()
+            .is_none_or(|c| !c.is_alphanumeric())
+    })
+}
+
 /// What `name` mentions, in any language we hold.
 #[must_use]
 pub fn mentions(name: &str) -> Mentions {
@@ -238,7 +249,13 @@ pub fn mentions(name: &str) -> Mentions {
     Language::ALL
         .iter()
         .flat_map(|language| language.words())
-        .filter(|(word, _)| name.contains(word))
+        .filter(|&&(word, mention)| {
+            if mention == Mention::Business {
+                starts_a_word(&name, word)
+            } else {
+                name.contains(word)
+            }
+        })
         .fold(Mentions::default(), |found, &(_, mention)| {
             found.with(mention)
         })
@@ -284,6 +301,8 @@ mod tests {
         // that happens to be commercial: the review decides which wins.
         assert!(mentions("Sala comercial").has(Business));
         assert!(mentions("Showroom").has(Business));
+        assert!(mentions("Lojas do térreo").has(Business));
+        assert!(!mentions("Alojamento").has(Business));
     }
 
     #[test]

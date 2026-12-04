@@ -447,7 +447,9 @@ impl Space<'_> {
     /// display, not installed for anybody to live with.
     pub(crate) fn on_display(&self) -> bool {
         self.what == RoomUse::Other
-            && newera_core::vocabulary::mentions(&self.room.name)
+            && self
+                .room
+                .mentions()
                 .has(newera_core::vocabulary::Mention::Business)
     }
 

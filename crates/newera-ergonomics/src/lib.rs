@@ -304,9 +304,19 @@ fn capacity_of(scene: &Scene<'_>) -> Capacity {
         .enumerate()
         .flat_map(|(i, u)| {
             let room = scene.spaces.iter().position(|s| s.units.contains(&i));
-            u.contents()
-                .into_iter()
-                .map(move |(piece, what)| (room, what, piece.width))
+            u.contents().into_iter().map(move |(piece, what)| {
+                // A piece inside a group stands where it stands, not where
+                // the group's centre falls: a group may span two rooms.
+                let at = if std::ptr::eq(piece, u.piece) {
+                    room
+                } else {
+                    scene.room_at(piece.position).and_then(|k| {
+                        let id = scene.home.rooms[k].id;
+                        scene.spaces.iter().position(|s| s.room.id == id)
+                    })
+                };
+                (at, what, piece.width)
+            })
         })
         .collect();
     // Where somebody sleeps, whatever the room is called: the bed and the
@@ -354,12 +364,12 @@ fn capacity_of(scene: &Scene<'_>) -> Capacity {
 /// a commercial suite, and none of them a bedroom, is not: the rules about
 /// the people who live there have nobody to count.
 fn dwelling(home: &Home, c: &Capacity) -> bool {
-    use newera_core::vocabulary::{Mention, mentions};
+    // What the room says it is: a declared use wins over its name.
     c.bedrooms > 0
         || !home
             .rooms
             .iter()
-            .any(|r| mentions(&r.name).has(Mention::Business))
+            .any(|r| r.mentions().has(newera_core::vocabulary::Mention::Business))
 }
 
 impl Review<'_, '_> {
@@ -3698,6 +3708,63 @@ mod tests {
             );
         }
         assert!(report.not_applicable.is_empty(), "{report:#?}");
+
+        // Named a shop but declared a kitchen or a bedroom: the declaration
+        // wins, and the home keeps its rules.
+        home.rooms[0].name = "Loja".into();
+        for usage in [newera_core::RoomUse::Kitchen, newera_core::RoomUse::Bedroom] {
+            home.rooms[0].usage = usage;
+            let report = review(&home, &Profile::default());
+            assert!(
+                report
+                    .findings
+                    .iter()
+                    .any(|f| f.key.starts_with("no_toilet:")),
+                "{usage:?}: {report:#?}"
+            );
+            assert!(report.not_applicable.is_empty(), "{usage:?}: {report:#?}");
+        }
+        // A hostel ("alojamento") is not a shop because it holds "loja".
+        home.rooms[0].usage = newera_core::RoomUse::Auto;
+        home.rooms[0].name = "Alojamento".into();
+        let report = review(&home, &Profile::default());
+        assert!(report.not_applicable.is_empty(), "{report:#?}");
+    }
+
+    /// A group whose centre falls in the living room, with a wardrobe that
+    /// stands in the bedroom next door: the wardrobe is the bedroom's.
+    #[test]
+    fn a_piece_of_a_group_is_counted_in_the_room_it_stands_in() {
+        let mut home = Home::default();
+        for (id, name, x0, x1) in [(1, "Sala", 0.0, 300.0), (2, "Quarto", 312.0, 612.0)] {
+            home.rooms.push(Room::new(
+                RoomId(id),
+                name,
+                vec![
+                    Point2::new(x0, 0.0),
+                    Point2::new(x1, 0.0),
+                    Point2::new(x1, 300.0),
+                    Point2::new(x0, 300.0),
+                ],
+            ));
+        }
+        let mut group = piece(30, "", (150.0, 150.0), (290.0, 290.0, 220.0), 0.0);
+        group.name = "Conjunto".into();
+        group.children = vec![
+            piece(31, "sofa-2", (150.0, 250.0), (160.0, 80.0, 85.0), 180.0),
+            piece(32, "wardrobe", (460.0, 35.0), (140.0, 60.0, 220.0), 0.0),
+        ];
+        home.furniture = vec![
+            piece(20, "bed-double", (460.0, 180.0), (160.0, 200.0, 50.0), 0.0),
+            group,
+        ];
+        let report = review(&home, &Profile::default());
+        assert_eq!(report.capacity.living_seats, 2, "{:?}", report.capacity);
+        assert!(
+            (report.capacity.wardrobe_cm - 140.0).abs() < 0.01,
+            "{:?}",
+            report.capacity
+        );
     }
 
     #[test]
