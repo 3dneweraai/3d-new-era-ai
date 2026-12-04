@@ -234,12 +234,18 @@ const ENGLISH: &[(&str, Mention)] = &[
 
 /// Whether `word` begins a word of `name`: "lojas", not "alojamento". The
 /// words that say a room is a business are short and hide inside others.
+/// "shop" must also end one, or its plural: "Coffee shop" and "Shops", not
+/// "Shopper".
 fn starts_a_word(name: &str, word: &str) -> bool {
+    let whole = word == "shop";
     name.match_indices(word).any(|(at, _)| {
-        name[..at]
+        let before = name[..at]
             .chars()
             .next_back()
-            .is_none_or(|c| !c.is_alphanumeric())
+            .is_none_or(|c| !c.is_alphanumeric());
+        let rest = &name[at + word.len()..];
+        let rest = rest.strip_prefix('s').unwrap_or(rest);
+        before && (!whole || rest.chars().next().is_none_or(|c| !c.is_alphanumeric()))
     })
 }
 
@@ -306,6 +312,8 @@ mod tests {
         assert!(!mentions("Alojamento").has(Business));
         assert!(mentions("Coffee shop").has(Business));
         assert!(!mentions("Workshop").has(Business));
+        assert!(mentions("Shops, térreo").has(Business));
+        assert!(!mentions("Shopper office").has(Business));
     }
 
     #[test]
