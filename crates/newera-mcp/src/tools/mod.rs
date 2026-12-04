@@ -58,6 +58,7 @@ mod measure;
 mod model;
 #[cfg(not(target_arch = "wasm32"))]
 mod native_job;
+mod patient;
 mod plumbing;
 mod project;
 mod quantities;

@@ -898,18 +898,23 @@ impl NewEraMcp {
             }
         };
         let preloaded = self.preload(&p.ids, |_| Ok(None))?;
-        let mut doc = self.document.write();
-        at_revision(&doc, p.rev)?;
-        // An image that cannot be read would be drawn as nothing at all.
+        // An image that cannot be read would be drawn as nothing at all. It
+        // is read before the project is locked: see `patient`.
         if let Some(image) = texture
             .as_ref()
             .and_then(Option::as_ref)
             .and_then(|m| m.image.as_deref())
         {
-            let path = doc.resolve_asset(image);
-            image::image_dimensions(&path)
-                .map_err(|e| invalid(format!("mat: cannot read image {}: {e}", path.display())))?;
+            let path = self.document.read().resolve_asset(image);
+            super::patient::read_file(path, |file| {
+                image::image_dimensions(file)
+                    .map(|_| ())
+                    .map_err(|e| format!("mat: cannot read image {}: {e}", file.display()))
+            })
+            .map_err(invalid)?;
         }
+        let mut doc = self.document.write();
+        at_revision(&doc, p.rev)?;
         let pieces = model_pieces(&doc, &p.ids)?;
         let mut commands = Vec::with_capacity(pieces.len());
         for mut piece in pieces {

@@ -97,14 +97,24 @@ impl NewEraMcp {
         &self,
         Parameters(p): Parameters<BackgroundParams>,
     ) -> Result<String, ErrorData> {
-        let mut doc = self.document.write();
-        let assets = doc.asset_dir();
-        let size = |path: &str| {
-            let resolved = newera_core::resolve_asset(assets.as_deref(), path);
-            image::image_dimensions(&resolved)
-                .map(|(w, h)| [w, h])
-                .map_err(|e| format!("cannot read image {}: {e}", resolved.display()))
+        // The image is measured before the project is locked: a read that
+        // waits (a permission prompt) must not hold up every other tool.
+        let measured = match &p.path {
+            Some(path) => {
+                let resolved = self.document.read().resolve_asset(path);
+                Some(
+                    super::patient::read_file(resolved, |file| {
+                        image::image_dimensions(file)
+                            .map(|(w, h)| [w, h])
+                            .map_err(|e| format!("cannot read image {}: {e}", file.display()))
+                    })
+                    .map_err(invalid)?,
+                )
+            }
+            None => None,
         };
+        let mut doc = self.document.write();
+        let size = |_: &str| measured.ok_or_else(|| "`path` is required".to_owned());
         edit::set_background(&mut doc, &p, &size).map_err(invalid)?;
         Ok(ok(&doc, &[]))
     }
@@ -136,12 +146,20 @@ impl NewEraMcp {
         &self,
         Parameters(p): Parameters<TraceParams>,
     ) -> Result<String, ErrorData> {
+        // Read with the project unlocked, then locked to draw: see `patient`.
+        let (bg, path) = {
+            let doc = self.document.read();
+            let bg = background_scale(&doc)?.image;
+            let path = newera_core::resolve_asset(doc.asset_dir().as_deref(), &bg.path);
+            (bg, path)
+        };
+        let image = super::patient::read_file(path, |file| {
+            image::open(file)
+                .map(image::DynamicImage::into_rgb8)
+                .map_err(|e| format!("cannot read {}: {e}", file.display()))
+        })
+        .map_err(invalid)?;
         let mut doc = self.document.write();
-        let bg = background_scale(&doc)?.image;
-        let path = newera_core::resolve_asset(doc.asset_dir().as_deref(), &bg.path);
-        let image = image::open(&path)
-            .map_err(|e| invalid(format!("cannot read {}: {e}", path.display())))?
-            .to_rgb8();
         // Colored areas (lawn, plants, furniture, cars) are never ink.
         let image = crate::trace::ink_mask(&image, p.threshold.unwrap_or(128));
         let (sx, sy) = bg.scale();

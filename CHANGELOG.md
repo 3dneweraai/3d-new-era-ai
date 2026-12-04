@@ -51,6 +51,11 @@ All notable changes to this project are documented here. The format follows
   sphere`) are skipped, and the rest of the line is the name, spaces included. `map_Kd single
   house3/panel.jpg` no longer saves with "not found, left out of the file" warnings, and
   `map_Kd -s 1 1 1 wood.png` now draws its texture.
+- A file the system is still asking permission for no longer stops every tool (#227).
+  `edit_background` (set and trace) and the image check of `edit_model` `mat` read their
+  files before locking the project. A read still waiting after 10 s answers that nothing was
+  changed, and why: an iCloud Drive file prompts on macOS, and so do Desktop, Documents and
+  Downloads. The other tools and the window keep working meanwhile.
 
 ## [3.5.0] - 2026-12-02
 
