@@ -369,6 +369,8 @@ fn dwelling(home: &Home, c: &Capacity) -> bool {
         || !home
             .rooms
             .iter()
+            // A tracing of the shop next door is not this project.
+            .filter(|r| !home.is_reference_level(r.level))
             .any(|r| r.mentions().has(newera_core::vocabulary::Mention::Business))
 }
 
@@ -2418,15 +2420,56 @@ fn electric(piece: &newera_core::Furniture) -> bool {
     .map(String::as_str)
     .map(newera_core::fold)
     .collect();
-    let gas = said.iter().any(|n| {
-        n.split(|c: char| !c.is_alphanumeric())
-            .any(|w| matches!(w, "gas" | "glp"))
-    });
+    let gas = [
+        Some(&piece.name),
+        info.model_name.as_ref(),
+        info.description.as_ref(),
+        info.information.as_ref(),
+    ]
+    .into_iter()
+    .flatten()
+    .map(String::as_str)
+    .flat_map(words)
+    .any(|w| matches!(w.as_str(), "gas" | "glp"))
+        // A model file glues its words: "cooktopGas.glb", "fogaogas.glb".
+        || piece.model.as_deref().is_some_and(|m| {
+            words(m).iter().any(|w| {
+                ["gas", "glp"]
+                    .iter()
+                    .any(|g| w.starts_with(g) || w.ends_with(g))
+            })
+        });
     !gas && said.iter().any(|n| {
         ["induc", "eletric", "electric", "vitroceram"]
             .iter()
             .any(|w| n.contains(w))
     })
+}
+
+/// The words of a name or an identifier, folded: split where it is not a
+/// letter or digit and where a lower-case letter meets an upper-case one, so
+/// "cooktopGas" says "cooktop" and "gas".
+fn words(text: &str) -> Vec<String> {
+    let mut out = vec![String::new()];
+    let mut lower = false;
+    for c in text.chars() {
+        if !c.is_alphanumeric() {
+            out.push(String::new());
+            lower = false;
+            continue;
+        }
+        if lower && c.is_uppercase() {
+            out.push(String::new());
+        }
+        lower = c.is_lowercase();
+        if let Some(last) = out.last_mut() {
+            last.push(c);
+        }
+    }
+    out.into_iter()
+        .filter(|w| !w.is_empty())
+        .map(|w| newera_core::fold(&w))
+        .collect()
 }
 
 /// Distance from a point to the outline of a room, cm.
@@ -3657,6 +3700,14 @@ mod tests {
         // Gas said anywhere wins over an electric word elsewhere.
         home.furniture[1].info.description = Some("A gás, com acendimento elétrico".into());
         assert!(gas(&home));
+        // A model file that says gas with its words glued wins too.
+        home.furniture[1].info.description = Some("Acendimento elétrico".into());
+        home.furniture[1].model = Some("models/cooktopGas.glb".into());
+        assert!(gas(&home), "cooktopGas is a gas hob");
+        home.furniture[1].model = Some("models/fogaogas.glb".into());
+        assert!(gas(&home), "fogaogas is a gas stove");
+        home.furniture[1].model = Some("models/cooktop-inducao.glb".into());
+        assert!(!gas(&home), "induction stays electric");
     }
 
     /// A showroom shows a kitchen and a bed; nobody lives there. The rules of
@@ -3729,6 +3780,77 @@ mod tests {
         home.rooms[0].name = "Alojamento".into();
         let report = review(&home, &Profile::default());
         assert!(report.not_applicable.is_empty(), "{report:#?}");
+    }
+
+    /// A plain group named after what it holds is still opened: "Camas" with
+    /// two double beds sleeps four. A joinery build stays one piece.
+    #[test]
+    fn a_group_named_beds_counts_every_bed_inside() {
+        let mut home = Home::default();
+        square(&mut home, "Quarto", 500.0, 400.0);
+        let mut beds = piece(30, "group", (250.0, 200.0), (380.0, 210.0, 50.0), 0.0);
+        beds.name = "Camas".into();
+        beds.children = vec![
+            piece(31, "bed-double", (150.0, 200.0), (160.0, 200.0, 50.0), 0.0),
+            piece(32, "bed-double", (350.0, 200.0), (160.0, 200.0, 50.0), 0.0),
+        ];
+        home.furniture = vec![beds];
+        let report = review(&home, &Profile::default());
+        assert_eq!(report.capacity.beds, 4, "{:?}", report.capacity);
+    }
+
+    /// A reference storey with a shop traced on it does not make the design a
+    /// shop: the home keeps the rules of a home.
+    #[test]
+    fn a_shop_on_a_reference_storey_does_not_set_home_rules_aside() {
+        use newera_core::{Level, LevelId};
+        let mut home = Home::default();
+        home.levels = vec![
+            Level {
+                id: LevelId(1),
+                name: "Térreo".into(),
+                elevation: 0.0,
+                height: 280.0,
+                ..Level::default()
+            },
+            Level {
+                id: LevelId(2),
+                name: "Planta antiga".into(),
+                elevation: 0.0,
+                height: 280.0,
+                elevation_index: 1,
+                ..Level::default()
+            },
+        ];
+        home.levels[1].set_reference(true);
+        square(&mut home, "Sala", 600.0, 400.0);
+        home.rooms[0].level = Some(LevelId(1));
+        let mut shop = Room::new(
+            RoomId(90),
+            "Loja",
+            vec![
+                Point2::new(0.0, 0.0),
+                Point2::new(600.0, 0.0),
+                Point2::new(600.0, 400.0),
+                Point2::new(0.0, 400.0),
+            ],
+        );
+        shop.level = Some(LevelId(2));
+        home.rooms.push(shop);
+        home.furniture = vec![
+            piece(20, "sink-counter", (80.0, 37.5), (120.0, 60.0, 90.0), 0.0),
+            piece(21, "stove", (200.0, 38.5), (60.0, 62.0, 90.0), 0.0),
+        ];
+        home.selected_level = Some(LevelId(1));
+        let report = review(&home, &Profile::default());
+        assert!(report.not_applicable.is_empty(), "{report:#?}");
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|f| f.key.starts_with("no_toilet:")),
+            "{report:#?}"
+        );
     }
 
     /// A group whose centre falls in the living room, with a wardrobe that

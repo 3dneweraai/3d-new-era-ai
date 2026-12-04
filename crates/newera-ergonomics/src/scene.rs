@@ -85,9 +85,9 @@ impl Unit<'_> {
 }
 
 impl<'a> Unit<'a> {
-    /// What it holds, for counting: itself, or — when it is a plain group the
-    /// review reads as nothing in particular — the pieces inside it, however
-    /// deep. A bedroom set grouped, or a pair of wardrobes grouped with one
+    /// What it holds, for counting: itself, or — when it is a plain group,
+    /// whatever its name says, or a model with parts the review reads as
+    /// nothing in particular — the pieces inside it, however deep. A bedroom set grouped, or a pair of wardrobes grouped with one
     /// of them mirrored, is still beds and wardrobes. A joinery build is one
     /// piece, and an embedded appliance is a unit of its own already.
     pub(crate) fn contents(&self) -> Vec<(&'a Furniture, Use)> {
@@ -98,7 +98,10 @@ impl<'a> Unit<'a> {
 }
 
 fn gather<'a>(piece: &'a Furniture, what: Use, built: bool, out: &mut Vec<(&'a Furniture, Use)>) {
-    if what != Use::Other || built || piece.children.is_empty() {
+    // A plain group is opened whatever its name says: "Camas" holding two
+    // double beds sleeps four, not the two its name alone would.
+    let plain = piece.model.is_none() && matches!(piece.catalog.as_str(), "group" | "");
+    if built || piece.children.is_empty() || (what != Use::Other && !plain) {
         out.push((piece, what));
         return;
     }

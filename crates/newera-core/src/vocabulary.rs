@@ -226,6 +226,7 @@ const ENGLISH: &[(&str, Mention)] = &[
     ("outdoor", Outdoor),
     ("lawn", Outdoor),
     ("showroom", Business),
+    ("shop", Business),
     ("retail", Business),
     ("storefront", Business),
     ("commercial", Business),
@@ -303,6 +304,8 @@ mod tests {
         assert!(mentions("Showroom").has(Business));
         assert!(mentions("Lojas do térreo").has(Business));
         assert!(!mentions("Alojamento").has(Business));
+        assert!(mentions("Coffee shop").has(Business));
+        assert!(!mentions("Workshop").has(Business));
     }
 
     #[test]
