@@ -2432,8 +2432,9 @@ fn electric(piece: &newera_core::Furniture) -> bool {
     .flat_map(words)
     .any(|w| matches!(w.as_str(), "gas" | "glp"))
         // A model file glues its words: "cooktopGas.glb", "fogaogas.glb".
+        // Only the file's own name: a folder called "Vegas" says nothing.
         || piece.model.as_deref().is_some_and(|m| {
-            words(m).iter().any(|w| {
+            words(file_stem(m)).iter().any(|w| {
                 ["gas", "glp"]
                     .iter()
                     .any(|g| w.starts_with(g) || w.ends_with(g))
@@ -2444,6 +2445,13 @@ fn electric(piece: &newera_core::Furniture) -> bool {
             .iter()
             .any(|w| n.contains(w))
     })
+}
+
+/// The name of a model file without its folders or extension, whichever
+/// separator the path was written with: "C:\\Vegas\\fogao.glb" gives "fogao".
+fn file_stem(path: &str) -> &str {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    name.rsplit_once('.').map_or(name, |(stem, _)| stem)
 }
 
 /// The words of a name or an identifier, folded: split where it is not a
@@ -3708,6 +3716,19 @@ mod tests {
         assert!(gas(&home), "fogaogas is a gas stove");
         home.furniture[1].model = Some("models/cooktop-inducao.glb".into());
         assert!(!gas(&home), "induction stays electric");
+        // A folder in the path is not the model's name.
+        home.furniture[1].model = Some("/home/gaspar/Vegas/glpi/cooktop-inducao.glb".into());
+        assert!(!gas(&home), "a folder named like gas is not gas");
+        home.furniture[1].model = Some("C:\\Users\\Gaspar\\cooktop-inducao.glb".into());
+        assert!(!gas(&home), "nor on Windows");
+    }
+
+    #[test]
+    fn a_model_path_gives_its_file_name() {
+        assert_eq!(file_stem("models/cooktopGas.glb"), "cooktopGas");
+        assert_eq!(file_stem("C:\\Vegas\\fogao.glb"), "fogao");
+        assert_eq!(file_stem("fogao"), "fogao");
+        assert_eq!(file_stem("a.b/fogao.v2.glb"), "fogao.v2");
     }
 
     /// A showroom shows a kitchen and a bed; nobody lives there. The rules of
