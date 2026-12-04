@@ -294,17 +294,28 @@ impl NewEraMcp {
                 &mut next,
             )
         };
-        // A name the user gave survives changes; the generated one follows them.
+        // A name the user gave survives changes; the generated one follows
+        // them. Only a name known to be the generated one is replaced: when
+        // the old parameters no longer build, there is nothing to tell the
+        // two apart, and the name stays. `p.name` names it outright.
+        let given = patch
+            .get("name")
+            .and_then(serde_json::Value::as_str)
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(str::to_owned);
         let renamed = existing.as_ref().and_then(|g| {
-            let stored = g.properties.get(newera_joinery::PARAMS_KEY)?;
-            let before = serde_json::from_str(stored)
-                .ok()
-                .and_then(|b| newera_joinery::generate(&b).ok())?;
-            (g.name != before.name).then(|| g.name.clone())
+            let generated = g
+                .properties
+                .get(newera_joinery::PARAMS_KEY)
+                .and_then(|stored| serde_json::from_str(stored).ok())
+                .and_then(|b| newera_joinery::generate(&b).ok())
+                .map(|before| before.name);
+            (generated.as_deref() != Some(g.name.as_str())).then(|| g.name.clone())
         });
         let mut group = newera_core::Furniture {
             level,
-            name: renamed.unwrap_or_else(|| group.name.clone()),
+            name: given.or(renamed).unwrap_or_else(|| group.name.clone()),
             ..group
         };
         // Items embedded in it stay in their place on the host.
@@ -312,6 +323,8 @@ impl NewEraMcp {
             .as_ref()
             .map(|old| newera_joinery::carry_embedded(old, &mut group))
             .unwrap_or_default();
+        // The reply names the piece as the plan does, not as the build would.
+        let name = group.name.clone();
         let command = if existing.is_some() {
             Command::update(group)
         } else {
@@ -319,6 +332,7 @@ impl NewEraMcp {
         };
         doc.execute(command).map_err(core)?;
         let mut reply = summary(&group_id.to_string());
+        reply["name"] = serde_json::Value::String(name);
         if let Some(notes) = reply["notes"].as_array_mut() {
             notes.extend(carried.into_iter().map(serde_json::Value::String));
         }
@@ -493,6 +507,56 @@ mod tests {
             serde_json::json!([60, 40, 45]),
             "{shallower}"
         );
+    }
+    #[test]
+    fn a_rebuild_keeps_the_name_given_to_the_build() {
+        // `joinery p.color` on a renamed nightstand answered with the
+        // generic `Armário 40 × 45 × 22 cm` and the plan lost the name.
+        let s = server();
+        let joinery = |json: &str| -> serde_json::Value {
+            let p: JoineryParams = serde_json::from_str(json).unwrap();
+            serde_json::from_str(&s.joinery(Parameters(p)).unwrap()).unwrap()
+        };
+        let made = joinery(r#"{"kind":"cabinet","p":{"w":40,"d":22,"h":45},"at":[100,100]}"#);
+        let id = made["id"].as_str().unwrap().to_owned();
+        let piece: newera_core::FurnitureId = id.parse().unwrap();
+        let name = || {
+            s.document
+                .read()
+                .home()
+                .find_piece(piece)
+                .unwrap()
+                .name
+                .clone()
+        };
+        let update: crate::tools::elements::UpdateParams = serde_json::from_str(&format!(
+            r#"{{"items":[{{"id":"{id}","name":"Komodin — pencere"}}]}}"#
+        ))
+        .unwrap();
+        s.update(Parameters(update)).unwrap();
+        let changed = joinery(&format!(r#"{{"id":"{id}","p":{{"color":[139,106,79]}}}}"#));
+        assert_eq!(changed["name"], "Komodin — pencere", "{changed}");
+        assert_eq!(name(), "Komodin — pencere");
+        // Parameters that no longer build leave nothing to tell a generated
+        // name from a given one: the name stays.
+        {
+            let mut doc = s.document.write();
+            let mut group = doc.home().find_piece(piece).unwrap().clone();
+            group.properties.insert(
+                newera_joinery::PARAMS_KEY.into(),
+                r#"{"kind":"cabinet","w":2}"#.into(),
+            );
+            doc.execute(Command::update(group)).unwrap();
+        }
+        let rebuilt = joinery(&format!(r#"{{"id":"{id}","p":{{"w":40}}}}"#));
+        assert_eq!(rebuilt["name"], "Komodin — pencere", "{rebuilt}");
+        assert_eq!(name(), "Komodin — pencere");
+        // `p.name` names it outright.
+        let named = joinery(&format!(
+            r#"{{"id":"{id}","p":{{"name":"Komodin — giriş"}}}}"#
+        ));
+        assert_eq!(named["name"], "Komodin — giriş", "{named}");
+        assert_eq!(name(), "Komodin — giriş");
     }
     #[test]
     fn a_group_drawn_by_hand_is_cut_from_its_boards() {
