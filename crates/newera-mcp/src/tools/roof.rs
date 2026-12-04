@@ -79,7 +79,8 @@ impl NewEraMcp {
             return Ok(format!("{} fitted={joinery}", ok(&doc, &[])));
         }
         let before: Vec<String> = doc.home().walls.iter().map(|w| w.id.to_string()).collect();
-        let count = newera_core::fit_to_roof(&mut doc, &ids, above).map_err(core)? + joinery;
+        let fit = newera_core::fit_to_roof(&mut doc, &ids, above).map_err(core)?;
+        let count = fit.count + joinery;
         let added: Vec<String> = doc
             .home()
             .walls
@@ -87,7 +88,19 @@ impl NewEraMcp {
             .map(|w| w.id.to_string())
             .filter(|id| !before.contains(id))
             .collect();
-        Ok(format!("{} fitted={count}", ok(&doc, &added)))
+        let mut reply = format!("{} fitted={count}", ok(&doc, &added));
+        // The others were fitted; these are named on a line of their own,
+        // so the `ok` line keeps its fields.
+        if !fit.failed.is_empty() {
+            let failed: Vec<serde_json::Value> = fit
+                .failed
+                .iter()
+                .map(|(id, reason)| serde_json::json!({"id": id.to_string(), "reason": reason}))
+                .collect();
+            reply.push_str("\nfailed: ");
+            reply.push_str(&serde_json::Value::Array(failed).to_string());
+        }
+        Ok(reply)
     }
 }
 

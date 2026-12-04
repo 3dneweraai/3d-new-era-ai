@@ -100,7 +100,9 @@ pub use project::{
     resolve_asset, resolve_project_path, save_project, save_project_report, to_project_bytes,
     to_project_json,
 };
-pub use roof_fit::{ROOF_FIT_ABOVE, ROOF_FIT_KEY, fit_commands, fit_to_roof, roof_height_at};
+pub use roof_fit::{
+    ROOF_FIT_ABOVE, ROOF_FIT_KEY, RoofFit, fit_commands, fit_to_roof, roof_height_at,
+};
 pub use roof_gen::{
     ROOF_GABLE_NEEDS_RIGHT_ANGLES, ROOF_NEEDS_RIGHT_ANGLES, ROOF_NO_FACE, ROOF_NO_OUTLINE,
     ROOF_OUTLINE_CROSSES, ROOF_OVERHANG_CLOSES, ROOF_SKYLIGHT_OFF, RoofFace, RoofKind, RoofParams,

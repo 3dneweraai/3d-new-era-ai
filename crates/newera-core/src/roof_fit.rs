@@ -158,6 +158,68 @@ fn simplify(points: &[(f64, f64)], out: &mut Vec<(f64, f64)>) {
     }
 }
 
+/// Shortest piece a wall is split into, cm. A wall must be at least 1 cm
+/// long, and the profile is sampled about every centimetre: a roof edge, a
+/// seam between two panels of one roof or a wall ending just past the eave
+/// shows as a step one sample wide, which would be a piece too short to
+/// keep.
+const MIN_PIECE: f64 = 2.0;
+
+/// Height of the straight piece `[from, height, to, height]` at `s`, along
+/// its own line.
+fn height_on(piece: [f64; 4], s: f64) -> f64 {
+    piece[1] + (piece[3] - piece[1]) * (s - piece[0]) / (piece[2] - piece[0])
+}
+
+/// The straight pieces `[from, height, to, height]` between the corners of
+/// a profile. A piece shorter than [`MIN_PIECE`] is folded into the one
+/// before it, which runs on along its own line (into the one after it at
+/// the start of the wall), so a step stays a step. Neighbours on one line
+/// are then joined: a seam the profile dipped into for one sample leaves
+/// no notch.
+fn pieces(corners: &[(f64, f64)]) -> Vec<[f64; 4]> {
+    let (Some(first), Some(last)) = (corners.first(), corners.last()) else {
+        return Vec::new();
+    };
+    let mut kept: Vec<[f64; 4]> = Vec::new();
+    for pair in corners.windows(2) {
+        let piece = [pair[0].0, pair[0].1, pair[1].0, pair[1].1];
+        if piece[2] - piece[0] >= MIN_PIECE {
+            if kept.is_empty() && piece[0] > first.0 {
+                // Short pieces before it, at the start of the wall: it
+                // reaches back over them.
+                kept.push([first.0, height_on(piece, first.0), piece[2], piece[3]]);
+            } else {
+                kept.push(piece);
+            }
+        } else if let Some(previous) = kept.last_mut() {
+            *previous = [
+                previous[0],
+                previous[1],
+                piece[2],
+                height_on(*previous, piece[2]),
+            ];
+        }
+    }
+    if kept.is_empty() {
+        // Every piece is short: the wall is one.
+        return vec![[first.0, first.1, last.0, last.1]];
+    }
+    let mut joined: Vec<[f64; 4]> = Vec::with_capacity(kept.len());
+    for piece in kept {
+        if let Some(previous) = joined.last_mut()
+            && (previous[3] - piece[1]).abs() < 0.3
+            && (height_on(*previous, piece[2]) - piece[3]).abs() < 0.3
+        {
+            previous[2] = piece[2];
+            previous[3] = piece[3];
+        } else {
+            joined.push(piece);
+        }
+    }
+    joined
+}
+
 fn fits_wall(wall: &Wall, slopes: &[&Furniture], above: f64) -> Option<Vec<Wall>> {
     if wall.is_arc() {
         return None;
@@ -175,14 +237,18 @@ fn fits_wall(wall: &Wall, slopes: &[&Furniture], above: f64) -> Option<Vec<Wall>
     marked
         .properties
         .insert(ROOF_FIT_KEY.into(), format!("{above}"));
+    let pieces = pieces(&corners);
+    let count = pieces.len();
     Some(
-        corners
-            .windows(2)
-            .map(|pair| Wall {
-                start: point(pair[0].0),
-                end: point(pair[1].0),
-                height: pair[0].1.max(1.0),
-                height_at_end: Some(pair[1].1.max(1.0)),
+        pieces
+            .into_iter()
+            .enumerate()
+            .map(|(k, [from, low, to, high])| Wall {
+                // The wall's own ends stay exactly where they were.
+                start: if k == 0 { wall.start } else { point(from) },
+                end: if k + 1 == count { wall.end } else { point(to) },
+                height: low.max(1.0),
+                height_at_end: Some(high.max(1.0)),
                 ..marked.clone()
             })
             .collect(),
@@ -269,32 +335,77 @@ pub fn fit_commands(
     commands
 }
 
+/// What [`fit_to_roof`] did.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct RoofFit {
+    /// Walls and pieces changed or added.
+    pub count: usize,
+    /// Elements that could not be fitted, with why; they were left as they
+    /// were and the others fitted.
+    pub failed: Vec<(ElementId, String)>,
+}
+
 /// Fits walls and pieces to the roof above them as one undoable step; they
-/// keep following it. Returns how many elements changed.
+/// keep following it. An element whose fitted shape is refused is left as
+/// it is and named in [`RoofFit::failed`]; the others are still fitted.
 ///
 /// # Errors
-/// When none of them has a roof above.
-pub fn fit_to_roof(doc: &mut crate::Document, ids: &[ElementId], above: f64) -> CoreResult<usize> {
+/// When none of them has a roof above, or none could be fitted.
+pub fn fit_to_roof(
+    doc: &mut crate::Document,
+    ids: &[ElementId],
+    above: f64,
+) -> CoreResult<RoofFit> {
     let home = doc.home().clone();
     let mut fresh = home.clone();
-    let commands = fit_commands(&home, ids, above, &mut || fresh.new_wall_id());
+    let mut drawn = 0_usize;
+    let mut next = || {
+        drawn += 1;
+        fresh.new_wall_id()
+    };
+    // Each element is tried on a copy first: the batch would refuse all of
+    // them for one that does not fit.
+    let mut trial = home.clone();
+    let mut commands = Vec::new();
+    let mut failed = Vec::new();
+    for id in ids {
+        let own = fit_commands(&home, &[*id], above, &mut next);
+        if own.is_empty() {
+            continue;
+        }
+        match (Command::Batch {
+            commands: own.clone(),
+        })
+        .apply(&mut trial)
+        {
+            Ok(_) => commands.extend(own),
+            Err(err) => failed.push((*id, err.to_string())),
+        }
+    }
     if commands.is_empty() {
-        return Err(CoreError::InvalidGeometry(
-            "nothing selected has a roof above it (roof surfaces lower than the limit don't count)"
-                .into(),
-        ));
+        if failed.is_empty() {
+            return Err(CoreError::InvalidGeometry(
+                "nothing selected has a roof above it (roof surfaces lower than the limit don't count)"
+                    .into(),
+            ));
+        }
+        let why: Vec<String> = failed
+            .iter()
+            .map(|(id, why)| format!("{id}: {why}"))
+            .collect();
+        return Err(CoreError::InvalidGeometry(format!(
+            "no element could be fitted to the roof ({})",
+            why.join("; ")
+        )));
     }
     let count = commands.len();
-    // Take the same ids from the document itself.
-    let used = commands
-        .iter()
-        .filter(|c| matches!(c, Command::Insert { .. }))
-        .count();
-    for _ in 0..used {
+    // Take the same ids from the document itself, those of elements left
+    // out too, so the ones used match.
+    for _ in 0..drawn {
         doc.new_wall_id();
     }
     doc.execute(Command::Batch { commands })?;
-    Ok(count)
+    Ok(RoofFit { count, failed })
 }
 
 /// Commands that fit again everything marked to follow the roof.
@@ -603,5 +714,142 @@ mod tests {
             panic!("{commands:?}")
         };
         assert!((fitted.height - roof_at(50.0)).abs() < 1.0, "{fitted:?}");
+    }
+
+    /// A home with one shed roof 300 cm wide (x from 0 to 300), rising
+    /// along y, and walls along x at y = 200, 150 cm high, from x = 10 to
+    /// each of `ends`, as w10, w11…
+    fn shed_with_walls(ends: &[f64]) -> Home {
+        let mut home = Home::default();
+        home.furniture
+            .push(slope(1, 150.0, (0.0, 200.0), (400.0, 300.0), 300.0));
+        for (k, end) in (10_u64..).zip(ends) {
+            let mut wall = Wall::new(
+                WallId(k),
+                Point2::new(10.0, 200.0),
+                Point2::new(*end, 200.0),
+            );
+            wall.height = 150.0;
+            home.walls.push(wall);
+        }
+        home
+    }
+
+    fn fitted_walls(doc: &crate::Document) -> Vec<Wall> {
+        doc.home()
+            .walls
+            .iter()
+            .filter(|w| w.properties.contains_key(ROOF_FIT_KEY))
+            .cloned()
+            .collect()
+    }
+
+    #[test]
+    fn a_wall_ending_where_the_roof_ends_is_fitted_whole_not_cut_into_a_sliver() {
+        // 290.4 cm sampled in 291 steps: the last sample is 4 mm past the
+        // roof's edge, the one before it under the roof. The step between
+        // them was a piece 0.998 cm long, refused, and the batch with it.
+        let home = shed_with_walls(&[300.4]);
+        let roof = roof_height_at(&home, Point2::new(150.0, 200.0), 10.0).unwrap();
+        let mut doc = crate::Document::new(home);
+        let fit = fit_to_roof(&mut doc, &[ElementId::Wall(WallId(10))], 10.0).unwrap();
+        assert!(fit.failed.is_empty(), "{fit:?}");
+        let walls = fitted_walls(&doc);
+        assert_eq!(walls.len(), 1, "{walls:?}");
+        assert_eq!(
+            walls[0].end,
+            Point2::new(300.4, 200.0),
+            "the wall keeps its end"
+        );
+        assert!((walls[0].height - roof).abs() < 0.5, "{walls:?}");
+        assert!(
+            (walls[0].height_at_end.unwrap() - roof).abs() < 0.5,
+            "{walls:?}"
+        );
+
+        // Crossing the edge, it steps down to its own height there; the
+        // step is a split, not a sliver between two pieces.
+        let home = shed_with_walls(&[400.5]);
+        let mut doc = crate::Document::new(home);
+        fit_to_roof(&mut doc, &[ElementId::Wall(WallId(10))], 10.0).unwrap();
+        let walls = fitted_walls(&doc);
+        assert_eq!(walls.len(), 2, "{walls:?}");
+        assert!(
+            walls.iter().all(|w| w.start.distance(w.end) >= 1.0),
+            "{walls:?}"
+        );
+        assert!(
+            (walls[0].height_at_end.unwrap() - roof).abs() < 0.5,
+            "{walls:?}"
+        );
+        assert!((walls[1].height - 150.0).abs() < 1e-9, "{walls:?}");
+        assert!(
+            (walls[1].height_at_end.unwrap() - 150.0).abs() < 1e-9,
+            "{walls:?}"
+        );
+        assert!((walls[0].end.x - walls[1].start.x).abs() < 1e-9);
+        assert!((walls[0].end.x - 300.0).abs() < 2.0, "{walls:?}");
+    }
+
+    #[test]
+    fn a_seam_between_two_panels_of_one_roof_leaves_no_notch_in_the_wall() {
+        // Two panels of one slope, x 0..300 and 301..601, as a skylight
+        // cuts a face into strips. A wall from x = 0.5 to 600 is sampled
+        // every 0.999 cm, and one sample (x = 300.25) falls in the seam:
+        // the profile dipped to the wall's own height there, two pieces
+        // under a centimetre each, and the fit was refused.
+        let mut home = Home::default();
+        home.furniture
+            .push(slope(1, 150.0, (0.0, 200.0), (400.0, 300.0), 300.0));
+        home.furniture
+            .push(slope(2, 451.0, (0.0, 200.0), (400.0, 300.0), 300.0));
+        let mut wall = Wall::new(
+            WallId(10),
+            Point2::new(0.5, 200.0),
+            Point2::new(600.0, 200.0),
+        );
+        wall.height = 150.0;
+        home.walls.push(wall);
+        let roof = roof_height_at(&home, Point2::new(150.0, 200.0), 10.0).unwrap();
+        let mut doc = crate::Document::new(home);
+        fit_to_roof(&mut doc, &[ElementId::Wall(WallId(10))], 10.0).unwrap();
+        let walls = fitted_walls(&doc);
+        // One flat wall under one flat line: not split at the seam.
+        assert_eq!(walls.len(), 1, "{walls:?}");
+        assert_eq!(walls[0].start, Point2::new(0.5, 200.0));
+        assert_eq!(walls[0].end, Point2::new(600.0, 200.0));
+        assert!((walls[0].height - roof).abs() < 0.5, "{walls:?}");
+        assert!(
+            (walls[0].height_at_end.unwrap() - roof).abs() < 0.5,
+            "{walls:?}"
+        );
+    }
+
+    #[test]
+    fn a_wall_that_cannot_be_fitted_is_named_and_the_others_are_fitted() {
+        // w11 names a wall type that does not exist (a file from another
+        // version): its fitted copy is refused. That refused the whole
+        // batch, and w10 was not fitted either.
+        let mut home = shed_with_walls(&[200.0, 250.0]);
+        home.walls[1].wall_type = Some("no-such-type".into());
+        let mut doc = crate::Document::new(home);
+        let fit = fit_to_roof(
+            &mut doc,
+            &[ElementId::Wall(WallId(10)), ElementId::Wall(WallId(11))],
+            10.0,
+        )
+        .unwrap();
+        assert_eq!(fit.count, 1, "{fit:?}");
+        assert_eq!(fit.failed.len(), 1, "{fit:?}");
+        assert_eq!(fit.failed[0].0, ElementId::Wall(WallId(11)));
+        assert!(fit.failed[0].1.contains("wall type"), "{fit:?}");
+        let walls = doc.home().walls.clone();
+        assert!(walls[0].properties.contains_key(ROOF_FIT_KEY), "{walls:?}");
+        assert!(!walls[1].properties.contains_key(ROOF_FIT_KEY), "{walls:?}");
+        assert!((walls[1].height - 150.0).abs() < 1e-9, "left as it was");
+        // When none can be fitted, the error says which and why.
+        let mut doc = crate::Document::new(doc.home().clone());
+        let err = fit_to_roof(&mut doc, &[ElementId::Wall(WallId(11))], 10.0).unwrap_err();
+        assert!(err.to_string().contains("w11"), "{err}");
     }
 }
