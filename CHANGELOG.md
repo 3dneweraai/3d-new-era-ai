@@ -147,6 +147,11 @@ All notable changes to this project are documented here. The format follows
   name (`cooktopGas.glb`) is a gas stove even when its description says electric ignition; and
   a plain group named after what it holds ("Camas" with two double beds) is opened and sleeps
   four.
+- Clearance checks stop at walls: a TV hung on the other face of a wall no longer takes room
+  in front of a wardrobe in the next room. A glass panel is in the way however clear it is
+  drawn, for `measure` and for the room in front of and beside a piece; the shower or bath it
+  closes is still entered past it. A `shower-glass` screen is not a shower: it asks for no
+  water point and no room to walk into the box (#234).
 
 ## [3.5.0] - 2026-12-02
 

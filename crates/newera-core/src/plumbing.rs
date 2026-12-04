@@ -203,7 +203,7 @@ impl Fixture {
             "toilet" => Some(Self::Toilet),
             "basin-cabinet" => Some(Self::Basin),
             "sink-counter" => Some(Self::KitchenSink),
-            "shower" | "shower-glass" => Some(Self::Shower),
+            "shower" => Some(Self::Shower),
             "bathtub" => Some(Self::Bathtub),
             "washer" => Some(Self::Washer),
             "laundry-sink" => Some(Self::LaundrySink),
@@ -213,7 +213,9 @@ impl Fixture {
     }
 
     fn of(piece: &Furniture) -> Option<Self> {
-        if piece.discipline.is_some() {
+        // A glass screen keeps the water in; the shower is the head and the
+        // drain beside it. Called "Box de vidro", it still draws no water.
+        if piece.discipline.is_some() || piece.is_glass_panel() {
             return None;
         }
         let by_catalog = Self::by_catalog(&piece.catalog);
@@ -1434,6 +1436,27 @@ mod tests {
             (40.0, 63.0, 62.0),
         );
         assert_eq!(Fixture::of(&imported), Some(Fixture::Toilet));
+    }
+
+    #[test]
+    fn a_glass_shower_screen_is_no_fixture_and_draws_no_water() {
+        let mut screen = piece(
+            24,
+            "shower-glass",
+            "Fixed splash screen",
+            (104.3, 96.0),
+            (60.6, 1.0, 200.0),
+        );
+        screen.opacity = Some(0.22);
+        assert_eq!(Fixture::of(&screen), None);
+        let mut home = bathroom();
+        home.furniture.push(screen);
+        let keys: Vec<String> = check(&home).into_iter().map(|f| f.key).collect();
+        assert!(!keys.iter().any(|k| k.ends_with(":f24")), "{keys:?}");
+        // The shower it screens still asks for its water and its sewer.
+        for key in ["plumb:cold:f22", "plumb:sewer:f22"] {
+            assert!(keys.contains(&key.to_owned()), "{key} in {keys:?}");
+        }
     }
 
     #[test]
