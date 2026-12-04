@@ -81,6 +81,13 @@ All notable changes to this project are documented here. The format follows
   the field to use (`joinery p.color` / `p.front`, `cabinet_run p.top_material`) instead of
   answering "changed" while nothing on screen changed. A rebuild by `joinery` keeps a name the
   build was given, and answers with it; `p.name` renames it (#236).
+- An AI client's MCP session survives the editor closing and opening again (#229). Each
+  handshake is kept in the cache folder (the client's `initialize`, nothing of the project).
+  A call carrying a session id the new server never saw replays that handshake and is
+  answered, instead of `Session not found (HTTP 404)`, and calls arriving together wait for
+  the same replay. A session the client ends is removed, and ones older than 30 days are
+  cleared. A session worker that quits because its client hung up is a breadcrumb, not a
+  crash report.
 
 ## [3.5.0] - 2026-12-02
 

@@ -32,6 +32,8 @@ regex-lite = "0.1.9"
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 tokio.workspace = true
 rmcp = { workspace = true, features = ["transport-io", "transport-streamable-http-server"] }
+# The session store rmcp calls is an async-trait trait.
+async-trait = "0.1"
 
 # In a browser the randomness comes from the page.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
