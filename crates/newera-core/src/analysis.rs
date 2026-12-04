@@ -77,7 +77,9 @@ pub enum Issue {
         piece: FurnitureId,
         /// What the front runs into.
         against: crate::ids::ElementId,
-        /// Free centimeters in front of it.
+        /// Free centimeters in front of it; negative when what it faces
+        /// reaches into it. Against a roof slope, how far its underside
+        /// comes below the piece's top.
         cm: f64,
     },
     /// A piece whose back belongs on a wall with its front on one instead:
@@ -471,14 +473,9 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
         }
     }
 
-    // A solid drawn as an outline covers its outline, not its bounds.
-    let footprints: Vec<Polygon<f64>> = pieces
-        .iter()
-        .map(|f| {
-            f.plan_outline()
-                .map_or_else(|| polygon(&f.projected_footprint()), |pts| polygon(&pts))
-        })
-        .collect();
+    // A solid drawn as an outline covers its outline, not its bounds, and
+    // an L sofa its seat and chaise.
+    let footprints: Vec<Polygon<f64>> = pieces.iter().map(|f| polygon(&f.plan_shape())).collect();
 
     // Heights in the building, for pieces of two storeys: a sofa downstairs
     // and a bed upstairs share a plan, not a space.
@@ -599,7 +596,7 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
                 (
                     home.resolve_level(top.level),
                     leaf,
-                    polygon(&leaf.projected_footprint()),
+                    polygon(&leaf.plan_shape()),
                 )
             })
         })
@@ -639,8 +636,13 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
     // piece is simply impossible to open. `angle` alone does not show it.
     // The solids of a storey are gathered once and measured against many
     // times: rebuilding them per cabinet would walk the whole plan again for
-    // each one, and this runs on every read of the issue count.
-    let mut solids: Vec<(Option<LevelId>, Vec<crate::measure::Obstacle>)> = Vec::new();
+    // each one, and this runs on every read of the issue count. Roof slopes
+    // are kept apart and measured by their plane, in [`slope_into`].
+    let mut solids: Vec<(
+        Option<LevelId>,
+        Vec<crate::measure::Obstacle>,
+        Vec<Furniture>,
+    )> = Vec::new();
     for (i, piece) in pieces.iter().enumerate() {
         if !opens_at_the_front(piece) {
             continue;
@@ -648,23 +650,55 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
         let Some(front) = crate::measure::Dir::parse("front", Some(piece)) else {
             continue;
         };
-        if !solids.iter().any(|(level, _)| *level == levels[i]) {
+        if !solids.iter().any(|(level, ..)| *level == levels[i]) {
             let view = home.level_view(levels[i]);
-            solids.push((levels[i], crate::measure::obstacles(&view, &|_| false)));
+            let leaning: Vec<&Furniture> = view
+                .furniture
+                .iter()
+                .flat_map(Furniture::visible_leaves)
+                .filter(|f| f.pitch != 0.0 || f.roll != 0.0)
+                .collect();
+            let is_slope = |o: &crate::measure::Obstacle| match o.what {
+                crate::measure::Solid::Piece(id) => leaning.iter().any(|f| f.id == id),
+                crate::measure::Solid::Wall(_) => false,
+            };
+            let (sloped, level_solids): (Vec<_>, Vec<_>) =
+                crate::measure::obstacles(&view, &|_| false)
+                    .into_iter()
+                    .partition(is_slope);
+            // Only what would have stopped the tape: not a rug, not an opening.
+            let slopes: Vec<Furniture> = leaning
+                .iter()
+                .copied()
+                .filter(|f| {
+                    sloped
+                        .iter()
+                        .any(|o| o.what == crate::measure::Solid::Piece(f.id))
+                })
+                .cloned()
+                .collect();
+            solids.push((levels[i], level_solids, slopes));
         }
-        let here = solids
+        let (here, slopes) = solids
             .iter()
-            .find(|(level, _)| *level == levels[i])
-            .map(|(_, list)| list.as_slice())
+            .find(|(level, ..)| *level == levels[i])
+            .map(|(_, list, slopes)| (list.as_slice(), slopes.as_slice()))
             .unwrap_or_default();
         let clear = crate::measure::clearance_against(here, piece, front, OPENING_ROOM);
-        if clear.cm < OPENING_ROOM
-            && let Some(against) = clear.against
+        let mut blocked = clear
+            .against
+            .filter(|_| clear.cm < OPENING_ROOM)
+            .map(|against| (against.id(), clear.cm));
+        if let Some((slope, cm)) = slope_into(slopes, piece, front)
+            && blocked.as_ref().is_none_or(|(_, worst)| cm < *worst)
         {
+            blocked = Some((slope.into(), cm));
+        }
+        if let Some((against, cm)) = blocked {
             issues.push(Issue::Blocked {
                 piece: piece.id,
-                against: against.id(),
-                cm: (clear.cm * 10.0).round() / 10.0,
+                against,
+                cm: (cm * 10.0).round() / 10.0,
             });
         }
     }
@@ -940,7 +974,9 @@ fn window_obstruction(window: &Furniture, piece: &Furniture) -> Option<[f64; 2]>
     let x = window.width / 2.0;
     let y = window.depth / 2.0 + 60.0;
     let zone = polygon(&[(-x, -y), (x, -y), (x, y), (-x, y)].map(|p| window.to_plan(p)));
-    let shared = zone.intersection(&polygon(&piece.projected_footprint()));
+    // A notched solid masks the window only where it is, not across the
+    // empty corner of its box.
+    let shared = zone.intersection(&polygon(&piece.plan_shape()));
     if shared.unsigned_area() <= MIN_OVERLAP {
         return None;
     }
@@ -975,10 +1011,110 @@ fn leaf_hits(
         return false;
     }
     let shared = swing.intersection(footprint);
-    shared.unsigned_area() > MIN_OVERLAP
-        && crate::solid::hits_prism(piece, swing, door.elevation + 1.0, |_| {
-            door.elevation + door.height
-        })
+    if shared.unsigned_area() <= MIN_OVERLAP {
+        return false;
+    }
+    let head = door.elevation + door.height;
+    if straight_flight(piece) {
+        // Its underside climbs with the steps: a door beside the high end
+        // passes under it. The underside only falls toward the front, so it
+        // is lowest at a corner of the shared area.
+        return shared
+            .iter()
+            .flat_map(|p| p.exterior().coords())
+            .any(|c| flight_underside(piece, Point2::new(c.x, c.y)) < head);
+    }
+    crate::solid::hits_prism(piece, swing, door.elevation + 1.0, |_| head)
+}
+
+/// A catalog straight flight standing level: open treads between two
+/// sloped stringers, climbing from the front of its box (`+y` in its frame)
+/// to the back. Only its shape is known to be open underneath. A solid
+/// given the role `stair` may be a solid block, and turning flights and
+/// spirals are not one slope underneath: they keep their box.
+fn straight_flight(piece: &Furniture) -> bool {
+    piece.children.is_empty()
+        && piece.model.is_none()
+        && piece.pitch == 0.0
+        && piece.roll == 0.0
+        && piece
+            .stair_spec()
+            .is_some_and(|s| s.shape == crate::StairShape::Straight)
+}
+
+/// Height of a catalog straight flight's underside above a plan point, cm,
+/// as its model is built: the lower of the stringers' bottom edge (from the
+/// first tread's front at the floor to the back of the box at the top) and
+/// the line under the treads (each tread is at most 4 cm thick and its top
+/// is above the line from the foot of the flight to its top).
+fn flight_underside(piece: &Furniture, p: Point2) -> f64 {
+    let (_, y) = piece.to_local(p);
+    let (d, h) = (piece.depth.max(1e-9), piece.height);
+    let n = piece.stair_spec().map_or(2, |s| s.riser_count(h).max(2));
+    let (rise, run) = (h / f64::from(n), d / f64::from(n));
+    let band = (run * 1.5).min(d / 2.0);
+    let tread = 4.0_f64.min(rise * 0.4);
+    let stringer = h * ((d / 2.0 - band - y) / (d - band)).clamp(0.0, 1.0);
+    let treads = h * ((d / 2.0 - y) / d).clamp(0.0, 1.0) - tread;
+    piece.elevation + stringer.min(treads).max(0.0)
+}
+
+/// The roof slope that comes down into a piece that opens at the front, or
+/// into the room in front of it, and how far, cm (negative, as for a front
+/// that reaches into what it faces).
+///
+/// A slope's box spans from its eaves to its ridge, so measured as a box it
+/// stands in front of everything under it. Its underside is compared with
+/// the piece's top instead, where the two share the plan.
+fn slope_into(
+    slopes: &[Furniture],
+    piece: &Furniture,
+    front: crate::measure::Dir,
+) -> Option<(FurnitureId, f64)> {
+    use crate::measure::Axis;
+    let (mut min, mut max) = crate::measure::plan_bounds(piece);
+    match (front.axis, front.sign >= 0.0) {
+        (Axis::X, true) => max.x += OPENING_ROOM,
+        (Axis::X, false) => min.x -= OPENING_ROOM,
+        (Axis::Y, true) => max.y += OPENING_ROOM,
+        (Axis::Y, false) => min.y -= OPENING_ROOM,
+    }
+    let region = polygon(&[
+        min,
+        Point2::new(max.x, min.y),
+        max,
+        Point2::new(min.x, max.y),
+    ]);
+    let (bottom, top) = piece.height_range();
+    let own: Vec<FurnitureId> = piece.flatten().iter().map(|f| f.id).collect();
+    let mut worst: Option<(FurnitureId, f64)> = None;
+    for slope in slopes.iter().filter(|s| !own.contains(&s.id)) {
+        let shared = region.intersection(&polygon(&slope.projected_outline()));
+        if shared.unsigned_area() <= MIN_OVERLAP {
+            continue;
+        }
+        // A plane is lowest at a corner of the shared area, and the box's
+        // own lowest corner, where its sides meet, is one of its plan corners.
+        let corners = slope
+            .projected_footprint()
+            .into_iter()
+            .filter(|p| geo::Intersects::intersects(&region, &geo::Point::new(p.x, p.y)));
+        let deepest = shared
+            .iter()
+            .flat_map(|p| p.exterior().coords())
+            .map(|c| Point2::new(c.x, c.y))
+            .chain(corners)
+            .filter_map(|p| slope.vertical_range_at(p))
+            // A slope below the piece (it stands on it) is not over it.
+            .filter(|&(_, over)| over > bottom + 1.0)
+            .map(|(under, _)| top - under)
+            .fold(0.0, f64::max);
+        let cm = -round_mm(deepest);
+        if deepest > 1.0 && worst.is_none_or(|(_, w)| cm < w) {
+            worst = Some((slope.id, cm));
+        }
+    }
+    worst
 }
 
 /// The pieces of `door`'s storey blocking its leaf or approach, by the rule
@@ -1000,7 +1136,7 @@ pub fn door_blocked_by(home: &Home, door: &Furniture) -> Vec<FurnitureId> {
         .flat_map(Furniture::visible_leaves)
         .filter(|leaf| leaf.id != door.id)
         .filter(|leaf| {
-            let footprint = polygon(&leaf.projected_footprint());
+            let footprint = polygon(&leaf.plan_shape());
             passage_hits(door, leaf, &footprint)
                 || swing
                     .as_ref()
@@ -2562,6 +2698,146 @@ mod tests {
             "doors belong in walls"
         );
     }
+
+    /// A catalog flight's underside climbs with its steps: 50 cm in from
+    /// its high end it is about 228 cm up, and a 210 cm door's approach
+    /// passes under it. At the low end the steps are in the way. A block
+    /// given the role `stair` may be solid underneath, and stays a box.
+    #[test]
+    fn a_door_beside_the_high_end_of_a_flight_passes_under_it() {
+        use crate::furniture::OpeningKind;
+        // 280 cm up over 300 cm, climbing toward -y.
+        let mut flight = piece(2, (0.0, 0.0), (90.0, 300.0, 280.0));
+        flight.catalog = "stairs".into();
+        let mut block = piece(2, (0.0, 0.0), (90.0, 300.0, 280.0));
+        block
+            .properties
+            .insert(Furniture::ROLE_KEY.into(), "stair".into());
+        // A sliding door: its approach reaches 70 cm each way, 50 cm of it
+        // under the flight.
+        let door_at = |y: f64| {
+            let mut door = piece(1, (0.0, y), (80.0, 20.0, 210.0));
+            door.opening = Some(Opening {
+                kind: OpeningKind::Door,
+                sliding: true,
+                ..Opening::default()
+            });
+            door
+        };
+        let blocked = |door: &Furniture, stair: &Furniture| {
+            let mut home = Home::default();
+            home.furniture = vec![door.clone(), stair.clone()];
+            let found = check_layout(&home).contains(&Issue::BlocksDoor {
+                door: door.id,
+                by: FurnitureId(2),
+            });
+            assert_eq!(found, door_blocked_by(&home, door) == [FurnitureId(2)]);
+            found
+        };
+        assert!(!blocked(&door_at(-170.0), &flight), "beside the high end");
+        assert!(blocked(&door_at(170.0), &flight), "beside the low end");
+        assert!(blocked(&door_at(-170.0), &block), "a solid block");
+    }
+
+    /// A worktop drawn as an L with `pts`: a door or a window in the empty
+    /// corner of its box is clear of it, and one in front of its arm is not.
+    #[test]
+    fn a_notched_solid_blocks_a_door_or_a_window_only_by_its_outline() {
+        use crate::furniture::{OpeningKind, SolidShape};
+        // 200 × 200 cm, the corner from (200, 200) to (300, 300) left empty.
+        let mut solid = piece(2, (200.0, 200.0), (200.0, 200.0, 200.0));
+        solid.catalog = "solid".into();
+        solid.shape = Some(SolidShape::Outline(vec![
+            [0.0, 0.0],
+            [200.0, 0.0],
+            [200.0, 100.0],
+            [100.0, 100.0],
+            [100.0, 200.0],
+            [0.0, 200.0],
+        ]));
+        let opening_at = |x: f64, kind: OpeningKind| {
+            let mut opening = piece(1, (x, 290.0), (60.0, 10.0, 120.0));
+            opening.opening = Some(Opening {
+                kind,
+                sliding: true,
+                ..Opening::default()
+            });
+            if kind == OpeningKind::Window {
+                opening.elevation = 90.0;
+            }
+            let mut home = Home::default();
+            home.furniture = vec![opening, solid.clone()];
+            check_layout(&home)
+        };
+        let door = Issue::BlocksDoor {
+            door: FurnitureId(1),
+            by: FurnitureId(2),
+        };
+        let masked = |issues: &[Issue]| {
+            issues.iter().any(|i| {
+                matches!(
+                    i,
+                    Issue::BlocksWindow {
+                        by: FurnitureId(2),
+                        ..
+                    }
+                )
+            })
+        };
+        // In the notch: its approach meets only the box's empty corner.
+        let issues = opening_at(260.0, OpeningKind::Door);
+        assert!(!issues.contains(&door), "{issues:?}");
+        let issues = opening_at(260.0, OpeningKind::Window);
+        assert!(!masked(&issues), "{issues:?}");
+        // In front of its arm, it is in the way.
+        let issues = opening_at(170.0, OpeningKind::Door);
+        assert!(issues.contains(&door), "{issues:?}");
+        let issues = opening_at(170.0, OpeningKind::Window);
+        assert!(masked(&issues), "{issues:?}");
+    }
+
+    /// An L sofa covers its seat and its chaise, not the corner between
+    /// them: a coffee table there touches nothing, and `measure` finds the
+    /// sofa only where the chaise is. Mirrored, the chaise is on the other
+    /// side and runs into the table.
+    #[test]
+    fn a_table_in_the_corner_of_an_l_sofa_touches_nothing_and_mirroring_moves_the_chaise() {
+        // 270 × 160 cm: a seat 88 cm deep along the back, a chaise 81 cm
+        // wide on the right, the corner from x 165 to 354, y 308 on, empty.
+        let mut sofa = piece(1, (300.0, 300.0), (270.0, 160.0, 85.0));
+        sofa.catalog = "sofa-l".into();
+        let table = piece(2, (260.0, 345.0), (60.0, 60.0, 40.0));
+        let mut home = Home::default();
+        home.furniture = vec![sofa, table];
+        let overlaps = |home: &Home| {
+            check_layout(home).iter().any(|i| {
+                matches!(
+                    i,
+                    Issue::Overlap {
+                        a: FurnitureId(1),
+                        b: FurnitureId(2),
+                        ..
+                    }
+                )
+            })
+        };
+        assert!(!overlaps(&home), "{:?}", check_layout(&home));
+        let spans = crate::measure::free_span(
+            &home,
+            crate::measure::Axis::X,
+            345.0,
+            Some((100.0, 500.0)),
+            (0.0, 100.0),
+        );
+        let chaise = spans
+            .iter()
+            .find(|s| s.what == Some(crate::measure::Solid::Piece(FurnitureId(1))))
+            .expect("the chaise is on the line");
+        assert!((chaise.from - 354.0).abs() < 0.5, "{spans:?}");
+        // Mirrored, the chaise runs from x 165 to 246, into the table.
+        home.furniture[0].mirrored = true;
+        assert!(overlaps(&home), "{:?}", check_layout(&home));
+    }
 }
 
 #[cfg(test)]
@@ -2747,5 +3023,54 @@ mod tilt_tests {
         let mut home = Home::default();
         home.furniture = vec![slope, table];
         assert!(check_layout(&home).is_empty(), "{:?}", check_layout(&home));
+    }
+
+    /// A wardrobe 200 cm tall under a 32° slope, its back to the low side:
+    /// the slope's box reaches down past the wardrobe's front, its underside
+    /// stays above the wardrobe's top. Lowered 50 cm, the slope comes 32 cm
+    /// into it at the back, and that is what is said.
+    #[test]
+    fn a_wardrobe_under_a_roof_slope_is_blocked_only_where_the_slope_comes_into_it() {
+        let wardrobe = Furniture {
+            id: FurnitureId(1),
+            catalog: "wardrobe".into(),
+            position: Point2::new(200.0, 100.0),
+            width: 100.0,
+            depth: 60.0,
+            height: 200.0,
+            ..Furniture::default()
+        };
+        // Rising toward +y, where the wardrobe opens.
+        let mut roof = Furniture {
+            id: FurnitureId(2),
+            catalog: "box".into(),
+            position: Point2::new(200.0, 200.0),
+            width: 400.0,
+            depth: 400.0,
+            height: 12.0,
+            elevation: 300.0,
+            pitch: -32.0,
+            ..Furniture::default()
+        };
+        assert!(roof.height_range().0 < 199.0, "{:?}", roof.height_range());
+        let blocked = |roof: &Furniture| {
+            let mut home = Home::default();
+            home.furniture = vec![wardrobe.clone(), roof.clone()];
+            check_layout(&home).into_iter().find_map(|i| match i {
+                Issue::Blocked {
+                    piece: FurnitureId(1),
+                    against,
+                    cm,
+                } => Some((against, cm)),
+                _ => None,
+            })
+        };
+        assert_eq!(blocked(&roof), None);
+        roof.elevation = 250.0;
+        // Its underside over the wardrobe's back corners, about 168 cm up.
+        let under = roof.underside_at(Point2::new(150.0, 70.0));
+        let (against, cm) = blocked(&roof).expect("the slope comes into it");
+        assert_eq!(against, crate::ids::ElementId::Furniture(FurnitureId(2)));
+        assert!((cm + (200.0 - under)).abs() < 0.11, "{cm} {under}");
     }
 }
