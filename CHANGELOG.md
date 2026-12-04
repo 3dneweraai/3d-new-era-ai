@@ -112,6 +112,13 @@ All notable changes to this project are documented here. The format follows
   new countertop keeps the material of the one it replaces unless `top_material` is given.
   Planned again, a row takes away all its old modules in `from`/`to`, also those a moved
   fridge or cooktop now stands on, and names the hand-drawn cabinets it leaves (#241).
+- Doors and windows stay where they are when their wall is shortened or lengthened along its
+  own line; only one that would fall outside the wall moves. `update` with `at` on a door or
+  window puts it into the wall at that point, turned along it, and the reply says which wall
+  (`openings=`) or that it stands in none. `place` keeps an explicit `hinge_right` when `into`
+  turns the door, and with an explicit `angle` it keeps the angle and says when `into` is on
+  the other side. A door's measured opening also gives its jambs in plan coordinates, since
+  `span` counts from the wall's axis end, half a wall beyond the room's face (#238).
 
 ## [3.5.0] - 2026-12-02
 

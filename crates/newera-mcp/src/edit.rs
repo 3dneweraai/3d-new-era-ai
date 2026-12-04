@@ -540,6 +540,9 @@ const GIVEN_END_REACH: f64 = 2.0;
 pub(crate) struct Updated {
     pub welded: Vec<String>,
     pub left: Vec<String>,
+    /// Doors and windows moved with `at`: the wall each snapped into, or that
+    /// it stands in none.
+    pub notes: Vec<String>,
 }
 
 #[derive(Debug, Default)]
@@ -994,11 +997,12 @@ pub(crate) fn missing(home: &newera_core::Home, id: ElementId) -> String {
 
 /// Changes elements by id in one step. Returns the wall ends it welded onto
 /// walls they nearly touch (see [`weld`]; only ends that were given move, and
-/// no further than [`GIVEN_END_REACH`]), and
+/// no further than [`GIVEN_END_REACH`]),
 /// the doors and windows of a reshaped wall that no longer fit in it and were
-/// left where they were.
+/// left where they were, and where doors and windows moved with `at` ended.
 pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<Updated> {
     let mut commands = Vec::with_capacity(items.len());
+    let mut notes = Vec::new();
     let mut reshaped: Vec<Wall> = Vec::new();
     // The ends of reshaped walls that were not given: they stay put.
     let mut kept_ends: Vec<(newera_core::WallId, bool)> = Vec::new();
@@ -1273,6 +1277,43 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
                 f.depth = spec.d.unwrap_or(f.depth);
                 f.height = spec.h.unwrap_or(f.height);
                 f.elevation = spec.elev.unwrap_or(f.elevation);
+                // A door or window moved with `at` goes into the wall at that
+                // point, as `place` puts it: set down as given, one moved to
+                // another wall stood across it, unturned and cutting nothing.
+                if let Some(at) = spec.at
+                    && f.is_opening()
+                {
+                    match nearest_wall_on(doc.home(), f.level, at) {
+                        Some((wall, _)) => {
+                            let probe = newera_core::Furniture {
+                                visible: true,
+                                ..before.clone()
+                            };
+                            let was_in = newera_core::wall_cuts(
+                                std::slice::from_ref(&wall),
+                                std::slice::from_ref(&probe),
+                            )
+                            .iter()
+                            .any(|cuts| !cuts.is_empty());
+                            let along = along_from(&wall, Some(at), f.width);
+                            newera_core::reseat_in_wall(&mut f, &wall, along);
+                            if let Some(depth) = spec.d {
+                                f.depth = depth;
+                            }
+                            if let Some(angle) = spec.angle {
+                                f.angle = angle;
+                            }
+                            if !was_in {
+                                notes.push(format!("{id} snapped into {}", wall.id));
+                            }
+                        }
+                        None => notes.push(format!(
+                            "{id} is in no wall at [{}, {}] (wall: null); a point within 30 cm of a wall's axis puts it in that wall",
+                            crate::compact::num(at.x),
+                            crate::compact::num(at.y)
+                        )),
+                    }
+                }
                 if let Some(anchor) = &spec.anchor {
                     hold_face(&mut f, anchor, was)?;
                 }
@@ -1335,7 +1376,7 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
                     if newera_core::door_swing(&f).is_none() {
                         return Err(format!("`into` is for a door with a leaf; {id} has none"));
                     }
-                    swing_into(&mut f, into);
+                    swing_into(&mut f, into, spec.hinge_right.is_some());
                 }
                 if let Some(glass) = &spec.glass {
                     let glass = glass.trim().to_lowercase();
@@ -1421,7 +1462,11 @@ pub(crate) fn update(doc: &mut Document, items: Vec<UpdateSpec>) -> EditResult<U
         );
     }
     doc.execute(Command::Batch { commands }).map_err(core)?;
-    Ok(Updated { welded, left })
+    Ok(Updated {
+        welded,
+        left,
+        notes,
+    })
 }
 
 /// A rename by rule: `pattern` replaced by `to` wherever it matches.
@@ -2165,6 +2210,116 @@ mod tests {
             left[0].starts_with(&format!("{d} no longer fits")),
             "{left:?}"
         );
+    }
+
+    #[test]
+    fn a_door_keeps_its_place_when_its_wall_is_shortened() {
+        let mut doc = Document::default();
+        let wall = Wall::new(
+            doc.new_wall_id(),
+            Point2::new(0.0, 0.0),
+            Point2::new(400.0, 0.0),
+        );
+        let mut door = newera_core::Furniture {
+            id: doc.new_furniture_id(),
+            catalog: "door".into(),
+            width: 80.0,
+            depth: 15.0,
+            height: 210.0,
+            opening: Some(newera_core::Opening::default()),
+            ..newera_core::Furniture::default()
+        };
+        newera_core::align_to_wall(&mut door, &wall, 300.0);
+        let (w, d) = (wall.id.to_string(), door.id);
+        doc.execute(Command::Batch {
+            commands: vec![Command::insert(wall), Command::insert(door)],
+        })
+        .unwrap();
+        let reshape = |doc: &mut Document, change: serde_json::Value| {
+            update(doc, vec![serde_json::from_value(change).unwrap()]).unwrap();
+        };
+        let at = |doc: &Document| doc.home().find_piece(d).unwrap().position;
+        let near = |p: Point2, x: f64| (p.x - x).abs() < 1e-6 && p.y.abs() < 1e-6;
+
+        // Cut back from its start along its own line: the door stays put.
+        reshape(&mut doc, serde_json::json!({"id": w, "a": [100, 0]}));
+        assert!(near(at(&doc), 300.0), "{:?}", at(&doc));
+        // Lengthened at its start, and drawn the other way round: still there.
+        reshape(&mut doc, serde_json::json!({"id": w, "a": [-100, 0]}));
+        assert!(near(at(&doc), 300.0), "{:?}", at(&doc));
+        reshape(
+            &mut doc,
+            serde_json::json!({"id": w, "pts": [[400, 0], [-100, 0]]}),
+        );
+        assert!(near(at(&doc), 300.0), "{:?}", at(&doc));
+        // Cut back past it: only then it moves, just inside the wall.
+        reshape(&mut doc, serde_json::json!({"id": w, "b": [290, 0]}));
+        assert!(near(at(&doc), 330.0), "{:?}", at(&doc));
+    }
+
+    #[test]
+    fn a_door_moved_onto_another_wall_goes_into_it() {
+        let mut doc = Document::default();
+        let walls = square(&mut doc);
+        let ids = place(
+            &mut doc,
+            vec![PlaceSpec {
+                cat: "door".into(),
+                wall: Some(walls[0].clone()),
+                along: Some(200.0),
+                ..PlaceSpec::default()
+            }],
+        )
+        .unwrap();
+        let id = ids[0].clone();
+        let door = |doc: &Document| doc.home().find_piece(id.parse().unwrap()).unwrap().clone();
+        let move_to = |doc: &mut Document, x: f64, y: f64| {
+            update(
+                doc,
+                vec![UpdateSpec {
+                    id: id.clone(),
+                    at: Some(Point2::new(x, y)),
+                    ..UpdateSpec::default()
+                }],
+            )
+            .unwrap()
+            .notes
+        };
+
+        // Onto the wall at x=400: in it, turned along it, cutting it.
+        let notes = move_to(&mut doc, 400.0, 150.0);
+        let moved = door(&doc);
+        assert!(
+            moved.position.distance(Point2::new(400.0, 150.0)) < 1e-6,
+            "{:?}",
+            moved.position
+        );
+        assert!(
+            (moved.angle.rem_euclid(180.0) - 90.0).abs() < 1e-6,
+            "{}",
+            moved.angle
+        );
+        let cuts = newera_core::wall_cuts(&doc.home().walls, &doc.home().furniture);
+        let host = doc
+            .home()
+            .walls
+            .iter()
+            .position(|w| w.id.to_string() == walls[1])
+            .unwrap();
+        assert!(cuts[host].iter().any(|c| c.furniture == moved.id));
+        assert_eq!(notes, [format!("{id} snapped into {}", walls[1])]);
+
+        // Along its own wall it just slides, keeping the side it opens to.
+        let notes = move_to(&mut doc, 400.0, 100.0);
+        let slid = door(&doc);
+        assert!(notes.is_empty(), "{notes:?}");
+        assert!(slid.position.distance(Point2::new(400.0, 100.0)) < 1e-6);
+        assert!((slid.angle - moved.angle).abs() < 1e-6);
+
+        // Far from every wall it stands where it was put, and the reply says so.
+        let notes = move_to(&mut doc, 200.0, 150.0);
+        assert!(door(&doc).position.distance(Point2::new(200.0, 150.0)) < 1e-6);
+        assert!(notes[0].contains("is in no wall"), "{notes:?}");
     }
 
     #[test]
@@ -3538,7 +3693,16 @@ fn joined_face_gap(
 /// with the distance along it.
 fn nearest_wall(doc: &Document, at: Point2) -> Option<(newera_core::Wall, f64)> {
     let home = doc.home();
-    let level = home.current_level();
+    nearest_wall_on(home, home.current_level(), at)
+}
+
+/// The wall of storey `level` closest to `at` within snapping distance, with
+/// the distance along it.
+fn nearest_wall_on(
+    home: &newera_core::Home,
+    level: Option<newera_core::LevelId>,
+    at: Point2,
+) -> Option<(newera_core::Wall, f64)> {
     home.walls
         .iter()
         .filter(|w| home.on_level(w.level, level))
@@ -3572,11 +3736,16 @@ fn along_from(wall: &Wall, at: Option<Point2>, width: f64) -> f64 {
     }
 }
 
-/// Turns a door so its leaf swings to the side of `into`, keeping the hinge
-/// at the same end of the opening.
-fn swing_into(piece: &mut newera_core::Furniture, into: Point2) {
+/// Turns a door so its leaf swings to the side of `into`. Returns whether
+/// it turned.
+///
+/// The hinge stays at the same end of the opening unless `keep_hinge`: a
+/// `hinge_right` given in the same call is the side asked for, and turning
+/// it over behind the caller's back answered `hinge_right: false` with a
+/// door hinged right.
+fn swing_into(piece: &mut newera_core::Furniture, into: Point2, keep_hinge: bool) -> bool {
     let Some(swing) = newera_core::door_swing(piece) else {
-        return;
+        return false;
     };
     #[allow(clippy::cast_precision_loss)]
     let n = swing.len() as f64;
@@ -3587,12 +3756,14 @@ fn swing_into(piece: &mut newera_core::Furniture, into: Point2) {
     let normal = (-a.sin(), a.cos());
     let side =
         |x: f64, y: f64| (x - piece.position.x) * normal.0 + (y - piece.position.y) * normal.1;
-    if side(cx, cy) * side(into.x, into.y) < 0.0 {
-        piece.angle += 180.0;
-        if let Some(opening) = piece.opening.as_mut() {
-            opening.hinge_right = !opening.hinge_right;
-        }
+    if side(cx, cy) * side(into.x, into.y) >= 0.0 {
+        return false;
     }
+    piece.angle += 180.0;
+    if !keep_hinge && let Some(opening) = piece.opening.as_mut() {
+        opening.hinge_right = !opening.hinge_right;
+    }
+    true
 }
 
 /// Fills what each item leaves out from `defaults` (e.g. the same `cat`,
@@ -4005,11 +4176,25 @@ pub(crate) fn place_noting(doc: &mut Document, items: Vec<PlaceSpec>) -> EditRes
                 ));
             }
         }
-        if let Some(into) = spec.into {
-            swing_into(&mut piece, into);
-        }
         if let Some(angle) = angle {
             piece.angle = angle;
+        }
+        // `into` picks the swing side when nothing else did. An `angle`
+        // given with it already fixes the side: it is kept, and a point on
+        // the other side is named instead of quietly turning the hinge.
+        if let Some(into) = spec.into {
+            let keep_hinge = spec.hinge_right.is_some();
+            if angle.is_none() {
+                swing_into(&mut piece, into, keep_hinge);
+            } else if swing_into(&mut piece.clone(), into, keep_hinge) {
+                turned.push(format!(
+                    "{}:angle {} kept, it swings away from into [{}, {}]",
+                    piece.id,
+                    crate::compact::num(piece.angle),
+                    crate::compact::num(into.x),
+                    crate::compact::num(into.y)
+                ));
+            }
         }
         // A copied group's parts follow its box to the new place and size.
         if let Some(source) = &source
@@ -4470,6 +4655,89 @@ mod place_tests {
         )
         .unwrap_err();
         assert!(err.contains("`into` is for a door"), "{err}");
+    }
+
+    #[test]
+    fn a_hinge_given_with_into_is_kept() {
+        let mut doc = Document::default();
+        create(
+            &mut doc,
+            CreateParams {
+                walls: vec![WallPath {
+                    pts: vec![Point2::new(0.0, 0.0), Point2::new(500.0, 0.0)],
+                    ..WallPath::default()
+                }],
+                ..CreateParams::default()
+            },
+        )
+        .unwrap();
+        for (along, into_y) in [(150.0, 100.0), (350.0, -100.0)] {
+            let ids = place(
+                &mut doc,
+                vec![PlaceSpec {
+                    cat: "door".into(),
+                    wall: Some("w1".into()),
+                    along: Some(along),
+                    hinge_right: Some(false),
+                    into: Some(Point2::new(along, into_y)),
+                    ..PlaceSpec::default()
+                }],
+            )
+            .unwrap();
+            let door = doc.home().find_piece(ids[0].parse().unwrap()).unwrap();
+            assert!(
+                !door.opening.as_ref().unwrap().hinge_right,
+                "hinge_right false, into y {into_y}"
+            );
+            let swing = newera_core::door_swing(door).unwrap();
+            #[allow(clippy::cast_precision_loss)]
+            let cy = swing.iter().map(|p| p.y).sum::<f64>() / swing.len() as f64;
+            assert!(cy * into_y > 0.0, "swings toward {into_y}: {cy}");
+        }
+    }
+
+    #[test]
+    fn an_angle_given_with_into_keeps_its_hinge_and_says_so() {
+        let mut doc = Document::default();
+        create(
+            &mut doc,
+            CreateParams {
+                walls: vec![WallPath {
+                    pts: vec![Point2::new(0.0, 0.0), Point2::new(500.0, 0.0)],
+                    ..WallPath::default()
+                }],
+                ..CreateParams::default()
+            },
+        )
+        .unwrap();
+        let mut notes = Vec::new();
+        let mut hinges = Vec::new();
+        for (along, into_y) in [(150.0, 100.0), (350.0, -100.0)] {
+            let placed = place_noting(
+                &mut doc,
+                vec![PlaceSpec {
+                    cat: "door".into(),
+                    wall: Some("w1".into()),
+                    along: Some(along),
+                    angle: Some(0.0),
+                    into: Some(Point2::new(along, into_y)),
+                    ..PlaceSpec::default()
+                }],
+            )
+            .unwrap();
+            let door = doc
+                .home()
+                .find_piece(placed.ids[0].parse().unwrap())
+                .unwrap();
+            assert!(door.angle.abs() < 1e-9, "angle kept: {}", door.angle);
+            hinges.push(door.opening.as_ref().unwrap().hinge_right);
+            notes.extend(placed.turned);
+        }
+        // The angle fixes the side for both; only the hinge it came with.
+        assert_eq!(hinges[0], hinges[1]);
+        // One of the two points is on the other side, and is named.
+        assert_eq!(notes.len(), 1, "{notes:?}");
+        assert!(notes[0].contains("angle 0 kept"), "{notes:?}");
     }
 
     #[test]

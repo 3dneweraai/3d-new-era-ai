@@ -293,6 +293,11 @@ fn hosted_openings<'a>(home: &'a Home, wall: &Wall) -> Vec<&'a Furniture> {
 /// The doors and windows of `old` seated again in `new`, the same wall after
 /// its ends changed, at the same distance from its start and kept inside it.
 ///
+/// A wall shortened or lengthened along its own line still stands where it
+/// stood, and its openings stay where they are in the plan: counted from a
+/// start that moved, a door 53 cm into a wall whose start was cut back
+/// 362 cm went with it to the far corner.
+///
 /// Returns the pieces to update and the ones that no longer fit (wider than
 /// the wall, or the wall became an arc): those are left where they were.
 /// `skip` are pieces the caller places itself.
@@ -309,6 +314,12 @@ pub fn carry_openings(
         (old.end.y - old.start.y) / len,
     );
     let new_len = new.start.distance(new.end);
+    let new_dir = (
+        (new.end.x - new.start.x) / new_len.max(1e-9),
+        (new.end.y - new.start.y) / new_len.max(1e-9),
+    );
+    let off_line = |p: Point2| ((p.x - old.start.x) * dir.1 - (p.y - old.start.y) * dir.0).abs();
+    let same_line = !old.is_arc() && off_line(new.start) < 0.5 && off_line(new.end) < 0.5;
     for piece in hosted_openings(home, old) {
         if skip.contains(&piece.id.into()) {
             continue;
@@ -317,13 +328,14 @@ pub fn carry_openings(
             left.push(piece.id);
             continue;
         }
-        let (dx, dy) = (
-            piece.position.x - old.start.x,
-            piece.position.y - old.start.y,
-        );
+        let along = if same_line {
+            (piece.position.x - new.start.x) * new_dir.0
+                + (piece.position.y - new.start.y) * new_dir.1
+        } else {
+            (piece.position.x - old.start.x) * dir.0 + (piece.position.y - old.start.y) * dir.1
+        };
         let half = piece.width / 2.0;
-        let along = (dx * dir.0 + dy * dir.1)
-            .clamp(half.min(new_len / 2.0), (new_len - half).max(new_len / 2.0));
+        let along = along.clamp(half.min(new_len / 2.0), (new_len - half).max(new_len / 2.0));
         let mut piece = piece.clone();
         crate::furniture::reseat_in_wall(&mut piece, new, along);
         carried.push(piece);

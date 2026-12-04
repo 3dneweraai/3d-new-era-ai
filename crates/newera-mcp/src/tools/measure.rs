@@ -30,8 +30,18 @@ pub(super) fn opening_measure(
                 .min_by(|a, b| a.0.total_cmp(&b.0))
                 .map(|(gap, id)| serde_json::json!({"id":id.to_string(),"gap":compact::num(gap)}))
         };
+        // The span counts from the wall's start on its axis, which in a
+        // corner sits half a wall beyond the room's face: the same door
+        // read 7.5 cm off from its own bounds. The jambs say where it is in
+        // the plan, in the frame `bounds` use.
+        let len = wall.start.distance(wall.end).max(1e-9);
+        let jamb = |s: f64| {
+            let p = wall.point_at(s / len);
+            [compact::num(p.x), compact::num(p.y)]
+        };
         Some(serde_json::json!({"wall":wall.id.to_string(),
             "span":[compact::num(cut.from),compact::num(cut.to)],
+            "jambs":[jamb(cut.from),jamb(cut.to)],
             "width":compact::num(cut.to-cut.from),
             "to_start":compact::num(cut.from),
             "to_end":compact::num(wall.start.distance(wall.end)-cut.to),
@@ -368,6 +378,49 @@ mod tests {
         assert!(clear.get("+x").is_none(), "{preview}");
         assert_eq!(clear["opening"]["hosts"][0]["to_start"], 130);
         assert_eq!(clear["opening"]["hosts"][0]["next"]["gap"], 270);
+    }
+
+    #[test]
+    fn a_dry_run_names_the_jambs_of_a_moved_door_where_its_bounds_are() {
+        let s = server();
+        // The wall starts half a wall thick before x=0, as a corner does.
+        s.create(Parameters(
+            serde_json::from_value(serde_json::json!({
+                "walls":[{"pts":[[-7.5,0],[400,0]]}]
+            }))
+            .unwrap(),
+        ))
+        .unwrap();
+        let placed = s
+            .place(Parameters(
+                serde_json::from_value(serde_json::json!({"items":[
+                    {"cat":"door","wall":"w1","along":277.5,"w":80}
+                ]}))
+                .unwrap(),
+            ))
+            .unwrap();
+        let id = placed.rsplit("ids=").next().unwrap().trim().to_owned();
+        let preview: serde_json::Value = serde_json::from_str(
+            &s.update(Parameters(
+                serde_json::from_value(serde_json::json!({"dry":true,"items":[
+                    {"id":id.clone(),"w":83,"at":[261.5,0]}
+                ]}))
+                .unwrap(),
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let bounds = &preview["changed"][0]["to"]["bounds"];
+        assert_eq!(bounds[0][0], 220, "{preview}");
+        assert_eq!(bounds[1][0], 303, "{preview}");
+        let host = &preview["clearances"][id.as_str()]["opening"]["hosts"][0];
+        // Along the wall's axis, from its start...
+        assert_eq!(host["span"][0], 227.5, "{preview}");
+        assert_eq!(host["span"][1], 310.5, "{preview}");
+        // ...and in the plan, where the bounds are.
+        assert_eq!(host["jambs"][0][0], 220, "{preview}");
+        assert_eq!(host["jambs"][1][0], 303, "{preview}");
+        assert_eq!(host["jambs"][0][1], 0, "{preview}");
     }
 
     #[test]

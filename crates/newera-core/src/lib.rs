@@ -76,7 +76,7 @@ pub use error::{CoreError, CoreResult};
 pub use furniture::{
     FarModel, Furniture, Light, LightSource, Measure, ModelMaterial, ModelPart, ModelTransform,
     Opening, OpeningKind, PieceInfo, PieceLocks, Reference, Sash, SolidShape, WallCut, WallCutOut,
-    align_to_wall, cut_outline, wall_cuts,
+    align_to_wall, cut_outline, reseat_in_wall, wall_cuts,
 };
 pub use geometry::{Point2, polygon_area, polygon_centroid, signed_area, to_polygon, triangulate};
 pub use home::Home;
