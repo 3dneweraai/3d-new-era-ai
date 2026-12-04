@@ -285,7 +285,11 @@ fn deletable(
     )))
 }
 
-fn with_variant(reply: &str, v: Option<usize>) -> String {
+/// A dry run's answer, said for version `v` of the project at revision
+/// `rev`. The preview ran on a copy of that version, whose own revision and
+/// index are 0: the cleanup it proposes names the real ones, and its
+/// `accept` calls the version they are for.
+fn with_variant(reply: &str, v: Option<usize>, rev: u64) -> String {
     let Some(v) = v else {
         return reply.to_owned();
     };
@@ -296,6 +300,26 @@ fn with_variant(reply: &str, v: Option<usize>) -> String {
                 Ok(mut json) => {
                     if let Some(object) = json.as_object_mut() {
                         object.insert("v".to_owned(), serde_json::json!(v));
+                        if let Some(cleanup) = object
+                            .get_mut("acceptance_cleanup")
+                            .and_then(serde_json::Value::as_object_mut)
+                        {
+                            cleanup.insert("based_on_revision".into(), serde_json::json!(rev));
+                            cleanup.insert("variant".into(), serde_json::json!(v));
+                            for call in cleanup
+                                .get_mut("calls")
+                                .and_then(serde_json::Value::as_array_mut)
+                                .into_iter()
+                                .flatten()
+                            {
+                                if let Some(arguments) = call
+                                    .get_mut("arguments")
+                                    .and_then(serde_json::Value::as_object_mut)
+                                {
+                                    arguments.insert("v".into(), serde_json::json!(v));
+                                }
+                            }
+                        }
                     }
                     format!("{head}{json}")
                 }
@@ -436,7 +460,7 @@ impl NewEraMcp {
                 apply(scratch, items, rename.as_ref()).map(|_| ())
             })?;
             let answer = with_welded(&with_unchanged(&answer, &still, &snapped), &welded);
-            return Ok(with_variant(&answer, v));
+            return Ok(with_variant(&answer, v, doc.revision()));
         }
         let mut doc = self.document.write();
         on_variant(&mut doc, p.v)?;
@@ -536,7 +560,7 @@ impl NewEraMcp {
             let answer = reply::preview_with(base, Dry::brief(p.dry.as_ref()), move |scratch| {
                 ops::translate(scratch, &ids, dx, dy, joined).map_err(core)
             })?;
-            return Ok(with_variant(&answer, p.v));
+            return Ok(with_variant(&answer, p.v, doc.revision()));
         }
         // One lock from reading `to` to writing: an edit in the window in
         // between cannot make the shift land somewhere else.
@@ -699,6 +723,21 @@ mod tests {
         );
         let after: Vec<newera_core::Home> = doc.variants().map(|v| v.home().clone()).collect();
         assert_eq!(after, homes);
+    }
+
+    /// The cleanup a dry run on another version proposes names that
+    /// version and the project's revision, not the copy's zeros.
+    #[test]
+    fn a_dry_answer_for_another_version_names_it_in_its_cleanup() {
+        let reply = r#"dry {"changed":[],"acceptance_cleanup":{"based_on_revision":0,"variant":0,"calls":[{"tool":"accept","arguments":{"accept":[["k",""]]}}]}}"#;
+        let fixed = with_variant(reply, Some(2), 41);
+        let json: serde_json::Value =
+            serde_json::from_str(&fixed[fixed.find('{').unwrap()..]).unwrap();
+        assert_eq!(json["v"], 2);
+        assert_eq!(json["acceptance_cleanup"]["based_on_revision"], 41);
+        assert_eq!(json["acceptance_cleanup"]["variant"], 2);
+        assert_eq!(json["acceptance_cleanup"]["calls"][0]["arguments"]["v"], 2);
+        assert_eq!(with_variant(reply, None, 41), reply);
     }
 
     #[test]
