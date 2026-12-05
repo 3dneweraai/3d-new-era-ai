@@ -18,7 +18,8 @@
 #   BACKUP_MEM_LIMIT  teto de memória do backup    (padrão: 512m)
 #
 # Pra valer na hora, sem reiniciar: `docker update --memory X --memory-swap 2X
-# <container>`. Pra ficar: a mesma linha no `.env`.
+# <container>` (memória) ou `docker update --cpus X <container>` (CPU).
+# Pra ficar: a mesma variável no `.env`.
 
 name: newera-relay
 
