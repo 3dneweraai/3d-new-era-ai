@@ -130,7 +130,10 @@ services:
     # compartilhada pra hash join e sort paralelo. Com 64MB, query
     # grande falha com "could not resize shared memory segment".
 
-    mem_limit: 512m
+    # 512m ficou apertado: o pico chegou a 461 MB (90%), com
+    # shared_buffers 128MB + maintenance_work_mem 256MB num vacuum ou
+    # criação de índice. Passou do teto, o Docker mata o banco (OOM).
+    mem_limit: 1g
     logging:
       driver: syslog
       options:
