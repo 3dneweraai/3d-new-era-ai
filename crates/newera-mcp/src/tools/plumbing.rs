@@ -148,6 +148,41 @@ impl NewEraMcp {
     }
 }
 
+/// Why an id cannot be routed by `pipe`, with what it takes and the points of
+/// this storey that are.
+fn unsupported_point(
+    pipe: Pipe,
+    raw: &str,
+    found: Option<&plumbing::Point>,
+    all: &[plumbing::Point],
+) -> String {
+    let takes = match pipe {
+        Pipe::Cold => "cold-water points",
+        Pipe::Hot => "hot-water points",
+        Pipe::Sewer => "sewer points and floor drains",
+        Pipe::Vent => {
+            "sewer points and floor drains (the traps), plus one vent-pipe as the stack it starts from"
+        }
+    };
+    let what = found.map_or_else(
+        || "no plumbing point of this storey".to_owned(),
+        |pt| format!("a {} point", pt.kind.name()),
+    );
+    let mut here: Vec<String> = all
+        .iter()
+        .filter(|pt| pipe.serves(pt.kind) || (pipe == Pipe::Vent && pt.kind == PointKind::Vent))
+        .map(|pt| format!("{} ({})", pt.id, pt.kind.name()))
+        .collect();
+    if here.is_empty() {
+        here.push("none".to_owned());
+    }
+    format!(
+        "{raw} is not a {key} point of this storey: it is {what}. A {key} run takes {takes}; here: {}",
+        here.join(", "),
+        key = pipe.key()
+    )
+}
+
 impl NewEraMcp {
     #[allow(clippy::too_many_lines)]
     fn route_pipe(&self, p: &PlumbingParams) -> Result<String, ErrorData> {
@@ -160,21 +195,42 @@ impl NewEraMcp {
         let home = doc.home();
         let view = home.level_view(home.current_level());
         let all = plumbing::points(home);
-        let mut wanted: Vec<&plumbing::Point> = if p.ids.is_empty() {
+        // A vent run goes from the vent stack to the traps: a vent-pipe named
+        // among the ids is the stack it starts from, not a point to reach.
+        let mut stack: Option<&plumbing::Point> = None;
+        let mut targets: Vec<&String> = Vec::new();
+        for raw in &p.ids {
+            match all.iter().find(|pt| pt.id.to_string() == *raw) {
+                Some(pt) if pipe == Pipe::Vent && pt.kind == PointKind::Vent => match stack {
+                    Some(st) if st.id != pt.id => {
+                        return Err(invalid(format!(
+                            "route vent: one vent stack per run, ids name {} and {raw}",
+                            st.id
+                        )));
+                    }
+                    _ => stack = Some(pt),
+                },
+                _ => targets.push(raw),
+            }
+        }
+        if let (Some(st), Some(raw)) = (stack, &p.from)
+            && st.id.to_string() != *raw
+        {
+            return Err(invalid(format!(
+                "route vent: ids name the vent stack {} and from names {raw}; give one",
+                st.id
+            )));
+        }
+        let mut wanted: Vec<&plumbing::Point> = if targets.is_empty() {
             all.iter().filter(|pt| pipe.serves(pt.kind)).collect()
         } else {
-            p.ids
+            targets
                 .iter()
                 .map(|raw| {
-                    all.iter()
-                        .find(|pt| pt.id.to_string() == *raw)
+                    let found = all.iter().find(|pt| pt.id.to_string() == **raw);
+                    found
                         .filter(|pt| pipe.serves(pt.kind))
-                        .ok_or_else(|| {
-                            invalid(format!(
-                                "{raw} is not a {} point of this storey",
-                                pipe.key()
-                            ))
-                        })
+                        .ok_or_else(|| invalid(unsupported_point(pipe, raw, found, &all)))
                 })
                 .collect::<Result<_, _>>()?
         };
@@ -189,7 +245,7 @@ impl NewEraMcp {
         let asked: std::collections::BTreeSet<String> =
             wanted.iter().map(|pt| pt.id.to_string()).collect();
         let mut merged_into: Option<String> = None;
-        if !p.ids.is_empty() {
+        if !targets.is_empty() {
             let superset = home
                 .polylines
                 .iter()
@@ -221,7 +277,9 @@ impl NewEraMcp {
                 .min_by(|a, b| a.at.distance(first).total_cmp(&b.at.distance(first)))
                 .map(plumbing::terminal)
         };
-        let source = if let Some(raw) = &p.from {
+        let source = if let (None, Some(st)) = (&p.from, stack) {
+            plumbing::terminal(st)
+        } else if let Some(raw) = &p.from {
             view.furniture
                 .iter()
                 .flat_map(newera_core::Furniture::flatten)
@@ -388,7 +446,7 @@ impl NewEraMcp {
             format!(
                 "{}:{}",
                 pipe.key(),
-                if p.ids.is_empty() {
+                if targets.is_empty() {
                     "all".into()
                 } else {
                     ids.join("+")
@@ -744,6 +802,37 @@ mod tests {
             !plumbing("{}").unwrap()["findings"]
                 .to_string()
                 .contains("plumb:unreached:vent")
+        );
+
+        // The vent stack named among the ids is the run's source, not a
+        // point refused as "not a vent point".
+        let stack = s
+            .document
+            .read()
+            .home()
+            .furniture
+            .iter()
+            .find(|f| f.catalog == "vent-pipe")
+            .map(|f| f.id.to_string())
+            .unwrap();
+        plumbing(&format!(
+            r#"{{"action":"route","kind":"vent","ids":["{stack}","{}"]}}"#,
+            traps[0]
+        ))
+        .unwrap();
+        plumbing(&format!(
+            r#"{{"action":"route","kind":"vent","ids":["{stack}"]}}"#
+        ))
+        .unwrap();
+        // A point the run cannot take says what it takes and what is here.
+        let refused = plumbing(r#"{"action":"route","kind":"vent","ids":["f999999"]}"#)
+            .unwrap_err()
+            .to_string();
+        assert!(
+            refused.contains("vent-pipe")
+                && refused.contains(&stack)
+                && refused.contains(&traps[0]),
+            "{refused}"
         );
 
         // Hot water has no heater: asked where it comes from.
