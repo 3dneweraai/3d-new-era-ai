@@ -645,6 +645,15 @@ pub(crate) fn issues(home: &Home, scope: newera_core::Storeys) -> Value {
                     ),
                 ]),
             ),
+            Issue::FacesAway { piece, from, angle } => push(
+                "faces_away",
+                obj([
+                    ("key", json!(key)),
+                    ("piece", issue_ref(home, piece.into())),
+                    ("from", issue_ref(home, from.into())),
+                    ("fix", json!({"angle": num(angle)})),
+                ]),
+            ),
             Issue::InWall(f, w) => push(
                 "in_wall",
                 obj([
@@ -659,6 +668,21 @@ pub(crate) fn issues(home: &Home, scope: newera_core::Storeys) -> Value {
                     ("key", json!(key)),
                     ("door", issue_ref(home, door.into())),
                     ("by", issue_ref(home, by.into())),
+                ]),
+            ),
+            Issue::BlocksPassage { by, walls, width } => push(
+                "blocks_passage",
+                obj([
+                    ("key", json!(key)),
+                    ("by", issue_ref(home, by.into())),
+                    (
+                        "walls",
+                        json!([
+                            issue_ref(home, walls[0].into()),
+                            issue_ref(home, walls[1].into())
+                        ]),
+                    ),
+                    ("width", num(width)),
                 ]),
             ),
             Issue::BlocksWindow { window, by, extent } => push(

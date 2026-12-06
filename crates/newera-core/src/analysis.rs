@@ -95,10 +95,29 @@ pub enum Issue {
         /// The angle that puts its back on that wall instead.
         angle: f64,
     },
+    /// A seat at a table or a desk with its back to it: a dining chair
+    /// turned to the room, an office chair facing away from the desk. It
+    /// sits where it should and nothing overlaps, so no other check sees it.
+    FacesAway {
+        piece: FurnitureId,
+        /// The table or desk it stands at.
+        from: FurnitureId,
+        /// The angle that turns it to face that table.
+        angle: f64,
+    },
     /// A piece that is not a door or window goes through a wall.
     InWall(FurnitureId, WallId),
     /// A piece blocks a door leaf or the approach to a door/passage.
     BlocksDoor { door: FurnitureId, by: FurnitureId },
+    /// A piece stands in an opening with no door: the gap between the ends of
+    /// two walls on one line, or the room each side needs to reach it.
+    BlocksPassage {
+        by: FurnitureId,
+        /// The walls the gap is between.
+        walls: [WallId; 2],
+        /// How wide the gap is, cm.
+        width: f64,
+    },
     /// A tall or elevated solid masks a window. Extent is width and height
     /// of the obstruction in the window's local frame, in centimeters.
     BlocksWindow {
@@ -188,8 +207,12 @@ impl Issue {
             Self::Overlap { a, b, .. } => vec![(*a).into(), (*b).into()],
             Self::Blocked { piece, against, .. } => vec![(*piece).into(), *against],
             Self::Backwards { piece, wall, .. } => vec![(*piece).into(), (*wall).into()],
+            Self::FacesAway { piece, from, .. } => vec![(*piece).into(), (*from).into()],
             Self::InWall(f, w) => vec![(*f).into(), (*w).into()],
             Self::BlocksDoor { door, by } => vec![(*door).into(), (*by).into()],
+            Self::BlocksPassage { by, walls, .. } => {
+                vec![(*by).into(), walls[0].into(), walls[1].into()]
+            }
             Self::BlocksWindow { window, by, .. } => vec![(*window).into(), (*by).into()],
             Self::OutsideRooms(f) | Self::LooseOpening(f) | Self::UnratedLight(f) => {
                 vec![(*f).into()]
@@ -221,8 +244,10 @@ impl Issue {
             Self::Overlap { .. } => "overlap",
             Self::Blocked { .. } => "blocked",
             Self::Backwards { .. } => "backwards",
+            Self::FacesAway { .. } => "faces_away",
             Self::InWall(..) => "in_wall",
             Self::BlocksDoor { .. } => "blocks_door",
+            Self::BlocksPassage { .. } => "blocks_passage",
             Self::BlocksWindow { .. } => "blocks_window",
             Self::OutsideRooms(_) => "outside_rooms",
             Self::Loose { .. } => "loose",
@@ -264,9 +289,11 @@ impl Issue {
     /// Whether an accepted key names a layout finding (and not an
     /// ergonomics one, which shares the project's list of acceptances).
     pub fn is_layout_key(key: &str) -> bool {
-        const FAMILIES: [&str; 16] = [
+        const FAMILIES: [&str; 18] = [
             "opens_into",
             "backwards",
+            "faces_away",
+            "blocks_passage",
             "loose",
             "unrated_light",
             "above_ceiling",
@@ -705,12 +732,54 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
 
     issues.extend(fronts_opening_into(home, &wanted));
 
-    // A sofa, a bed, a toilet turned to face the wall its back belongs on.
+    // A chair at a table, or at a desk, with its back to it.
+    let mut at_table: Vec<FurnitureId> = Vec::new();
+    for (i, seat) in pieces.iter().enumerate() {
+        if !SEATS_AT_TABLES.contains(&seat.catalog.as_str()) {
+            continue;
+        }
+        let center = seat.position;
+        let reach = seat.width.min(seat.depth) / 2.0 + SEAT_REACH;
+        let mut nearest: Option<(f64, FurnitureId, Point2)> = None;
+        for (j, table) in pieces.iter().enumerate() {
+            if i == j || levels[j] != levels[i] || !serves_seats(&table.catalog) {
+                continue;
+            }
+            let (lo, hi) = crate::measure::plan_bounds(table);
+            let near = Point2::new(center.x.clamp(lo.x, hi.x), center.y.clamp(lo.y, hi.y));
+            let gap = center.distance(near);
+            if gap <= reach && nearest.as_ref().is_none_or(|(g, ..)| gap < *g) {
+                nearest = Some((gap, table.id, near));
+            }
+        }
+        let Some((gap, table, near)) = nearest else {
+            continue;
+        };
+        at_table.push(seat.id);
+        // Pushed in under the table, its center is over it: nothing to say.
+        if gap < 1.0 {
+            continue;
+        }
+        let to = Point2::new((near.x - center.x) / gap, (near.y - center.y) / gap);
+        let front = crate::front::front_vector(seat.angle);
+        if front.x * to.x + front.y * to.y < FACES_AWAY_COS {
+            issues.push(Issue::FacesAway {
+                piece: seat.id,
+                from: table,
+                angle: crate::front::angle_facing(to),
+            });
+        }
+    }
+
+    // A sofa, a bed, a toilet turned to face the wall its back belongs on,
+    // and a chair or an armchair at no table with its seat to a wall.
     // Nothing overlaps and nothing is in a wall, so no other check sees it;
     // cabinets that open at the front are `Blocked` above instead.
     let mut walls_only: Vec<(Option<LevelId>, Vec<crate::measure::Obstacle>)> = Vec::new();
     for (i, piece) in pieces.iter().enumerate() {
-        if crate::front::of(&piece.catalog).stance != crate::front::Stance::Wall
+        let stance = crate::front::of(&piece.catalog).stance;
+        let loose_seat = SEATS.contains(&piece.catalog.as_str()) && !at_table.contains(&piece.id);
+        if (stance != crate::front::Stance::Wall && !loose_seat)
             || opens_at_the_front(piece)
             || piece.is_opening()
         {
@@ -872,6 +941,28 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
                 piece: piece.id,
                 why: why.to_string(),
             });
+        }
+    }
+
+    // Furniture in an opening with no door, or in the way to it.
+    for gap in wall_gaps(home, &wanted) {
+        for (i, piece) in pieces.iter().enumerate() {
+            if levels[i] != gap.level
+                || piece.is_opening()
+                || piece.discipline.is_some()
+                || piece.height <= FLAT
+                || piece.height_range().0 >= PASSAGE_HEAD
+            {
+                continue;
+            }
+            let footprint = polygon(&piece.plan_shape());
+            if footprint.intersection(&gap.zone).unsigned_area() > MIN_OVERLAP {
+                issues.push(Issue::BlocksPassage {
+                    by: piece.id,
+                    walls: gap.walls,
+                    width: (gap.width * 10.0).round() / 10.0,
+                });
+            }
         }
     }
 
@@ -1444,6 +1535,136 @@ const OPENING_ROOM: f64 = 5.0;
 const BACKWARDS_REACH: f64 = 30.0;
 /// How much freer its back must be than its front to say which was meant, cm.
 const BACKWARDS_MARGIN: f64 = 20.0;
+/// Seats that belong at a table or a desk.
+const SEATS_AT_TABLES: [&str; 2] = ["chair", "office-chair"];
+/// Seats with a front: at no table, one with its seat to a wall is turned
+/// around like a sofa would be.
+const SEATS: [&str; 5] = ["chair", "office-chair", "armchair", "win", "ares"];
+/// How far past its own edge a seat reaches for the table it is at, cm: a
+/// chair pulled out to sit down is about this far from the table's edge.
+const SEAT_REACH: f64 = 40.0;
+/// A seat whose front is turned more than about 105° from its table faces
+/// away from it; one turned sideways to it is a choice, not a slip.
+const FACES_AWAY_COS: f64 = -0.25;
+
+/// The narrowest gap between two walls on one line that is an opening to
+/// walk through, cm; and the widest that is still one opening, not two
+/// walls that happen to line up across a room.
+const PASSAGE_WIDTH: (f64, f64) = (60.0, 250.0);
+/// Room on each side of a doorless opening to reach it, cm: the same as a
+/// door's approach.
+const PASSAGE_APPROACH: f64 = 60.0;
+/// What starts this high is over the heads of whoever walks through, cm.
+const PASSAGE_HEAD: f64 = 200.0;
+
+/// An opening with no door, and the room around it that must stay free.
+struct WallGap {
+    walls: [WallId; 2],
+    level: Option<LevelId>,
+    width: f64,
+    zone: Polygon<f64>,
+}
+
+/// The openings with no door: two straight walls on one line whose ends face
+/// each other across 60 to 250 cm, ends that no other wall meets (a corner
+/// or a tee is not an opening), with no door or window drawn in the gap.
+fn wall_gaps(home: &Home, wanted: &dyn Fn(Option<LevelId>) -> bool) -> Vec<WallGap> {
+    let walls: Vec<&crate::Wall> = home
+        .walls
+        .iter()
+        .filter(|w| wanted(w.level) && !w.is_arc() && w.start.distance(w.end) > 1.0)
+        .collect();
+    let level = |w: &crate::Wall| home.resolve_level(w.level);
+    let unit = |a: Point2, b: Point2| {
+        let d = a.distance(b);
+        Point2::new((b.x - a.x) / d, (b.y - a.y) / d)
+    };
+    // An end no other wall comes near: where a wall just stops.
+    let free = |w: &crate::Wall, end: Point2| {
+        walls.iter().all(|&o| {
+            std::ptr::eq(o, w)
+                || level(o) != level(w)
+                || end.distance_to_segment(o.start, o.end) > (o.thickness + w.thickness) / 2.0 + 1.0
+        })
+    };
+    let openings: Vec<(Option<LevelId>, Polygon<f64>)> = home
+        .furniture
+        .iter()
+        .flat_map(|top| {
+            top.visible_leaves()
+                .into_iter()
+                .filter(|f| f.is_opening())
+                .map(|f| (home.resolve_level(top.level), polygon(&f.plan_shape())))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    let mut out = Vec::new();
+    for (i, a) in walls.iter().copied().enumerate() {
+        let da = unit(a.start, a.end);
+        for b in walls[i + 1..].iter().copied() {
+            if level(a) != level(b) {
+                continue;
+            }
+            let db = unit(b.start, b.end);
+            // Parallel, within about 5°.
+            if (da.x * db.y - da.y * db.x).abs() > 0.09 {
+                continue;
+            }
+            for (pa, qa) in [(a.start, a.end), (a.end, a.start)] {
+                for (pb, qb) in [(b.start, b.end), (b.end, b.start)] {
+                    let width = pa.distance(pb);
+                    if !(PASSAGE_WIDTH.0..=PASSAGE_WIDTH.1).contains(&width) {
+                        continue;
+                    }
+                    // On one line: across the gap, the ends are offset by
+                    // less than half a wall.
+                    let along = ((pb.x - pa.x) * da.x + (pb.y - pa.y) * da.y).abs();
+                    let offset = (width * width - along * along).max(0.0).sqrt();
+                    if offset > a.thickness.max(b.thickness) / 2.0 {
+                        continue;
+                    }
+                    // Each wall goes away from the gap, not along it.
+                    if qa.distance(pb) < width || qb.distance(pa) < width {
+                        continue;
+                    }
+                    if !free(a, pa) || !free(b, pb) {
+                        continue;
+                    }
+                    let dir = unit(pa, pb);
+                    let normal = Point2::new(-dir.y, dir.x);
+                    let core = a.thickness.max(b.thickness) / 2.0;
+                    let band = |h: f64| {
+                        polygon(&[
+                            Point2::new(pa.x + normal.x * h, pa.y + normal.y * h),
+                            Point2::new(pb.x + normal.x * h, pb.y + normal.y * h),
+                            Point2::new(pb.x - normal.x * h, pb.y - normal.y * h),
+                            Point2::new(pa.x - normal.x * h, pa.y - normal.y * h),
+                        ])
+                    };
+                    // A door or a window drawn in the gap makes it one.
+                    let span = band(core);
+                    if openings.iter().any(|(l, o)| {
+                        *l == level(a) && o.intersection(&span).unsigned_area() > MIN_OVERLAP
+                    }) {
+                        continue;
+                    }
+                    out.push(WallGap {
+                        walls: [a.id, b.id],
+                        level: level(a),
+                        width,
+                        zone: band(core + PASSAGE_APPROACH),
+                    });
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Whether chairs are drawn up to this piece: a dining table or a desk.
+fn serves_seats(catalog: &str) -> bool {
+    catalog.starts_with("dining-table") || catalog == "desk"
+}
 
 /// Whether this piece is opened from the front — a cabinet, a fridge, a
 /// wardrobe, an oven — so that a solid against its face makes it useless.
@@ -2230,6 +2451,66 @@ mod tests {
         );
     }
 
+    /// A chair at a table with its back to it faces away, and the fix turns
+    /// it to the table; one facing the table, or pushed in under it, is
+    /// right. A chair or an armchair at no table, with its seat to a wall,
+    /// is backwards like a sofa would be.
+    #[test]
+    fn a_seat_turned_away_from_its_table_or_to_a_wall_is_named() {
+        let mut home = room_home();
+        let t = home.walls[0].thickness / 2.0;
+        let mut table = piece(100, (250.0, 200.0), (120.0, 80.0, 75.0));
+        table.catalog = "dining-table-4".into();
+        let chair = |id, y: f64, angle| {
+            let mut c = piece(id, (250.0, y), (45.0, 45.0, 90.0));
+            c.catalog = "chair".into();
+            c.angle = angle;
+            c
+        };
+        // Above the table, seat down the plan to it: right.
+        let facing = chair(101, 135.0, 0.0);
+        // Below the table, seat down the plan too: its back to the table.
+        let away = chair(102, 265.0, 0.0);
+        // Pushed in, its center over the table's edge: right whatever it says.
+        let mut pushed = chair(103, 200.0, 0.0);
+        pushed.position = Point2::new(300.0, 200.0);
+        // An armchair by the top wall with its seat to it, at no table.
+        let mut armchair = piece(104, (80.0, t + 40.0), (80.0, 80.0, 85.0));
+        armchair.catalog = "armchair".into();
+        armchair.angle = 180.0;
+        home.furniture
+            .extend([table, facing, away, pushed, armchair]);
+
+        let issues = check_layout(&home);
+        let away: Vec<(FurnitureId, FurnitureId, f64)> = issues
+            .iter()
+            .filter_map(|i| match i {
+                Issue::FacesAway { piece, from, angle } => Some((*piece, *from, *angle)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            away,
+            vec![(FurnitureId(102), FurnitureId(100), 180.0)],
+            "{issues:?}"
+        );
+        let backwards: Vec<FurnitureId> = issues
+            .iter()
+            .filter_map(|i| match i {
+                Issue::Backwards { piece, .. } => Some(*piece),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(backwards, vec![FurnitureId(104)], "{issues:?}");
+        let key = issues
+            .iter()
+            .find(|i| matches!(i, Issue::FacesAway { .. }))
+            .unwrap()
+            .key();
+        assert_eq!(key, "faces_away:f100+f102");
+        assert!(Issue::is_layout_key(&key));
+    }
+
     #[test]
     fn a_curb_lower_than_the_piece_is_not_a_wall_it_faces() {
         let mut home = room_home();
@@ -2546,6 +2827,69 @@ mod tests {
         // Lowered 40 cm, it comes down into the opening.
         roof.elevation = 210.0;
         assert!(window_obstruction(&window, &roof).is_some());
+    }
+
+    /// A gap between two walls on one line is an opening with no door: a
+    /// piece in it, or in the 60 cm each side needs, blocks it. One beside
+    /// it does not, and a door drawn in the gap makes it a door instead.
+    #[test]
+    fn a_piece_in_an_opening_with_no_door_blocks_it() {
+        let wall = |id: u64, a: f64, b: f64| {
+            Wall::new(WallId(id), Point2::new(a, 0.0), Point2::new(b, 0.0))
+        };
+        let mut home = Home::default();
+        home.walls = vec![wall(1, 0.0, 200.0), wall(2, 300.0, 500.0)];
+        // In front of the gap (x 200..300), 40 cm into the room.
+        let blocker = piece(10, (250.0, 40.0), (60.0, 40.0, 90.0));
+        // Against the wall beside it.
+        let beside = piece(11, (100.0, 30.0), (60.0, 40.0, 90.0));
+        // A pendant over the gap is over the heads of whoever walks through.
+        let mut pendant = piece(12, (250.0, 0.0), (30.0, 30.0, 20.0));
+        pendant.elevation = 210.0;
+        home.furniture = vec![blocker, beside, pendant];
+        let blocking: Vec<Issue> = check_layout(&home)
+            .into_iter()
+            .filter(|i| matches!(i, Issue::BlocksPassage { .. }))
+            .collect();
+        assert_eq!(
+            blocking,
+            vec![Issue::BlocksPassage {
+                by: FurnitureId(10),
+                walls: [WallId(1), WallId(2)],
+                width: 100.0,
+            }]
+        );
+        assert_eq!(blocking[0].key(), "blocks_passage:f10+w1+w2");
+        assert!(Issue::is_layout_key(&blocking[0].key()));
+
+        // A door in the gap: the door's own check speaks, not this one.
+        let mut door = piece(13, (250.0, 0.0), (90.0, 15.0, 210.0));
+        door.opening = Some(Opening::default());
+        home.furniture.push(door);
+        assert!(
+            !check_layout(&home)
+                .iter()
+                .any(|i| matches!(i, Issue::BlocksPassage { .. })),
+            "{:?}",
+            check_layout(&home)
+        );
+
+        // Two walls meeting at a corner leave no opening.
+        let mut corner = Home::default();
+        corner.walls = vec![
+            wall(1, 0.0, 200.0),
+            Wall::new(
+                WallId(2),
+                Point2::new(200.0, 0.0),
+                Point2::new(200.0, 300.0),
+            ),
+        ];
+        corner.furniture = vec![piece(10, (250.0, 40.0), (60.0, 40.0, 90.0))];
+        assert!(
+            !check_layout(&corner)
+                .iter()
+                .any(|i| matches!(i, Issue::BlocksPassage { .. }))
+        );
     }
 
     #[test]

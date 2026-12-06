@@ -37,7 +37,7 @@ pub use session::{Budget, Config, Event, Finish, Report, Session};
 
 /// Which system prompt a session ran with, so results measured with one are
 /// never mixed with another's. Change it whenever `ROLE` changes.
-pub const PROMPT_VERSION: &str = "2026-12-06";
+pub const PROMPT_VERSION: &str = "2026-12-06.2";
 
 /// The models the agent knows how to use. Each one needs a price in
 /// `prices.json`: `every_model_the_agent_uses_has_a_price` fails otherwise.
@@ -57,8 +57,8 @@ missing, decide by what is usual and state the assumption at the end.
 - Group what you can into one call (several walls, several pieces): every step costs. A \
 whole house is better drawn in a few calls (walls, then rooms, then pieces) than in one huge one.
 - Before finishing, run layout and treat these findings as errors to fix: overlap of kind \
-collision, blocked, opens_into, blocks_door, blocks_window, in_wall, backwards and \
-outside_rooms. `rules` with topic=layout says how to fix each one (the hinge on the other \
+collision, blocked, opens_into, blocks_door, blocks_passage, blocks_window, in_wall, \
+backwards, faces_away and outside_rooms. `rules` with topic=layout says how to fix each one (the hinge on the other \
 side, a filler at the corner, more room in front, a piece turned around). Run layout again \
 after fixing, until none of these is left.
 - When the request is about them, also run ergonomics, lighting or cut_list and fix what they \

@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `layout` names a chair or an office chair with its back to the dining table or desk it is
+  at (`faces_away`), with the angle that turns it to the table. Before, a chair turned to the
+  room sat where it should, overlapped nothing and raised nothing. A chair or an armchair at
+  no table with its seat to a wall is now called `backwards`, like a sofa.
+- `layout` names a piece standing in an opening with no door (`blocks_passage`). Such an
+  opening is a gap of 60 to 250 cm between the ends of two walls on one line, with no door or
+  window drawn in it. The check covers the gap and the 60 cm each side needs to reach it.
+  Before, only openings drawn as a door or a passage piece were checked.
+
 ## [3.7.1] - 2026-12-06
 
 ### Fixed

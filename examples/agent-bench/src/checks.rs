@@ -8,8 +8,10 @@ use serde_json::{Value, json};
 /// The `layout` finding kinds that are real errors: something collides,
 /// blocks, or sits in the wrong place. The others (`loose`, `turned`,
 /// `unclear_front`…) are warnings and fail nothing.
-const LAYOUT_ERRORS: [&str; 7] = [
+const LAYOUT_ERRORS: [&str; 9] = [
     "blocked",
+    "faces_away",
+    "blocks_passage",
     "blocks_door",
     "blocks_window",
     "in_wall",
