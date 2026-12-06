@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The hosted service's image builds again. The agent benchmark joined the workspace in 3.7.0,
+  and the image's build did not copy it, so cargo could not read the workspace and the 3.7.0
+  deploy stopped before publishing.
+
 ## [3.7.0] - 2026-12-06
 
 The AI assistant comes into the editor. Before it did, a benchmark of 15 design tasks measured
