@@ -7,9 +7,13 @@
 -- the reservation is released (`refund`, the same amount back) and the real
 -- cost is debited (`settle`, negative). Open reservations are the reserves
 -- with no refund for the same `ref`.
+--
+-- A closed account's rows outlive it, without the account: the month's
+-- spending they hold still counts against the caps, and the reconciliation
+-- still finds every debit.
 create table credit_ledger (
     id          bigserial primary key,
-    account_id  text not null references accounts (id) on delete cascade,
+    account_id  text references accounts (id) on delete set null,
     delta_micro bigint not null,
     kind        text not null check (kind in ('purchase', 'reserve', 'settle', 'refund', 'grant', 'adjust')),
     ref         text,
@@ -23,11 +27,14 @@ create unique index credit_ledger_one_purchase on credit_ledger (ref) where kind
 -- A reservation is released once: a call closing and the sweep of stale
 -- reservations racing for the same one cannot both give it back.
 create unique index credit_ledger_one_refund on credit_ledger (ref) where kind = 'refund';
+-- And settled once: a settlement tried again after a commit whose answer was
+-- lost debits nothing more.
+create unique index credit_ledger_one_settle on credit_ledger (ref) where kind = 'settle';
 
 -- Every call that went through, with what the provider said it used.
 create table ai_calls (
     id              text primary key,
-    account_id      text not null references accounts (id) on delete cascade,
+    account_id      text references accounts (id) on delete set null,
     model           text not null,
     input_tokens    integer not null,
     cache_read      integer not null,

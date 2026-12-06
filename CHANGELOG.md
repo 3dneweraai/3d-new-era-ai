@@ -30,10 +30,14 @@ All notable changes to this project are documented here. The format follows
   (`AI_HOSTED_ENABLED`). `/ai/v1/messages` takes the Messages API format. Before each call it
   reserves the worst-case cost from the account's balance and checks the daily and monthly caps
   for all accounts. After the call it debits the real cost from an insert-only ledger kept in
-  micro-dollars. Models without a price in the dated price table are refused. A daily job
-  compares Anthropic's Usage and Cost report with the ledger and raises an alarm when they
-  disagree. Credit packages go into the ledger through an interface; no payment provider is
-  connected yet.
+  micro-dollars. The debit is capped at the reservation, so a call that costs more than its
+  worst case is charged only the reservation and the difference shows in the reconciliation.
+  Models without a price in the dated price table are refused, and so are images and
+  documents the provider would fetch by URL or file id. With hosted credits on and
+  `ANTHROPIC_ADMIN_KEY` set, a daily job compares Anthropic's cost analytics with the ledger
+  for each of the last three days (UTC). It raises an alarm when the provider's cost is more
+  than 5% above the debits, or when the month's margin falls below `AI_MIN_MARGIN`. Credit
+  packages go into the ledger through an interface; no payment provider is connected yet.
 
 ### Fixed
 

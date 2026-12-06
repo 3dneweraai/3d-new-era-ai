@@ -139,7 +139,7 @@ impl Ai {
                 .transpose()?
                 .unwrap_or(defaults.calls_per_minute),
             min_margin: var("AI_MIN_MARGIN")
-                .map(|v| v.trim().parse().context("AI_MIN_MARGIN"))
+                .map(|v| share(&v).context("AI_MIN_MARGIN"))
                 .transpose()?
                 .unwrap_or(defaults.min_margin),
             alert_email: var("AI_ALERT_EMAIL"),
@@ -151,6 +151,17 @@ impl Ai {
         }
         Ok(ai)
     }
+}
+
+/// A share between 0 and 1, such as a margin. `NaN` would parse and then
+/// compare false with everything, silencing the alarm it sets.
+fn share(text: &str) -> anyhow::Result<f64> {
+    let value: f64 = text.trim().parse()?;
+    anyhow::ensure!(
+        value.is_finite() && (0.0..=1.0).contains(&value),
+        "{value} is not a share between 0 and 1"
+    );
+    Ok(value)
 }
 
 #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
@@ -274,5 +285,21 @@ impl Config {
     /// for local testing.
     pub fn secure_cookies(&self) -> bool {
         self.public_url.starts_with("https://")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::share;
+
+    /// A margin that is not a share between 0 and 1 is refused at start, not
+    /// left to silence the alarm it sets.
+    #[test]
+    fn a_margin_is_a_share() {
+        assert!((share("0.4").unwrap() - 0.4).abs() < 1e-12);
+        assert!((share(" 0 ").unwrap()).abs() < 1e-12);
+        for bad in ["NaN", "inf", "-0.1", "1.5", "x"] {
+            assert!(share(bad).is_err(), "{bad}");
+        }
     }
 }

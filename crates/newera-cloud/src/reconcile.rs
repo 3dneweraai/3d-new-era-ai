@@ -89,9 +89,12 @@ pub async fn ledger(db: &PgPool, from: &str, to: &str) -> sqlx::Result<(u64, u64
     let (debited, revenue): (i64, i64) = sqlx::query_as(
         "select
            coalesce((select -sum(delta_micro) from credit_ledger
-                     where kind = 'settle' and created_at >= $1::date and created_at < $2::date), 0)::bigint,
+                     where kind = 'settle'
+                       and created_at >= ($1::date)::timestamp at time zone 'UTC'
+                       and created_at < ($2::date)::timestamp at time zone 'UTC'), 0)::bigint,
            coalesce((select sum(gross_micro - fee_micro) from ai_payments
-                     where created_at >= $1::date and created_at < $2::date), 0)::bigint",
+                     where created_at >= ($1::date)::timestamp at time zone 'UTC'
+                       and created_at < ($2::date)::timestamp at time zone 'UTC'), 0)::bigint",
     )
     .bind(from)
     .bind(to)
@@ -104,7 +107,8 @@ pub async fn ledger(db: &PgPool, from: &str, to: &str) -> sqlx::Result<(u64, u64
 }
 
 /// Adds up the `amount` (US cents, as decimal text) of the cost report's
-/// rows, in micro-dollars.
+/// rows, in micro-dollars. The analytics endpoint nests it in each row's
+/// `cost`; the older cost report had it on the row.
 pub fn cost_from_report(report: &Value) -> u64 {
     let cents: f64 = report
         .get("data")
@@ -112,7 +116,10 @@ pub fn cost_from_report(report: &Value) -> u64 {
         .into_iter()
         .flatten()
         .filter_map(|row| {
-            let amount = row.get("amount")?;
+            let amount = row
+                .get("cost")
+                .and_then(|c| c.get("amount"))
+                .or_else(|| row.get("amount"))?;
             amount
                 .as_str()
                 .and_then(|s| s.parse::<f64>().ok())
@@ -183,56 +190,72 @@ pub async fn provider_cost(app: &AppState, from: &str, to: &str) -> anyhow::Resu
     }
 }
 
-/// Reconciles yesterday (and the month up to yesterday), and raises the alarm
-/// when there is one.
+/// How many past days each run checks again. The provider's figures can
+/// take up to 24 hours to land and are revised after; a run that failed
+/// leaves its day to the next ones.
+pub const DAYS_CHECKED: i32 = 3;
+
+/// Reconciles each of the last [`DAYS_CHECKED`] days (UTC) and the month up to
+/// yesterday, and raises the alarm when there is one. A day whose figures
+/// arrived late, or whose run failed, is checked again on the days after.
 pub async fn run_daily(app: &AppState) -> anyhow::Result<Vec<Alert>> {
-    let (yesterday, today, month_start): (String, String, String) = sqlx::query_as(
-        "select (current_date - 1)::text, current_date::text, date_trunc('month', current_date - 1)::date::text",
+    let (today, month_start): (String, String) = sqlx::query_as(
+        "select (now() at time zone 'UTC')::date::text,
+                date_trunc('month', (now() at time zone 'UTC')::date - 1)::date::text",
     )
     .fetch_one(&app.db)
     .await?;
-    let (debited, revenue_net) = ledger(&app.db, &yesterday, &today).await?;
-    let day = Numbers {
-        provider_cost: provider_cost(app, &yesterday, &today).await?,
-        debited,
-        revenue_net,
-    };
     let (m_debited, m_revenue) = ledger(&app.db, &month_start, &today).await?;
     let month = Numbers {
         provider_cost: provider_cost(app, &month_start, &today).await?,
         debited: m_debited,
         revenue_net: m_revenue,
     };
-    let alerts = check(day, month, app.config.ai.min_margin);
-    for alert in &alerts {
-        tracing::error!("reconciliation {yesterday}: {}", alert.describe());
+    let mut alerts = Vec::new();
+    let mut said = Vec::new();
+    for back in (1..=DAYS_CHECKED).rev() {
+        let (from, to): (String, String) = sqlx::query_as(
+            "select ((now() at time zone 'UTC')::date - $1)::text,
+                    ((now() at time zone 'UTC')::date - $1 + 1)::text",
+        )
+        .bind(back)
+        .fetch_one(&app.db)
+        .await?;
+        let (debited, revenue_net) = ledger(&app.db, &from, &to).await?;
+        let day = Numbers {
+            provider_cost: provider_cost(app, &from, &to).await?,
+            debited,
+            revenue_net,
+        };
+        tracing::info!(
+            "reconciliation {from}: cost US$ {:.4}, debits US$ {:.4}, net revenue US$ {:.4}",
+            usd(day.provider_cost),
+            usd(day.debited),
+            usd(day.revenue_net)
+        );
+        // The month's margin is said once, with the most recent day.
+        let month_now = if back == 1 { month } else { Numbers::default() };
+        for alert in check(day, month_now, app.config.ai.min_margin) {
+            tracing::error!("reconciliation {from}: {}", alert.describe());
+            said.push(format!("{from}: {}", alert.describe()));
+            alerts.push(alert);
+        }
     }
-    if !alerts.is_empty()
+    if !said.is_empty()
         && let Some(to) = &app.config.ai.alert_email
     {
-        let text = alerts
-            .iter()
-            .map(Alert::describe)
-            .collect::<Vec<_>>()
-            .join("\n");
         if let Err(err) = crate::mail::send_text(
             &app.http,
             &app.config.mail,
             to,
-            &format!("3D New Era: reconciliation alarm for {yesterday}"),
-            &text,
+            &format!("3D New Era: reconciliation alarm up to {today}"),
+            &said.join("\n"),
         )
         .await
         {
             tracing::error!("reconciliation: the alarm email did not go out: {err}");
         }
     }
-    tracing::info!(
-        "reconciliation {yesterday}: cost US$ {:.4}, debits US$ {:.4}, net revenue US$ {:.4}",
-        usd(day.provider_cost),
-        usd(day.debited),
-        usd(day.revenue_net)
-    );
     Ok(alerts)
 }
 
@@ -280,6 +303,16 @@ mod tests {
     fn the_cost_report_adds_up_in_cents() {
         let report = serde_json::json!({
             "data": [{"amount": "123.45"}, {"amount": "0.55"}, {"other": 1}],
+            "has_more": false
+        });
+        assert_eq!(cost_from_report(&report), 1_240_000);
+    }
+
+    /// The analytics endpoint nests the amount in each row's `cost`.
+    #[test]
+    fn the_analytics_report_nests_the_amount() {
+        let report = serde_json::json!({
+            "data": [{"cost": {"amount": "123.45", "list_amount": "130.00"}}, {"cost": {"amount": "0.55"}}],
             "has_more": false
         });
         assert_eq!(cost_from_report(&report), 1_240_000);

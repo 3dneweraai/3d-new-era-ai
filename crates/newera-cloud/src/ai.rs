@@ -50,8 +50,17 @@ const ALLOWED: [&str; 11] = [
 ];
 
 /// A reservation open for longer than this belongs to a call that died half
-/// way (the service restarted): it goes back to the account.
+/// way (the service restarted): it goes back to the account. Longer than a
+/// call can live: the provider's 10 minutes, plus the settlement's retries.
 const STALE_MINUTES: i32 = 15;
+
+/// The lock that puts reservations, settlements and the sweep of stale
+/// reservations in one line: whoever holds it sees the books as they are.
+const BOOKS_LOCK: i64 = 7_006_007;
+
+/// When a settlement fails (the database away for a moment), it is tried
+/// again after these many seconds, all within [`STALE_MINUTES`].
+const SETTLE_RETRIES: [u64; 6] = [5, 15, 30, 60, 120, 240];
 
 /// A refusal, in the Messages API's error format.
 fn refuse(status: StatusCode, kind: &str, message: &str) -> Response {
@@ -94,8 +103,12 @@ pub async fn balance(db: &PgPool, account_id: &str) -> sqlx::Result<i64> {
     .await
 }
 
-/// Gives back the reservations that have been open for too long.
+/// Gives back the reservations that have been open for too long. It holds
+/// the books' lock, so a settlement sees either the reservation still open or
+/// already given back, never both (see [`settle`]).
 pub async fn release_stale(db: &PgPool) -> sqlx::Result<u64> {
+    let mut tx = db.begin().await?;
+    lock_books(&mut tx).await?;
     let done = sqlx::query(
         "insert into credit_ledger (account_id, delta_micro, kind, ref)
          select r.account_id, -r.delta_micro, 'refund', r.ref from credit_ledger r
@@ -105,9 +118,23 @@ pub async fn release_stale(db: &PgPool) -> sqlx::Result<u64> {
          on conflict (ref) where kind = 'refund' do nothing",
     )
     .bind(STALE_MINUTES)
-    .execute(db)
+    .execute(&mut *tx)
     .await?;
+    tx.commit().await?;
     Ok(done.rows_affected())
+}
+
+/// Takes the books' lock for the transaction, waiting 10 seconds at most: a
+/// call never waits long enough in line for its reservation to look stale.
+async fn lock_books(tx: &mut sqlx::PgConnection) -> sqlx::Result<()> {
+    sqlx::query("set local lock_timeout = '10s'")
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("select pg_advisory_xact_lock($1)")
+        .bind(BOOKS_LOCK)
+        .execute(&mut *tx)
+        .await?;
+    Ok(())
 }
 
 /// What the provider cost in a period (the `settle` debits) plus the worst
@@ -151,9 +178,7 @@ pub async fn reserve(
     caps: Caps,
 ) -> sqlx::Result<Result<(), Refusal>> {
     let mut tx = db.begin().await?;
-    sqlx::query("select pg_advisory_xact_lock(7006007)")
-        .execute(&mut *tx)
-        .await?;
+    lock_books(&mut tx).await?;
     let worst = micro(worst_micro);
     let balance: i64 = sqlx::query_scalar(
         "select coalesce(sum(delta_micro), 0)::bigint from credit_ledger where account_id = $1",
@@ -170,8 +195,11 @@ pub async fn reserve(
     if committed(&mut tx, Period::Month).await? + worst > micro(caps.monthly_micro) {
         return Ok(Err(Refusal::MonthlyCap));
     }
+    // Stamped when it is written, not when the transaction began: the time
+    // spent waiting for the lock does not age the reservation.
     sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'reserve', $3)",
+        "insert into credit_ledger (account_id, delta_micro, kind, ref, created_at)
+         values ($1, $2, 'reserve', $3, clock_timestamp())",
     )
     .bind(account_id)
     .bind(-worst)
@@ -211,9 +239,15 @@ pub struct Used {
 }
 
 /// Closes the call: gives the reservation back, debits the real cost and
-/// records the call, in one transaction. The debit never goes past the
-/// reservation, so the balance never turns negative (I1); a real cost above
-/// it is an alarm.
+/// records the call, in one transaction under the books' lock. The debit
+/// never goes past the reservation, so the balance never turns negative
+/// (I1); a real cost above it is an alarm.
+///
+/// If the sweep already gave the reservation back (the call outlived
+/// [`STALE_MINUTES`]), those credits may have been spent since: the debit then
+/// takes no more than the balance holds, and the rest is left for the
+/// reconciliation to flag. Settling twice (a retry after a commit whose
+/// answer was lost) changes nothing the second time.
 pub async fn settle(
     db: &PgPool,
     account_id: &str,
@@ -229,12 +263,19 @@ pub async fn settle(
             "ai: the call cost more than its reservation; debit capped at the reservation"
         );
     }
-    let charged = used.cost_micro.min(worst_micro);
+    let mut charged = used.cost_micro.min(worst_micro);
     let mut tx = db.begin().await?;
-    // The sweep of stale reservations may already have given this one back,
-    // for a call that took long: then it is not given twice, and the debit
-    // still goes in.
-    sqlx::query(
+    lock_books(&mut tx).await?;
+    let settled: bool = sqlx::query_scalar(
+        "select exists (select 1 from credit_ledger where kind = 'settle' and ref = $1)",
+    )
+    .bind(call)
+    .fetch_one(&mut *tx)
+    .await?;
+    if settled {
+        return Ok(());
+    }
+    let released = sqlx::query(
         "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'refund', $3)
          on conflict (ref) where kind = 'refund' do nothing",
     )
@@ -242,9 +283,30 @@ pub async fn settle(
     .bind(micro(worst_micro))
     .bind(call)
     .execute(&mut *tx)
-    .await?;
+    .await?
+    .rows_affected()
+        == 1;
+    if !released {
+        let balance: i64 = sqlx::query_scalar(
+            "select coalesce(sum(delta_micro), 0)::bigint from credit_ledger where account_id = $1",
+        )
+        .bind(account_id)
+        .fetch_one(&mut *tx)
+        .await?;
+        let room = u64::try_from(balance).unwrap_or(0);
+        if charged > room {
+            tracing::error!(
+                call,
+                cost = charged,
+                balance,
+                "ai: a call outlived its reservation and the balance no longer covers it; debit capped at the balance"
+            );
+            charged = room;
+        }
+    }
     sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'settle', $3)",
+        "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'settle', $3)
+         on conflict (ref) where kind = 'settle' do nothing",
     )
     .bind(account_id)
     .bind(-micro(charged))
@@ -274,13 +336,42 @@ pub async fn settle(
     tx.commit().await
 }
 
+/// Settles a call that came back with its usage, and keeps trying in the
+/// background when the database fails: a call the provider charged is never
+/// left for the sweep to give back as if it had not happened. If every try
+/// fails, the usage goes to the error log for the reconciliation.
+async fn settle_durably(db: &PgPool, account_id: &str, worst_micro: u64, call: &str, used: Used) {
+    let Err(first) = settle(db, account_id, worst_micro, call, &used).await else {
+        return;
+    };
+    tracing::warn!("ai: settling {call} failed, trying again: {first}");
+    let (db, account_id, call) = (db.clone(), account_id.to_owned(), call.to_owned());
+    tokio::spawn(async move {
+        for wait in SETTLE_RETRIES {
+            tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
+            match settle(&db, &account_id, worst_micro, &call, &used).await {
+                Ok(()) => return,
+                Err(err) => tracing::warn!("ai: settling {call} failed again: {err}"),
+            }
+        }
+        tracing::error!(
+            call,
+            account = account_id,
+            cost = used.cost_micro,
+            model = used.model,
+            message = used.message_id,
+            "ai: a charged call could not be settled; the reconciliation will show it"
+        );
+    });
+}
+
 /// Checks the request against the price table and the limits. Answers the
 /// model's price and `max_tokens`, or the refusal.
 fn check_request(
     request: &Value,
     prices: &newera_agent::Prices,
     max_tokens_cap: u32,
-) -> Result<(newera_agent::pricing::ModelPrice, u32), String> {
+) -> Result<(newera_agent::pricing::ModelPrice, u32, bool), String> {
     let fields = request
         .as_object()
         .ok_or("the request is not a JSON object")?;
@@ -301,18 +392,52 @@ fn check_request(
         return Err(format!("max_tokens is above {max_tokens_cap}"));
     }
     // Server tools with a price of their own (web search, code execution) are
-    // not in the table; tool search has no separate price.
+    // not in the table; tool search has no separate price, but it runs the
+    // model several times in one request.
+    let mut server_loop = false;
     if let Some(tools) = fields.get("tools").and_then(Value::as_array) {
         for tool in tools {
             if let Some(kind) = tool.get("type").and_then(Value::as_str)
                 && kind != "custom"
-                && !kind.starts_with("tool_search_tool_")
             {
-                return Err(format!("server tool not accepted here: {kind}"));
+                if !kind.starts_with("tool_search_tool_") {
+                    return Err(format!("server tool not accepted here: {kind}"));
+                }
+                server_loop = true;
             }
         }
     }
-    Ok((price, max_tokens))
+    // An image or a document fetched by the provider from a URL or a file id
+    // weighs what it weighs, not what the body says: its cost has no bound to
+    // reserve. Inline (base64) it is in the body, and counted.
+    if let Some(messages) = fields.get("messages")
+        && let Some(kind) = fetched_media(messages)
+    {
+        return Err(format!(
+            "media by {kind} is not accepted here: send it inline (base64)"
+        ));
+    }
+    Ok((price, max_tokens, server_loop))
+}
+
+/// The kind of source (`url`, `file`…) of the first image or document the
+/// provider would fetch itself, if any.
+fn fetched_media(value: &Value) -> Option<String> {
+    match value {
+        Value::Object(fields) => {
+            if let Some(kind) = fields
+                .get("source")
+                .and_then(|s| s.get("type"))
+                .and_then(Value::as_str)
+                && !matches!(kind, "base64" | "text" | "content")
+            {
+                return Some(kind.to_owned());
+            }
+            fields.values().find_map(fetched_media)
+        }
+        Value::Array(items) => items.iter().find_map(fetched_media),
+        _ => None,
+    }
 }
 
 /// Prompt tokens, from above: the body's bytes divided by 3. Text and JSON
@@ -360,11 +485,20 @@ pub async fn messages(State(app): State<AppState>, headers: HeaderMap, body: Byt
         );
     };
     let prices = newera_agent::Prices::embedded();
-    let (price, max_tokens) = match check_request(&request, &prices, ai.max_tokens) {
+    let (price, max_tokens, server_loop) = match check_request(&request, &prices, ai.max_tokens) {
         Ok(checked) => checked,
         Err(why) => return refuse(StatusCode::BAD_REQUEST, "invalid_request_error", &why),
     };
-    let worst = price.worst_case_micro(prompt_estimate(&body), max_tokens);
+    // With tool search the server runs the model up to its loop's limit in
+    // one request, each run reading the prompt and writing up to max_tokens.
+    let runs = if server_loop {
+        newera_agent::session::SERVER_LOOP_RUNS
+    } else {
+        1
+    };
+    let worst = price
+        .worst_case_micro(prompt_estimate(&body), max_tokens)
+        .saturating_mul(runs);
     let call = secret::id();
     if let Err(err) = release_stale(&app.db).await {
         tracing::warn!("ai: stale reservations: {err}");
@@ -428,7 +562,7 @@ pub async fn messages(State(app): State<AppState>, headers: HeaderMap, body: Byt
         .then(|| serde_json::from_str::<Value>(&text).ok())
         .flatten()
         .and_then(|v| newera_agent::anthropic::parse_reply(&v).ok());
-    let closed = match reply {
+    match reply {
         Some(reply) => {
             let used = Used {
                 cost_micro: price.cost_micro(&reply.usage),
@@ -436,14 +570,15 @@ pub async fn messages(State(app): State<AppState>, headers: HeaderMap, body: Byt
                 model: reply.model,
                 usage: reply.usage,
             };
-            settle(&app.db, &account.id, worst, &call, &used).await
+            settle_durably(&app.db, &account.id, worst, &call, used).await;
         }
         // With no readable answer there is no usage to charge: the whole
         // reservation goes back.
-        None => refund(&app.db, &account.id, worst, &call).await,
-    };
-    if let Err(err) = closed {
-        tracing::error!("ai: closing call {call} failed: {err}");
+        None => {
+            if let Err(err) = refund(&app.db, &account.id, worst, &call).await {
+                tracing::error!("ai: closing call {call} failed: {err}");
+            }
+        }
     }
     (
         StatusCode::from_u16(status.as_u16()).unwrap_or(StatusCode::BAD_GATEWAY),
@@ -470,7 +605,7 @@ mod tests {
     use super::*;
 
     fn checked(body: &Value) -> Result<u32, String> {
-        check_request(body, &newera_agent::Prices::embedded(), 16_000).map(|(_, m)| m)
+        check_request(body, &newera_agent::Prices::embedded(), 16_000).map(|(_, m, _)| m)
     }
 
     /// I9 and I5: only what the table can charge, and what fits the cap, goes
@@ -492,6 +627,27 @@ mod tests {
             "tools": [{"type": "tool_search_tool_bm25_20251119", "name": "tool_search_tool_bm25"},
                       {"name": "home", "input_schema": {"type": "object"}, "defer_loading": true}]});
         assert!(checked(&deferred).is_ok());
+        let (_, _, server_loop) =
+            check_request(&deferred, &newera_agent::Prices::embedded(), 16_000).unwrap();
+        assert!(server_loop, "tool search reserves for the server's loop");
+    }
+
+    /// An image the provider would fetch by URL has no size the body shows,
+    /// so no worst case to reserve: refused. Inline, it is counted.
+    #[test]
+    fn media_fetched_by_the_provider_is_refused() {
+        let by_url = json!({"model": "claude-haiku-5-5", "max_tokens": 10, "messages": [
+            {"role": "user", "content": [{"type": "image", "source": {"type": "url", "url": "https://x/y.png"}}]}
+        ]});
+        assert!(checked(&by_url).unwrap_err().contains("url"));
+        let by_file = json!({"model": "claude-haiku-5-5", "max_tokens": 10, "messages": [
+            {"role": "user", "content": [{"type": "document", "source": {"type": "file", "file_id": "f"}}]}
+        ]});
+        assert!(checked(&by_file).unwrap_err().contains("file"));
+        let inline = json!({"model": "claude-haiku-5-5", "max_tokens": 10, "messages": [
+            {"role": "user", "content": [{"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "AAAA"}}]}
+        ]});
+        assert!(checked(&inline).is_ok());
     }
 
     /// The prompt estimate stays above the real token count.

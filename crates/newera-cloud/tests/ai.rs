@@ -436,3 +436,76 @@ async fn a_reservation_is_given_back_once() {
     ai::refund(&state.db, &id, 1000, "slow").await.unwrap();
     assert_eq!(ai::balance(&state.db, &id).await.unwrap(), 4_500_000 - 300);
 }
+
+/// A call that outlived its reservation, whose credits were spent after the
+/// sweep gave them back: the debit stops at what the balance holds, so it
+/// never turns negative (I1). Settling it again debits nothing more.
+#[tokio::test]
+async fn a_late_settlement_never_takes_the_balance_below_zero() {
+    let Some((_, state)) = service(Ai::default()).await else {
+        return;
+    };
+    let (id, _) = account(&state, "late@example.com").await;
+    buy(&state, &id, "pay_10").await;
+    sqlx::query(
+        "insert into credit_ledger (account_id, delta_micro, kind, ref, created_at)
+         values ($1, -1000, 'reserve', 'late', now() - interval '1 hour')",
+    )
+    .bind(&id)
+    .execute(&state.db)
+    .await
+    .unwrap();
+    assert_eq!(ai::release_stale(&state.db).await.unwrap(), 1);
+    // The credits given back are spent by other calls: 100 micro-dollars left.
+    sqlx::query(
+        "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'adjust', 'spent')",
+    )
+    .bind(&id)
+    .bind(-(4_500_000_i64 - 100))
+    .execute(&state.db)
+    .await
+    .unwrap();
+    let used = ai::Used {
+        message_id: "msg_late".into(),
+        model: "claude-haiku-5-5".into(),
+        usage: newera_agent::Usage::default(),
+        cost_micro: 300,
+    };
+    ai::settle(&state.db, &id, 1000, "late", &used)
+        .await
+        .unwrap();
+    assert_eq!(ai::balance(&state.db, &id).await.unwrap(), 0);
+    ai::settle(&state.db, &id, 1000, "late", &used)
+        .await
+        .unwrap();
+    assert_eq!(
+        ai::balance(&state.db, &id).await.unwrap(),
+        0,
+        "settled once"
+    );
+}
+
+/// A closed account's ledger outlives it, without the account: its debits
+/// still count against the month's caps and in the reconciliation.
+#[tokio::test]
+async fn a_purged_account_leaves_its_books() {
+    let (upstream, _) = fake_anthropic().await;
+    let Some((base, state)) = service(on(&upstream)).await else {
+        return;
+    };
+    let (id, token) = account(&state, "gone@example.com").await;
+    buy(&state, &id, "pay_11").await;
+    assert_eq!(call(&base, &token, &request(1000)).await.0, 200);
+    sqlx::query("delete from accounts where id = $1")
+        .bind(&id)
+        .execute(&state.db)
+        .await
+        .unwrap();
+    let settled: i64 = sqlx::query_scalar(
+        "select count(*) from credit_ledger where kind = 'settle' and account_id is null and ref is not null",
+    )
+    .fetch_one(&state.db)
+    .await
+    .unwrap();
+    assert!(settled >= 1, "the settlement is still in the books");
+}
