@@ -66,9 +66,9 @@ struct Matrix {
     /// the first matrix ran with).
     #[arg(long, value_delimiter = ',', default_values_t = ["current".to_owned()])]
     prompts: Vec<String>,
-    /// Old tool results: `off` (kept, as the agent ships) or `on` (cleared by
-    /// the provider past 60k input tokens, `Config::clear_tool_results`).
-    #[arg(long, value_delimiter = ',', default_values_t = ["off".to_owned()])]
+    /// Old tool results: `on` (cleared by the provider past 60k input
+    /// tokens, as the agent ships: `Config::clear_tool_results`) or `off`.
+    #[arg(long, value_delimiter = ',', default_values_t = ["on".to_owned()])]
     clear: Vec<String>,
     /// Repetitions of each task in each configuration.
     #[arg(long, default_value_t = 3)]
