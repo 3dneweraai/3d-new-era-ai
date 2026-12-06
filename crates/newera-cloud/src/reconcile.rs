@@ -243,8 +243,7 @@ pub async fn run_daily(app: &AppState) -> anyhow::Result<Vec<Alert>> {
     }
     if !said.is_empty()
         && let Some(to) = &app.config.ai.alert_email
-    {
-        if let Err(err) = crate::mail::send_text(
+        && let Err(err) = crate::mail::send_text(
             &app.http,
             &app.config.mail,
             to,
@@ -252,9 +251,8 @@ pub async fn run_daily(app: &AppState) -> anyhow::Result<Vec<Alert>> {
             &said.join("\n"),
         )
         .await
-        {
-            tracing::error!("reconciliation: the alarm email did not go out: {err}");
-        }
+    {
+        tracing::error!("reconciliation: the alarm email did not go out: {err}");
     }
     Ok(alerts)
 }
