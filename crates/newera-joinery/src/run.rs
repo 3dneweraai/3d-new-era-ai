@@ -1058,7 +1058,7 @@ mod tests {
         let (modules, notes) = plan_run(
             &[
                 gap(0.0, 200.0, EndKind::Free, EndKind::Heat),
-                gap(276.0, 300.0, EndKind::Heat, EndKind::Wall),
+                gap(273.5, 300.0, EndKind::Heat, EndKind::Wall),
                 gap(400.0, 410.0, EndKind::Frame, EndKind::Free),
             ],
             &[],
@@ -1073,9 +1073,9 @@ mod tests {
             .filter(|m| m.role != Role::Countertop && m.from < 200.0)
             .collect();
         assert_eq!(before.last().unwrap().role, Role::Drawers, "{sizes:?}");
-        // 24 cm after the stove − 2 cm heat gap − 5.5 cm filler = 16.5 cm
-        // pull-out.
-        assert!(sizes.contains(&(Role::Slim, 16.5)), "{sizes:?}");
+        // 26.5 cm after the stove − 2 cm heat gap − 5.5 cm corner filler =
+        // 19 cm pull-out.
+        assert!(sizes.contains(&(Role::Slim, 19.0)), "{sizes:?}");
         // 10 cm − 5 cm trim → closed with a filler, and said so.
         assert!(sizes.contains(&(Role::Filler, 5.0)), "{sizes:?}");
         assert!(
