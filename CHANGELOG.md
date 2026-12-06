@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.8.0] - 2026-12-06
+
+The assistant now catches chairs turned away from their table and pieces standing in an
+opening with no door, and keeps long sessions cheap. On the benchmark, Haiku 5.5 at medium
+effort costs US$ 0.0085 a request on average, half of what it did in 3.7.0. It passed 93% of
+the tasks, against 95% before, a difference within the measurement's noise.
+
 ### Added
 
 - The assistant clears old tool results as a session grows. Past 60,000 input tokens,
@@ -1848,7 +1855,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.1...HEAD
+[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.8.0...HEAD
+[3.8.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.1...v3.8.0
 [3.7.1]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.5.0...v3.6.0
