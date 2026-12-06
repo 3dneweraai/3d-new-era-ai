@@ -261,6 +261,40 @@ mod tests {
         assert_eq!(s.report().unconfirmed_micro, worst);
         assert_eq!(budget.spent_micro, worst);
         assert!(worst > 0);
+
+        // The next request fails without reaching the provider: the cap is
+        // not charged the first call again.
+        s.follow_up("again");
+        assert_eq!(s.unconfirmed_this_request(), 0);
+        let mut refused = Script::default().then_error(ProviderError {
+            kind: ErrorKind::BadRequest,
+            message: "bad".into(),
+        });
+        s.run(&mut refused, &doc, &mut budget, &mut |_| {});
+        assert_eq!(budget.spent_micro, worst);
+        assert_eq!(s.report().unconfirmed_micro, worst);
+    }
+
+    /// A priced call whose usage the provider left out cost an unknown amount:
+    /// its worst case counts against the cap, as unconfirmed.
+    #[test]
+    fn usage_left_out_counts_as_possibly_spent() {
+        let doc = SharedDocument::new(Document::default());
+        let mut s = session("x");
+        let worst = s.next_call_worst_micro();
+        let mut budget = Budget::usd(1.0);
+        let reply = Reply {
+            id: "m".into(),
+            model: "claude-haiku-5-5".into(),
+            content: vec![Block::Text("done".into())],
+            stop: Stop::EndTurn,
+            usage: Usage::default(),
+            usage_known: false,
+        };
+        s.absorb(reply, &doc, &mut budget, &mut |_| {});
+        assert_eq!(budget.spent_micro, worst);
+        assert_eq!(s.unconfirmed_this_request(), worst);
+        assert!(worst > 0);
     }
 
     /// The worst case follows the conversation: a large tool result makes the

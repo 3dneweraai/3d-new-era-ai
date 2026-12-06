@@ -185,6 +185,8 @@ pub struct Session {
     unconfirmed_micro: u64,
     /// Where, in `calls`, the current request starts.
     request_start: usize,
+    /// What was unconfirmed when the current request started.
+    unconfirmed_before: u64,
 }
 
 /// What the loop does next.
@@ -242,6 +244,7 @@ impl Session {
             finish: None,
             unconfirmed_micro: 0,
             request_start: 0,
+            unconfirmed_before: 0,
             config,
         }
     }
@@ -255,6 +258,13 @@ impl Session {
         self.messages.push(Message::user(request));
         self.finish = None;
         self.request_start = self.calls.len();
+        self.unconfirmed_before = self.unconfirmed_micro;
+    }
+
+    /// The unconfirmed spending of the current request only: what a caller
+    /// that keeps the session for the next request adds to what it shows.
+    pub fn unconfirmed_this_request(&self) -> u64 {
+        self.unconfirmed_micro - self.unconfirmed_before
     }
 
     /// Steps, usage and cost of the current request only (since the last
