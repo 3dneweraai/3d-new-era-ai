@@ -1445,6 +1445,64 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Свес закрывает выемку контура (карнизы пересеклись бы); уменьшите свес."
         }
         "DXF para CAD (camadas, cm)…" => "DXF для САПР (слои, см)…",
+        "Assistente de IA: peça em texto e ele desenha" => {
+            "ИИ-ассистент: попросите словами — и он начертит"
+        }
+        "Parado. O que já foi feito volta com um Ctrl+Z." => {
+            "Остановлено. Сделанное отменяется одним Ctrl+Z."
+        }
+        "Parei no limite de passos deste pedido." => "Остановился на пределе шагов этого запроса.",
+        "A resposta passou do tamanho máximo." => "Ответ превысил максимальный размер.",
+        "O provedor recusou o pedido." => "Поставщик отклонил запрос.",
+        "Parei antes de passar do teto de gasto deste pedido." => {
+            "Остановился, чтобы не превысить лимит расходов этого запроса."
+        }
+        "Assistente" => "Ассистент",
+        "Trocar provedor ou modelo" => "Сменить поставщика или модель",
+        "Peça o que quiser no projeto aberto, como um quarto de 4 × 5 m mobiliado ou uma sala mais iluminada. Cada pedido se desfaz com um Ctrl+Z." => {
+            "Просите что угодно в открытом проекте, например меблированную спальню 4 × 5 м или более светлую гостиную. Каждый запрос отменяется одним Ctrl+Z."
+        }
+        "Custo: o que o seu provedor cobrar (modelo sem preço na tabela)." => {
+            "Стоимость: сколько возьмёт ваш поставщик (модели нет в таблице цен)."
+        }
+        "O que fazer no projeto?" => "Что сделать в проекте?",
+        "Parar" => "Остановить",
+        "Enviar" => "Отправить",
+        "Nova conversa" => "Новый разговор",
+        "Quem responde?" => "Кто отвечает?",
+        "modelo local, experimental" => "локальная модель, экспериментально",
+        "sua chave" => "ваш ключ",
+        "Pensar mais (modelo maior, custa cerca de 8 vezes mais)" => {
+            "Думать больше (модель крупнее, примерно в 8 раз дороже)"
+        }
+        "Endereço do Ollama" => "Адрес Ollama",
+        "Chave guardada. Cole outra para trocar." => {
+            "Ключ сохранён. Вставьте другой, чтобы заменить."
+        }
+        "Sua chave de API" => "Ваш ключ API",
+        "A chave fica guardada neste navegador e qualquer script desta página consegue lê-la. Use uma chave com limite de gasto no provedor." => {
+            "Ключ хранится в этом браузере, и любой скрипт этой страницы может его прочитать. Используйте ключ с лимитом расходов у поставщика."
+        }
+        "A chave fica no chaveiro do sistema e vai direto ao provedor: o 3D New Era nunca a vê." => {
+            "Ключ хранится в хранилище системы и идёт прямо к поставщику: 3D New Era его никогда не видит."
+        }
+        "Esquecer a chave" => "Забыть ключ",
+        "Pronto" => "Готово",
+        "Usar créditos do 3D New Era" => "Использовать кредиты 3D New Era",
+        "Em breve: o assistente sem conta em provedor, pagando antes só o que for usar. Nada é vendido ainda." => {
+            "Скоро: ассистент без учётной записи у поставщика, с предоплатой только за использованное. Пока ничего не продаётся."
+        }
+        "Anotado. Avisamos quando existir." => "Записано. Сообщим, когда появится.",
+        "Me avise" => "Сообщите мне",
+        "Escolha um modelo antes." => "Сначала выберите модель.",
+        "Falta a chave de API." => "Не хватает ключа API.",
+        "o provedor não respondeu a esta página (rede, ou ele não aceita chamadas do navegador)" => {
+            "поставщик не ответил этой странице (сеть, или он не принимает вызовы из браузера)"
+        }
+        "Erro do provedor: {}" => "Ошибка поставщика: {}",
+        "Custo estimado desta conversa: US$ {}" => {
+            "Ориентировочная стоимость этого разговора: {} долл. США"
+        }
         _ => return None,
     })
 }

@@ -5219,6 +5219,190 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "DXF pour la CAO (calques, cm)…",
             "DXF для CAD (шари, см)…",
         ],
+        "Assistente de IA: peça em texto e ele desenha" => [
+            "AI assistant: ask in words and it draws",
+            "Asistente de IA: pide con palabras y dibuja",
+            "Assistant IA : demandez en mots, il dessine",
+            "ШІ-асистент: попросіть словами — і він накреслить",
+        ],
+        "Parado. O que já foi feito volta com um Ctrl+Z." => [
+            "Stopped. What was done comes back with one Ctrl+Z.",
+            "Detenido. Lo hecho se deshace con un Ctrl+Z.",
+            "Arrêté. Ce qui a été fait s'annule d'un Ctrl+Z.",
+            "Зупинено. Зроблене скасовується одним Ctrl+Z.",
+        ],
+        "Parei no limite de passos deste pedido." => [
+            "Stopped at this request's step limit.",
+            "Me detuve en el límite de pasos de este pedido.",
+            "Arrêté à la limite d'étapes de cette demande.",
+            "Зупинився на межі кроків цього запиту.",
+        ],
+        "A resposta passou do tamanho máximo." => [
+            "The answer went past the maximum length.",
+            "La respuesta superó el tamaño máximo.",
+            "La réponse a dépassé la taille maximale.",
+            "Відповідь перевищила максимальний розмір.",
+        ],
+        "O provedor recusou o pedido." => [
+            "The provider refused the request.",
+            "El proveedor rechazó el pedido.",
+            "Le fournisseur a refusé la demande.",
+            "Постачальник відхилив запит.",
+        ],
+        "Parei antes de passar do teto de gasto deste pedido." => [
+            "Stopped before going past this request's spending cap.",
+            "Me detuve antes de superar el tope de gasto de este pedido.",
+            "Arrêté avant de dépasser le plafond de dépense de cette demande.",
+            "Зупинився, щоб не перевищити ліміт витрат цього запиту.",
+        ],
+        "Assistente" => ["Assistant", "Asistente", "Assistant", "Асистент"],
+        "Trocar provedor ou modelo" => [
+            "Change provider or model",
+            "Cambiar proveedor o modelo",
+            "Changer de fournisseur ou de modèle",
+            "Змінити постачальника або модель",
+        ],
+        "Peça o que quiser no projeto aberto, como um quarto de 4 × 5 m mobiliado ou uma sala mais iluminada. Cada pedido se desfaz com um Ctrl+Z." => {
+            [
+                "Ask for anything in the open project, like a furnished 4 × 5 m bedroom or a brighter living room. Each request undoes with one Ctrl+Z.",
+                "Pide lo que quieras en el proyecto abierto, como un dormitorio amueblado de 4 × 5 m o una sala más iluminada. Cada pedido se deshace con un Ctrl+Z.",
+                "Demandez ce que vous voulez dans le projet ouvert, comme une chambre meublée de 4 × 5 m ou un salon plus lumineux. Chaque demande s'annule d'un Ctrl+Z.",
+                "Просіть що завгодно у відкритому проєкті, наприклад мебльовану спальню 4 × 5 м або світлішу вітальню. Кожен запит скасовується одним Ctrl+Z.",
+            ]
+        }
+        "Custo: o que o seu provedor cobrar (modelo sem preço na tabela)." => [
+            "Cost: whatever your provider charges (model not in the price table).",
+            "Costo: lo que cobre tu proveedor (modelo sin precio en la tabla).",
+            "Coût : ce que votre fournisseur facture (modèle absent de la grille de prix).",
+            "Вартість: скільки візьме ваш постачальник (моделі немає в таблиці цін).",
+        ],
+        "O que fazer no projeto?" => [
+            "What should be done in the project?",
+            "¿Qué hacer en el proyecto?",
+            "Que faire dans le projet ?",
+            "Що зробити в проєкті?",
+        ],
+        "Parar" => ["Stop", "Detener", "Arrêter", "Зупинити"],
+        "Enviar" => ["Send", "Enviar", "Envoyer", "Надіслати"],
+        "Nova conversa" => [
+            "New conversation",
+            "Nueva conversación",
+            "Nouvelle conversation",
+            "Нова розмова",
+        ],
+        "Quem responde?" => [
+            "Who answers?",
+            "¿Quién responde?",
+            "Qui répond ?",
+            "Хто відповідає?",
+        ],
+        "modelo local, experimental" => [
+            "local model, experimental",
+            "modelo local, experimental",
+            "modèle local, expérimental",
+            "локальна модель, експериментально",
+        ],
+        "sua chave" => ["your key", "tu clave", "votre clé", "ваш ключ"],
+        "Pensar mais (modelo maior, custa cerca de 8 vezes mais)" => [
+            "Think more (a bigger model, about 8 times the cost)",
+            "Pensar más (un modelo mayor, cuesta unas 8 veces más)",
+            "Réfléchir davantage (un modèle plus grand, environ 8 fois plus cher)",
+            "Думати більше (більша модель, приблизно у 8 разів дорожче)",
+        ],
+        "Endereço do Ollama" => [
+            "Ollama address",
+            "Dirección de Ollama",
+            "Adresse d'Ollama",
+            "Адреса Ollama",
+        ],
+        "Chave guardada. Cole outra para trocar." => [
+            "Key saved. Paste another to replace it.",
+            "Clave guardada. Pega otra para cambiarla.",
+            "Clé enregistrée. Collez-en une autre pour la remplacer.",
+            "Ключ збережено. Вставте інший, щоб замінити.",
+        ],
+        "Sua chave de API" => [
+            "Your API key",
+            "Tu clave de API",
+            "Votre clé d'API",
+            "Ваш ключ API",
+        ],
+        "A chave fica guardada neste navegador e qualquer script desta página consegue lê-la. Use uma chave com limite de gasto no provedor." => {
+            [
+                "The key is kept in this browser, and any script on this page can read it. Use a key with a spending limit at the provider.",
+                "La clave se guarda en este navegador y cualquier script de esta página puede leerla. Usa una clave con límite de gasto en el proveedor.",
+                "La clé est conservée dans ce navigateur et tout script de cette page peut la lire. Utilisez une clé avec une limite de dépense chez le fournisseur.",
+                "Ключ зберігається в цьому браузері, і будь-який скрипт цієї сторінки може його прочитати. Використовуйте ключ із лімітом витрат у постачальника.",
+            ]
+        }
+        "A chave fica no chaveiro do sistema e vai direto ao provedor: o 3D New Era nunca a vê." => {
+            [
+                "The key stays in the system keychain and goes straight to the provider: 3D New Era never sees it.",
+                "La clave queda en el llavero del sistema y va directo al proveedor: 3D New Era nunca la ve.",
+                "La clé reste dans le trousseau du système et va directement au fournisseur : 3D New Era ne la voit jamais.",
+                "Ключ зберігається у сховищі системи й іде прямо до постачальника: 3D New Era його ніколи не бачить.",
+            ]
+        }
+        "Esquecer a chave" => [
+            "Forget the key",
+            "Olvidar la clave",
+            "Oublier la clé",
+            "Забути ключ",
+        ],
+        "Pronto" => ["Done", "Listo", "Terminé", "Готово"],
+        "Usar créditos do 3D New Era" => [
+            "Use 3D New Era credits",
+            "Usar créditos de 3D New Era",
+            "Utiliser les crédits 3D New Era",
+            "Використати кредити 3D New Era",
+        ],
+        "Em breve: o assistente sem conta em provedor, pagando antes só o que for usar. Nada é vendido ainda." => {
+            [
+                "Coming soon: the assistant without a provider account, paying up front only for what you use. Nothing is on sale yet.",
+                "Pronto: el asistente sin cuenta en un proveedor, pagando antes solo lo que uses. Todavía no se vende nada.",
+                "Bientôt : l'assistant sans compte chez un fournisseur, en payant d'avance uniquement ce que vous utilisez. Rien n'est encore en vente.",
+                "Незабаром: асистент без облікового запису в постачальника, з передоплатою лише за використане. Поки нічого не продається.",
+            ]
+        }
+        "Anotado. Avisamos quando existir." => [
+            "Noted. We'll let you know when it exists.",
+            "Anotado. Te avisamos cuando exista.",
+            "Noté. Nous vous préviendrons quand ce sera prêt.",
+            "Записано. Повідомимо, коли з'явиться.",
+        ],
+        "Me avise" => ["Let me know", "Avísame", "Prévenez-moi", "Повідомте мене"],
+        "Escolha um modelo antes." => [
+            "Choose a model first.",
+            "Elige un modelo primero.",
+            "Choisissez d'abord un modèle.",
+            "Спершу виберіть модель.",
+        ],
+        "Falta a chave de API." => [
+            "The API key is missing.",
+            "Falta la clave de API.",
+            "La clé d'API manque.",
+            "Бракує ключа API.",
+        ],
+        "o provedor não respondeu a esta página (rede, ou ele não aceita chamadas do navegador)" => {
+            [
+                "the provider did not answer this page (network, or it does not accept calls from a browser)",
+                "el proveedor no respondió a esta página (red, o no acepta llamadas desde el navegador)",
+                "le fournisseur n'a pas répondu à cette page (réseau, ou il n'accepte pas les appels d'un navigateur)",
+                "постачальник не відповів цій сторінці (мережа, або він не приймає викликів із браузера)",
+            ]
+        }
+        "Erro do provedor: {}" => [
+            "Provider error: {}",
+            "Error del proveedor: {}",
+            "Erreur du fournisseur : {}",
+            "Помилка постачальника: {}",
+        ],
+        "Custo estimado desta conversa: US$ {}" => [
+            "Estimated cost of this conversation: US$ {}",
+            "Costo estimado de esta conversación: US$ {}",
+            "Coût estimé de cette conversation : {} $ US",
+            "Орієнтовна вартість цієї розмови: {} дол. США",
+        ],
         _ => return None,
     })
 }

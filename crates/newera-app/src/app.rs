@@ -55,6 +55,10 @@ pub(crate) struct Settings {
     /// Minutes between autosaves of unsaved work, 0 for none (desktop).
     #[serde(default)]
     pub(crate) autosave: crate::autosave::Interval,
+    /// Who answers the built-in assistant, and with which model. The key is
+    /// kept apart, in the system keychain or the browser's storage.
+    #[serde(default)]
+    pub(crate) assistant: crate::assistant::Settings,
 }
 
 /// Plan drawing of furniture.
@@ -176,6 +180,8 @@ pub(crate) struct NewEraApp {
     pub(crate) ai_link: crate::ai_web::Shared,
     /// Tab being renamed in place: `(variant index, draft name)`.
     pub(crate) renaming_variant: Option<(usize, String)>,
+    /// The built-in AI assistant: its panel and the conversation.
+    pub(crate) assistant: crate::assistant::Assistant,
     /// Visitor camera last taken from the document, to follow changes made
     /// elsewhere (MCP) without fighting the user's own navigation.
     applied_observer: Option<(bool, newera_core::Camera)>,
@@ -358,6 +364,7 @@ impl NewEraApp {
             #[cfg(target_arch = "wasm32")]
             ai_link: crate::ai_web::Shared::default(),
             renaming_variant: None,
+            assistant: crate::assistant::Assistant::default(),
         };
         // The work of the last visit comes back before anything else opens
         // over it. A browser tab closes without asking, and nobody expects a
@@ -2502,6 +2509,7 @@ impl NewEraApp {
                     }
                 }
             });
+            keys(ui, |ui| crate::assistant::button(self, ui));
             keys(ui, |ui| crate::ai::button(self, ui));
         });
         ui.add_space(2.0);
@@ -3187,6 +3195,10 @@ impl eframe::App for NewEraApp {
                 .default_size(270.0)
                 .show(ui, |ui| panels::left(self, ui));
         }
+        // The assistant hears from its session whether or not its panel is
+        // open; the panel docks on the right, or floats on a phone.
+        crate::assistant::tick(self);
+        crate::assistant::show(self, ui, narrow);
         // Docked beside the 3D view when there is room for it, floating over
         // the one pane on a phone: the menu's tick opens it either way.
         crate::camera_control::show(self, ui, narrow);

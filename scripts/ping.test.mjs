@@ -74,6 +74,37 @@ test('an answer to the request for support is counted with its action', () => {
   assert.equal(odd.events[0].params.action, undefined, 'a value outside the list');
 });
 
+test('an assistant session is counted in numbers, and its words never pass', () => {
+  const payload = payloadFor(
+    {
+      event: 'assistant_session',
+      client_id: 'abc123',
+      mode: 'byok',
+      provider: 'anthropic',
+      model: 'claude-haiku-5-5',
+      steps: 7,
+      input_tokens: 1200,
+      cache_read_tokens: 90000,
+      cache_write_tokens: 3000,
+      output_tokens: 800,
+      cost_micro: 2150,
+      result: 'done',
+      undone: '0',
+      request: 'desenhe um quarto',
+    },
+    'BR',
+  );
+  const { name, params } = payload.events[0];
+  assert.equal(name, 'assistant_session');
+  assert.equal(params.model, 'claude-haiku-5-5');
+  assert.equal(params.cache_read_tokens, '90000');
+  assert.equal(params.result, 'done');
+  assert.equal(params.request, undefined, 'the text of a request is never forwarded');
+  const odd = payloadFor({ event: 'assistant_session', client_id: 'abc123', provider: 'someone' }, 'BR');
+  assert.equal(odd.events[0].params.provider, undefined, 'a provider outside the list');
+  assert.equal(payloadFor({ event: 'hosted_interest', client_id: 'abc123' }, 'BR').events[0].name, 'hosted_interest');
+});
+
 test('an event nobody counts, and an id that is not one, are refused', () => {
   assert.equal(payloadFor({ event: 'bought_something', client_id: 'abc' }, 'BR'), null);
   assert.equal(payloadFor({ event: 'app_open', client_id: 'a b c' }, 'BR'), null);

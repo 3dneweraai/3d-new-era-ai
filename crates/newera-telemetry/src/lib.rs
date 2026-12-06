@@ -61,8 +61,9 @@ pub fn use_config_dir(dir: PathBuf) {
     }
 }
 
-/// Where this app keeps its settings.
-fn config_dir() -> PathBuf {
+/// Where this app keeps its settings: the telemetry switch, the installation
+/// id, and the assistant's key when the system has no keychain.
+pub fn config_dir() -> PathBuf {
     if let Some(dir) = TEST_DIR.lock().ok().and_then(|d| d.clone()) {
         return dir;
     }
