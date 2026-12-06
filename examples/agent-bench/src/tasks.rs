@@ -88,11 +88,7 @@ fn accepted_nothing(ctx: &Ctx<'_>, out: &mut Vec<String>) {
 /// whole 3.84 m²) or to the middle of 15 to 30 cm walls (down to about
 /// 2.1 × 1.3 m); a room more than 5% bigger than asked is not it.
 fn areas(home: &Home, out: &mut Vec<String>, sizes: &[(f64, f64)]) {
-    let ranges: Vec<(f64, f64)> = sizes
-        .iter()
-        .map(|&(w, d)| ((w - 0.3) * (d - 0.3), w * d * 1.05))
-        .collect();
-    let missing: Vec<String> = crate::checks::missing_ranges(home, &ranges)
+    let missing: Vec<String> = crate::checks::missing_sizes(home, sizes)
         .into_iter()
         .map(|i| format!("{} × {}", sizes[i].0, sizes[i].1))
         .collect();

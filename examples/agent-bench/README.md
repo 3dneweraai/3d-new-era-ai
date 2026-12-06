@@ -42,12 +42,20 @@ finishes; running again picks up where it stopped, with what was already spent
 counted. The order is by repetition, then by configuration from the cheapest,
 then by task: if the cap is reached, the configurations that ran did every
 task, and the repetitions that finished cover the whole matrix. For part of
-the matrix, use `--models`,
-`--efforts`, `--modes`, `--tasks` and `--reps`.
+the matrix, use `--models`, `--efforts`, `--modes`, `--tasks` and `--reps`.
+One run at a time uses a folder (`--out`): a second one is refused.
+
+One limit: the reservation of a call in flight lives in the process. If the
+process is killed while a call is out, that call is noted nowhere, and the
+next run can spend up to one call's worst case past the cap. Leave margin
+under the workspace's own limit in the Anthropic Console, which is the cap
+that does not depend on this process.
 
 `report` rebuilds the report from `runs.jsonl`. A configuration enters the
-gate only when it ran every task in every repetition; the others are marked
-provisional.
+gate only when it ran every task in every repetition recorded so far, up to
+the highest repetition any run reached; the others are marked provisional. The
+report does not know how many repetitions were planned: a run stopped after
+the first repetition judges the configurations on that one.
 
 ## What was measured
 

@@ -25,6 +25,8 @@ web/*.newera
 !web/demo.newera
 # and the projects the assistant's benchmark starts from
 !examples/agent-bench/projects/*.newera
+# the lock a benchmark run holds on its folder
+examples/agent-bench/**/.lock
 
 # Built by `scripts/site-build.sh`, published to Cloudflare Pages
 /_site

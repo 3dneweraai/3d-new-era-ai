@@ -79,6 +79,11 @@ pub(crate) struct Run {
     /// The system prompt the run used (`newera_agent::PROMPT_VERSION`).
     #[serde(default = "first_prompt")]
     pub(crate) prompt_version: String,
+    /// The project the run left, under `projects/`. A run cut by the cap
+    /// keeps its own, so the retry that measures the same key does not
+    /// overwrite it. Runs recorded without one used the key's file.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) project: Option<String>,
 }
 
 impl Run {
@@ -194,7 +199,12 @@ pub(crate) struct Report {
     pub(crate) generated: String,
     pub(crate) prices_checked: String,
     pub(crate) cap_usd: f64,
+    /// What the recorded runs cost, by the answers that came back.
     pub(crate) spent_usd: f64,
+    /// What counted against the cap: the spend journal, which also holds the
+    /// worst case of calls whose answer was lost and the calls of sessions
+    /// that never finished. Never less than `spent_usd`.
+    pub(crate) counted_usd: f64,
     pub(crate) runs: usize,
     pub(crate) cells: Vec<CellSummary>,
     /// By task, by configuration: `[passes, runs, p50 cost in US$]`.
@@ -298,6 +308,7 @@ pub(crate) fn build(
         prices_checked: prices_checked.to_owned(),
         cap_usd,
         spent_usd,
+        counted_usd: spent_usd,
         runs: runs.len(),
         gate: passing.iter().map(|c| c.label.clone()).collect(),
         recommendation: passing.first().map(|c| c.label.clone()),
@@ -314,11 +325,19 @@ fn money(v: f64) -> String {
 pub(crate) fn markdown(r: &Report) -> String {
     let mut md = String::new();
     let _ = writeln!(md, "# Stage 0: the assistant's success rate and cost\n");
-    let _ = writeln!(
+    let _ = write!(
         md,
-        "Generated {} · prices of {} · {} runs · estimated spend US$ {:.2} of US$ {:.2}\n",
+        "Generated {} · prices of {} · {} runs · estimated spend US$ {:.2} of US$ {:.2}",
         r.generated, r.prices_checked, r.runs, r.spent_usd, r.cap_usd
     );
+    if r.counted_usd > r.spent_usd + 0.005 {
+        let _ = write!(
+            md,
+            " · US$ {:.2} counted against the cap, with the calls whose answer was lost and the sessions that never finished",
+            r.counted_usd
+        );
+    }
+    md.push_str("\n\n");
     let _ = writeln!(md, "## By configuration\n");
     let _ = writeln!(
         md,
@@ -434,6 +453,7 @@ mod tests {
             tools_used: vec![],
             summary: String::new(),
             prompt_version: newera_agent::PROMPT_VERSION.to_owned(),
+            project: None,
         }
     }
 

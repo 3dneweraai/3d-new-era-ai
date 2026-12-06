@@ -29,7 +29,7 @@ pub(crate) fn write(out: &Path, runs: &[Run]) -> anyhow::Result<()> {
     let mut entries = Vec::new();
     let mut drawn = 0;
     for run in runs {
-        let kept = crate::project_path(out, &run.task, &run.cell, run.rep);
+        let kept = crate::kept_project(out, run);
         let Some(stem) = kept.file_stem().and_then(|s| s.to_str()) else {
             continue;
         };
@@ -63,8 +63,11 @@ pub(crate) fn write(out: &Path, runs: &[Run]) -> anyhow::Result<()> {
         .map(|t| (t.id.to_owned(), json!(t.request)))
         .collect();
     let page = PAGE
-        .replace("__RUNS__", &serde_json::to_string(&entries)?)
-        .replace("__REQUESTS__", &serde_json::to_string(&requests)?);
+        .replace("__RUNS__", &script_safe(&serde_json::to_string(&entries)?))
+        .replace(
+            "__REQUESTS__",
+            &script_safe(&serde_json::to_string(&requests)?),
+        );
     std::fs::write(dir.join("index.html"), page)?;
     let mut said = String::new();
     let _ = write!(
@@ -75,6 +78,13 @@ pub(crate) fn write(out: &Path, runs: &[Run]) -> anyhow::Result<()> {
     );
     eprintln!("{said}");
     Ok(())
+}
+
+/// JSON that can sit inside a `<script>`: what the agent said may hold
+/// `</script>` or `<!--`, which the HTML parser reads before any JavaScript
+/// runs. `\u003c` is the same character to JSON and nothing to HTML.
+fn script_safe(json: &str) -> String {
+    json.replace('<', "\\u003c")
 }
 
 /// One plan, drawn by the editor's `render_plan`, written as a PNG.
@@ -196,3 +206,21 @@ draw();
 </body>
 </html>
 "#;
+
+#[cfg(test)]
+mod tests {
+    use super::script_safe;
+
+    /// What the agent said cannot close the page's script.
+    #[test]
+    fn a_summary_cannot_close_the_script() {
+        let said = serde_json::to_string(
+            &serde_json::json!({"summary": "</script><script>alert(1)</script>"}),
+        )
+        .unwrap();
+        let safe = script_safe(&said);
+        assert!(!safe.contains('<'), "{safe}");
+        let back: serde_json::Value = serde_json::from_str(&safe).unwrap();
+        assert_eq!(back["summary"], "</script><script>alert(1)</script>");
+    }
+}

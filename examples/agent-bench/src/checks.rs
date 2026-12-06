@@ -18,10 +18,11 @@ const LAYOUT_ERRORS: [&str; 7] = [
     "outside_rooms",
 ];
 
-/// The layout errors on the storey in view, as `kind: elements`. Overlaps
-/// count only when `layout` classifies them as a collision.
+/// The layout errors on every storey, as `kind: elements`. Overlaps count
+/// only when `layout` classifies them as a collision. Every storey: showing a
+/// clean one does not hide a clash on another.
 pub(crate) fn layout_errors(doc: &SharedDocument) -> Vec<String> {
-    let report = match read(doc, "layout", json!({})) {
+    let report = match read(doc, "layout", json!({"level": "all"})) {
         Ok(r) => r,
         Err(why) => return vec![format!("layout failed: {why}")],
     };
@@ -218,22 +219,45 @@ pub(crate) fn missing_areas(home: &Home, wanted: &[f64], tolerance: f64) -> Vec<
     missing
 }
 
-/// Pairs each `(low, high)` range of area (m²) with a different room whose area
-/// falls in it, and returns the indexes of the ranges left without one.
-pub(crate) fn missing_ranges(home: &Home, ranges: &[(f64, f64)]) -> Vec<usize> {
-    let rooms: Vec<f64> = room_areas(home).into_iter().map(|(_, a)| a).collect();
-    #[allow(clippy::cast_precision_loss)]
-    let wanted: Vec<f64> = (0..ranges.len()).map(|i| i as f64).collect();
+/// Pairs each room asked for, `(w, d)` in meters, with a different room of
+/// that size: its area within `[(w - 0.3)(d - 0.3), w·d·1.05]` (drawn to the
+/// walls' middle or to their faces) and each side of its bounds within
+/// `[side - 0.3, side·1.05]`, either way round. Returns the indexes of the
+/// sizes left without one. The area alone would take a 3.2 × 1.2 m room for a
+/// 2.4 × 1.6 m one.
+pub(crate) fn missing_sizes(home: &Home, sizes: &[(f64, f64)]) -> Vec<usize> {
+    let rooms: Vec<(f64, f64, f64)> = home
+        .rooms
+        .iter()
+        .map(|r| {
+            let (mut lo, mut hi) = ((f64::MAX, f64::MAX), (f64::MIN, f64::MIN));
+            for p in &r.points {
+                lo = (lo.0.min(p.x), lo.1.min(p.y));
+                hi = (hi.0.max(p.x), hi.1.max(p.y));
+            }
+            let (a, b) = ((hi.0 - lo.0) / 100.0, (hi.1 - lo.1) / 100.0);
+            (r.area() / 10_000.0, a.min(b), a.max(b))
+        })
+        .collect();
+    let side = |want: f64, have: f64| (want - 0.3..=want * 1.05).contains(&have);
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     let fits = |want: f64, have: f64| {
-        let (low, high) = ranges[want as usize];
-        (low..=high).contains(&have)
+        let (w, d) = sizes[want as usize];
+        let (area, short, long) = rooms[have as usize];
+        ((w - 0.3) * (d - 0.3)..=w * d * 1.05).contains(&area)
+            && side(w.min(d), short)
+            && side(w.max(d), long)
     };
+    // `place` pairs values; here they are the indexes of sizes and rooms.
+    #[allow(clippy::cast_precision_loss)]
+    let wanted: Vec<f64> = (0..sizes.len()).map(|i| i as f64).collect();
+    #[allow(clippy::cast_precision_loss)]
+    let have: Vec<f64> = (0..rooms.len()).map(|i| i as f64).collect();
     let mut owner: Vec<Option<usize>> = vec![None; rooms.len()];
     let mut missing = Vec::new();
     for w in 0..wanted.len() {
         let mut seen = vec![false; rooms.len()];
-        if !place(w, &wanted, &rooms, &fits, &mut seen, &mut owner) {
+        if !place(w, &wanted, &have, &fits, &mut seen, &mut owner) {
             missing.push(w);
         }
     }
@@ -365,8 +389,30 @@ mod tests {
                 Point2::new(0.0, 145.0),
             ],
         ));
-        let range = |w: f64, d: f64| ((w - 0.3) * (d - 0.3), w * d * 1.05);
-        assert!(missing_ranges(&home, &[range(2.4, 1.6)]).is_empty());
-        assert_eq!(missing_ranges(&home, &[range(2.0, 1.4)]), vec![0]);
+        assert!(missing_sizes(&home, &[(2.4, 1.6)]).is_empty());
+        assert!(
+            missing_sizes(&home, &[(1.6, 2.4)]).is_empty(),
+            "either way round"
+        );
+        assert_eq!(missing_sizes(&home, &[(2.0, 1.4)]), vec![0]);
+    }
+
+    /// The same area in another shape is not the room asked for: 3.2 × 1.2 m
+    /// has the 3.84 m² of 2.4 × 1.6 m.
+    #[test]
+    fn a_room_of_the_same_area_and_another_shape_is_not_the_size_asked() {
+        let mut home = Home::new("t");
+        let id = home.new_room_id();
+        home.rooms.push(newera_core::Room::new(
+            id,
+            "Banheiro",
+            vec![
+                Point2::new(0.0, 0.0),
+                Point2::new(320.0, 0.0),
+                Point2::new(320.0, 120.0),
+                Point2::new(0.0, 120.0),
+            ],
+        ));
+        assert_eq!(missing_sizes(&home, &[(2.4, 1.6)]), vec![0]);
     }
 }

@@ -30,6 +30,7 @@ use std::time::Instant;
 use anyhow::Context as _;
 use clap::{Parser, Subcommand};
 use newera_agent::pricing::{ModelPrice, usd};
+use newera_agent::provider::ErrorKind;
 use newera_agent::session::Next;
 use newera_agent::tools::ALWAYS_LOADED;
 use newera_agent::{Budget, Config, Effort, Prices, Session, Usage};
@@ -183,6 +184,9 @@ impl Matrix {
         let cells = self.cells()?;
         let tasks = self.tasks()?;
         let mut plan = Vec::new();
+        // A selector named twice (`--tasks bathroom,bathroom`) would pay for
+        // the same measurement twice: each key goes in once.
+        let mut planned = HashSet::new();
         // Repetition first, then configuration in the order `cells` lists
         // them (the cheaper model and effort first), then every task: when
         // the cap arrives, the configurations that ran have run whole, and
@@ -190,7 +194,9 @@ impl Matrix {
         for rep in 1..=self.reps {
             for cell in &cells {
                 for task in &tasks {
-                    plan.push((rep, *task, cell.clone()));
+                    if planned.insert((rep, task.id, cell.clone())) {
+                        plan.push((rep, *task, cell.clone()));
+                    }
                 }
             }
         }
@@ -338,6 +344,15 @@ impl Journal {
     }
 }
 
+/// The project a recorded run left: its own file, or for runs recorded
+/// before they named one, the key's.
+fn kept_project(out: &Path, run: &Run) -> PathBuf {
+    run.project.as_ref().map_or_else(
+        || project_path(out, &run.task, &run.cell, run.rep),
+        |file| out.join("projects").join(file),
+    )
+}
+
 /// Where the project a run left is kept, for `recheck` and for looking at it.
 fn project_path(out: &Path, task: &str, cell: &Cell, rep: u32) -> PathBuf {
     out.join("projects").join(format!(
@@ -358,7 +373,7 @@ fn run_one(
     prices: &Prices,
     journal: &Journal,
     out: &Path,
-) -> anyhow::Result<(Session, Vec<String>, f64)> {
+) -> anyhow::Result<(Session, Vec<String>, f64, String)> {
     let effort: Effort = cell.effort.parse().map_err(anyhow::Error::msg)?;
     let mut config = Config::new(&cell.model, effort);
     config.defer_tools = cell.defer;
@@ -375,35 +390,55 @@ fn run_one(
     let start = task.start.document();
     let doc = task.start.document();
     let clock = Instant::now();
-    loop {
+    'calls: loop {
         // The money left for this session: the cap minus what was spent and
         // what the others have reserved.
         let reserve = session.next_call_worst_micro();
-        {
+        loop {
             let mut s = shared
                 .lock()
                 .map_err(|_| anyhow::anyhow!("the budget is poisoned"))?;
-            let left = s.cap.saturating_sub(s.spent + s.reserved);
+            let settled = s.cap.saturating_sub(s.spent);
+            let left = settled.saturating_sub(s.reserved);
+            // Only the others' calls in flight stand in the way: they settle
+            // for less than they reserved, as a rule, so this one waits for
+            // them instead of ending a session the money would cover.
+            if reserve > left && reserve <= settled && s.reserved > 0 {
+                drop(s);
+                std::thread::sleep(std::time::Duration::from_millis(250));
+                continue;
+            }
             let view = Budget {
                 cap_micro: left,
                 spent_micro: 0,
             };
             if let Next::Finished(_) = session.before_call(&view) {
-                break;
+                break 'calls;
             }
             s.reserved += reserve;
+            break;
         }
         let sent = newera_agent::Provider::send(&mut provider, &session.request());
         let mut local = Budget {
             cap_micro: u64::MAX,
             spent_micro: 0,
         };
+        // A key refused, a provider busy past the retries or a network down
+        // say nothing of the agent: not a measurement, and the key stays to
+        // be run again once fixed.
+        let mut not_measured = None;
         let next = match sent {
             Ok(reply) => session.absorb(reply, &doc, &mut local, &mut |_| {}),
             Err(error) => {
                 let (finish, added) = session.fail(&error);
                 // A lost answer may have been charged: count the worst case.
                 local.spent_micro += added;
+                if matches!(
+                    error.kind,
+                    ErrorKind::Auth | ErrorKind::Busy | ErrorKind::Transport
+                ) {
+                    not_measured = Some(error.to_string());
+                }
                 Next::Finished(finish)
             }
         };
@@ -417,6 +452,9 @@ fn run_one(
         if local.spent_micro > 0 {
             journal.spent(task.id, cell, local.spent_micro)?;
         }
+        if let Some(why) = not_measured {
+            anyhow::bail!("{why} (not recorded: it runs again on the next `run`)");
+        }
         if let Next::Finished(_) = next {
             break;
         }
@@ -428,7 +466,19 @@ fn run_one(
         .flat_map(|c| c.tools.iter().cloned())
         .collect();
     let summary = session.report().summary;
-    let kept = project_path(out, task.id, cell, rep);
+    let mut kept = project_path(out, task.id, cell, rep);
+    // A session cut by the cap runs again under the same key: its project
+    // is kept apart, so the retry does not overwrite it.
+    if session.report().finish == newera_agent::Finish::Budget {
+        let when = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_millis());
+        kept.set_extension(format!("cut-{when}.newera"));
+    }
+    let file = kept
+        .file_name()
+        .map(|f| f.to_string_lossy().into_owned())
+        .unwrap_or_default();
     if let Some(dir) = kept.parent() {
         std::fs::create_dir_all(dir)?;
     }
@@ -440,7 +490,7 @@ fn run_one(
         tools_used: &tools_used,
         summary: &summary,
     });
-    Ok((session, failures, seconds))
+    Ok((session, failures, seconds, file))
 }
 
 /// Checks every kept project again and rewrites the record. The old record
@@ -453,7 +503,7 @@ fn recheck(out: &Path, cap: f64) -> anyhow::Result<()> {
         let Some(task) = TASKS.iter().find(|t| t.id == run.task) else {
             continue;
         };
-        let kept = project_path(out, &run.task, &run.cell, run.rep);
+        let kept = kept_project(out, run);
         if !kept.exists() {
             continue;
         }
@@ -482,7 +532,11 @@ fn recheck(out: &Path, cap: f64) -> anyhow::Result<()> {
         text.push_str(&serde_json::to_string(run)?);
         text.push('\n');
     }
-    std::fs::write(&log, text)?;
+    // Written beside it and then put in its place: a write that fails midway
+    // leaves the old log whole, and the backup is always of a whole log.
+    let fresh = out.join("runs.jsonl.tmp");
+    std::fs::write(&fresh, text)?;
+    std::fs::rename(&fresh, &log)?;
     eprintln!("checked {checked} kept projects again; {changed} changed their verdict");
     write_report(out, cap)
 }
@@ -508,7 +562,9 @@ fn write_report(out: &Path, cap: f64) -> anyhow::Result<()> {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
         .unwrap_or_default();
     let tasks: Vec<&str> = TASKS.iter().map(|t| t.id).collect();
-    let r = report::build(&runs, &tasks, cap, &prices.checked, &generated);
+    let mut r = report::build(&runs, &tasks, cap, &prices.checked, &generated);
+    let journal = usd(Journal::total(&out.join("spend.jsonl"))?);
+    r.counted_usd = r.spent_usd.max(journal);
     std::fs::write(out.join("report.json"), serde_json::to_string_pretty(&r)?)?;
     std::fs::write(out.join("report.md"), report::markdown(&r))?;
     eprintln!(
@@ -522,12 +578,34 @@ fn write_report(out: &Path, cap: f64) -> anyhow::Result<()> {
 
 fn run(matrix: &Matrix, max_usd: f64, jobs: usize, out: &Path) -> anyhow::Result<()> {
     std::fs::create_dir_all(out)?;
+    // One run per folder: two would each read the same spending and admit
+    // calls against their own copy of what is left. The lock goes with the
+    // process, however it ends.
+    let lock = std::fs::File::create(out.join(".lock"))?;
+    lock.try_lock().map_err(|_| {
+        anyhow::anyhow!(
+            "another run is using {}: wait for it, or use another --out",
+            out.display()
+        )
+    })?;
     let log = out.join("runs.jsonl");
     let done = read_runs(&log)?;
     let journal_path = out.join("spend.jsonl");
+    let recorded: u64 = done.iter().map(|r| r.cost_micro).sum();
+    // Results from before the journal: what they cost goes into it first, so
+    // the journal alone says what was spent from then on.
+    if !journal_path.exists() && recorded > 0 {
+        std::fs::write(
+            &journal_path,
+            format!(
+                "{}\n",
+                serde_json::json!({"adopted": "runs.jsonl", "micro": recorded})
+            ),
+        )?;
+    }
     // What was spent comes from the journal, which notes every call at once;
-    // runs only land when they finish. The larger of the two is what left.
-    let already = Journal::total(&journal_path)?.max(done.iter().map(|r| r.cost_micro).sum());
+    // runs only land when they finish.
+    let already = Journal::total(&journal_path)?.max(recorded);
     let journal = Journal::open(&journal_path)?;
     // A session cut by the cap is not a measurement: it runs again when there
     // is budget (what it spent stays counted). A run of an earlier version of
@@ -587,7 +665,7 @@ fn run(matrix: &Matrix, max_usd: f64, jobs: usize, out: &Path) -> anyhow::Result
                     if shared.lock().is_ok_and(|s| s.spent >= s.cap) {
                         return;
                     }
-                    let (session, failures, seconds) =
+                    let (session, failures, seconds, project) =
                         match run_one(&task, &cell, rep, &shared, &prices, &journal, out) {
                             Ok(done) => done,
                             Err(e) => {
@@ -616,6 +694,7 @@ fn run(matrix: &Matrix, max_usd: f64, jobs: usize, out: &Path) -> anyhow::Result
                         tools_used: r.calls.iter().flat_map(|c| c.tools.clone()).collect(),
                         summary: r.summary.chars().take(4000).collect(),
                         prompt_version: r.prompt_version.clone(),
+                        project: Some(project),
                     };
                     let written = serde_json::to_string(&record)
                         .map_err(anyhow::Error::from)
