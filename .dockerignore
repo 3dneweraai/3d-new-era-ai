@@ -5,4 +5,7 @@
 !Cargo.toml
 !Cargo.lock
 !crates
+# A workspace member: its manifest and code, so cargo can read the workspace.
+!examples/agent-bench/Cargo.toml
+!examples/agent-bench/src
 crates/**/target

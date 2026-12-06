@@ -4,3 +4,7 @@ _site
 .git
 site
 docs
+examples/plugins
+examples/agent-bench/measured
+examples/agent-bench/projects
+examples/agent-bench/results*
