@@ -109,10 +109,10 @@ fn run(
                 let reply = provider.send(&session.request());
                 let next = match reply {
                     Err(error) => {
-                        let failed = session.fail(&error);
+                        let (failed, added) = session.fail(&error);
                         // A lost answer may still have been billed: count the
                         // worst case.
-                        budget.spent_micro += session.unconfirmed_micro();
+                        budget.spent_micro += added;
                         Next::Finished(failed)
                     }
                     Ok(reply) => session.absorb(reply, &doc, &mut budget, &mut |e| {
@@ -168,9 +168,9 @@ fn run(
             };
             let next = match reply {
                 Err(error) => {
-                    let failed = session.fail(&error);
+                    let (failed, added) = session.fail(&error);
                     // A lost answer may still have been billed: count the worst case.
-                    budget.spent_micro += session.unconfirmed_micro();
+                    budget.spent_micro += added;
                     Next::Finished(failed)
                 }
                 Ok(reply) => session.absorb(reply, &doc, &mut budget, &mut |e| {
