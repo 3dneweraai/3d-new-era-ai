@@ -8,6 +8,18 @@
 # Cloudflare Tunnel, que roda como systemd no host e conecta de DENTRO
 # pra fora. A VPS não tem porta de entrada aberta (ufw default deny), e
 # é isso que sustenta o resto do desenho.
+#
+# Tetos de memória e CPU se ajustam no `.env` da máquina, SEM PR e sem
+# deploy — o rsync do deploy não toca no `.env`:
+#
+#   APP_MEM_LIMIT     teto de memória da app       (padrão: 2g)
+#   APP_CPU_LIMIT     teto de CPU da app, núcleos  (padrão: 1.5)
+#   PG_MEM_LIMIT      teto de memória do Postgres  (padrão: 1g)
+#   BACKUP_MEM_LIMIT  teto de memória do backup    (padrão: 512m)
+#
+# Pra valer na hora, sem reiniciar: `docker update --memory X --memory-swap 2X
+# <container>` (memória) ou `docker update --cpus X <container>` (CPU).
+# Pra ficar: a mesma variável no `.env`.
 
 name: newera-relay
 
@@ -58,11 +70,11 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    mem_limit: 2g
+    mem_limit: ${APP_MEM_LIMIT:-2g}
     # Teto de CPU, em núcleos. 0 é sem teto (o padrão). Quem faz trabalho
     # pesado de CPU (render, relatório) põe um teto pra não roubar os
     # núcleos das outras apps da mesma máquina.
-    cpus: 1.5
+    cpus: ${APP_CPU_LIMIT:-1.5}
     pids_limit: 256
 
     logging:
@@ -130,7 +142,10 @@ services:
     # compartilhada pra hash join e sort paralelo. Com 64MB, query
     # grande falha com "could not resize shared memory segment".
 
-    mem_limit: 512m
+    # 512m ficou apertado: o pico chegou a 461 MB (90%), com
+    # shared_buffers 128MB + maintenance_work_mem 256MB num vacuum ou
+    # criação de índice. Passou do teto, o Docker mata o banco (OOM).
+    mem_limit: ${PG_MEM_LIMIT:-1g}
     logging:
       driver: syslog
       options:
@@ -181,7 +196,7 @@ services:
     security_opt:
       - no-new-privileges:true
     cap_drop: [ALL]
-    mem_limit: 512m
+    mem_limit: ${BACKUP_MEM_LIMIT:-512m}
     logging:
       driver: syslog
       options:
