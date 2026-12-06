@@ -3670,6 +3670,19 @@
     "description": "Parametric joinery and interiors: the server computes every board, clearance and rule and answers {id,name,size,parts,hardware,notes}. Workshop advice (a board nobody stocks, a sagging shelf) comes back in notes and the piece is built anyway; only what has no geometry fails, saying why. kind + p: cabinet {w,h,d cm; t 15|18|25 mm; back mm; board MDP|MDF; front_board, front_t; door hinged|sliding|drawers|lift|none; doors; shelves; drawers; dividers; plinth; cooktop; top_cutout [x,y,w,d] cm from the left-back; color; front finish} · slats {w,h cm; slat, thickness, gap mm; orientation vertical|horizontal; backing; finish} · countertop {length,depth,height,thickness cm; material; support none|legs|brackets; cutouts [{kind sink|cooktop|grommet, x, w?, d?}]} · cove {room or pts; type open|closed|inverted; ceiling, width, drop, slot cm; led} · shadow_gap {room or pts; ceiling, gap, depth cm; led} · sofa {length,depth,seat,back cm; arms straight|rounded|none; modules; color}. Place with at|wall(+along), angle, elev. Change a build with id + p holding only the new values; a new size keeps its back (anchor back|front|left|right|bottom|top|+x|-x|+y|-y|center). dry=true validates only.",
     "inputSchema": {
       "$defs": {
+        "Facing": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point2",
+              "description": "A point `[x, y]` to turn toward"
+            },
+            {
+              "description": "A side (`+x`, `-x`, `+y`, `-y`) or the id of an element to turn toward",
+              "type": "string"
+            }
+          ],
+          "description": "Where a placed piece's front looks"
+        },
         "Point2": {
           "description": "[x, y] cm",
           "items": {
@@ -3704,6 +3717,10 @@
         "elev": {
           "description": "Bottom above the floor, cm (wall cabinets)",
           "type": "number"
+        },
+        "facing": {
+          "$ref": "#/$defs/Facing",
+          "description": "Instead of `angle`: the side the front looks to; with `wall`, which face"
         },
         "id": {
           "description": "Or an existing build's group id: `p` holds only what changes",

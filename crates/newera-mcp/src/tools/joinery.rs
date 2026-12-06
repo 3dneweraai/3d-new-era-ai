@@ -31,11 +31,7 @@ pub(crate) struct JoineryParams {
     along: Option<f64>,
     /// Clockwise degrees.
     angle: Option<f64>,
-    /// Which way its front looks, instead of `angle`: a side (`+x`, `-x`,
-    /// `+y`, `-y`), or a point `[x,y]` or an element id to turn toward. With
-    /// `wall` it picks the wall's side, as `place` does; without either, `at`
-    /// on one side of the wall picks that side, and with neither the face
-    /// that borders a room.
+    /// Instead of `angle`: the side the front looks to; with `wall`, which face.
     facing: Option<edit::Facing>,
     /// Bottom above the floor, cm (wall cabinets).
     elev: Option<f64>,
@@ -171,7 +167,7 @@ fn face_note(
 #[tool_router(router = joinery_router, vis = "pub(crate)")]
 impl NewEraMcp {
     #[tool(
-        description = "Parametric joinery and interiors: the server computes every board, clearance and rule and answers {id,name,size,parts,hardware,notes}. Workshop advice (a board nobody stocks, a sagging shelf) comes back in notes and the piece is built anyway; only what has no geometry fails, saying why. kind + p: cabinet {w,h,d cm; t 15|18|25 mm; back mm; board MDP|MDF; front_board, front_t; door hinged|sliding|drawers|lift|none; doors; shelves; drawers; dividers; plinth; cooktop; top_cutout [x,y,w,d] cm from the left-back; color; front finish} · slats {w,h cm; slat, thickness, gap mm; orientation vertical|horizontal; backing; finish} · countertop {length,depth,height,thickness cm; material; support none|legs|brackets; cutouts [{kind sink|cooktop|grommet, x, w?, d?}]} · cove {room or pts; type open|closed|inverted; ceiling, width, drop, slot cm; led} · shadow_gap {room or pts; ceiling, gap, depth cm; led} · sofa {length,depth,seat,back cm; arms straight|rounded|none; modules; color}. Place with at|wall(+along), angle or facing=+x|-x|+y|-y|[x,y]|<id> (with wall: the side its front looks to; default the room the wall borders, the reply says which), elev. Change a build with id + p holding only the new values; a new size keeps its back (anchor back|front|left|right|bottom|top|+x|-x|+y|-y|center). dry=true validates only."
+        description = "Parametric joinery and interiors: the server computes every board, clearance and rule and answers {id,name,size,parts,hardware,notes}. Workshop advice (a board nobody stocks, a sagging shelf) comes back in notes and the piece is built anyway; only what has no geometry fails, saying why. kind + p: cabinet {w,h,d cm; t 15|18|25 mm; back mm; board MDP|MDF; front_board, front_t; door hinged|sliding|drawers|lift|none; doors; shelves; drawers; dividers; plinth; cooktop; top_cutout [x,y,w,d] cm from the left-back; color; front finish} · slats {w,h cm; slat, thickness, gap mm; orientation vertical|horizontal; backing; finish} · countertop {length,depth,height,thickness cm; material; support none|legs|brackets; cutouts [{kind sink|cooktop|grommet, x, w?, d?}]} · cove {room or pts; type open|closed|inverted; ceiling, width, drop, slot cm; led} · shadow_gap {room or pts; ceiling, gap, depth cm; led} · sofa {length,depth,seat,back cm; arms straight|rounded|none; modules; color}. Place with at|wall(+along), angle, elev. Change a build with id + p holding only the new values; a new size keeps its back (anchor back|front|left|right|bottom|top|+x|-x|+y|-y|center). dry=true validates only."
     )]
     pub(crate) fn joinery(
         &self,

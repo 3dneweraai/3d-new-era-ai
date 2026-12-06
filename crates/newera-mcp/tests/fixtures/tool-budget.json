@@ -1,5 +1,5 @@
 {
-  "total": 133072,
+  "total": 133445,
   "tools": {
     "accept": {
       "total": 1455,
@@ -212,9 +212,9 @@
       "output": 481
     },
     "joinery": {
-      "total": 3098,
+      "total": 3473,
       "description": 1196,
-      "input": 1411,
+      "input": 1786,
       "output": 295
     },
     "layout": {
@@ -332,9 +332,9 @@
       "output": 175
     },
     "update": {
-      "total": 9828,
+      "total": 9826,
       "description": 1001,
-      "input": 7687,
+      "input": 7685,
       "output": 939
     },
     "variants": {
