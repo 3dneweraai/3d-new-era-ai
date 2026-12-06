@@ -745,8 +745,20 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
             if i == j || levels[j] != levels[i] || !serves_seats(&table.catalog) {
                 continue;
             }
-            let (lo, hi) = crate::measure::plan_bounds(table);
-            let near = Point2::new(center.x.clamp(lo.x, hi.x), center.y.clamp(lo.y, hi.y));
+            // The table as drawn, turned with it: its bounding box would
+            // take a chair beside a turned table for one under it.
+            let footprint = polygon(&table.plan_shape());
+            let here = geo::Point::new(center.x, center.y);
+            let near = if geo::Contains::contains(&footprint, &here) {
+                center
+            } else {
+                match geo::ClosestPoint::closest_point(footprint.exterior(), &here) {
+                    geo::Closest::Intersection(p) | geo::Closest::SinglePoint(p) => {
+                        Point2::new(p.x(), p.y())
+                    }
+                    geo::Closest::Indeterminate => continue,
+                }
+            };
             let gap = center.distance(near);
             if gap <= reach && nearest.as_ref().is_none_or(|(g, ..)| gap < *g) {
                 nearest = Some((gap, table.id, near));
@@ -951,12 +963,11 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
                 || piece.is_opening()
                 || piece.discipline.is_some()
                 || piece.height <= FLAT
-                || piece.height_range().0 >= PASSAGE_HEAD
             {
                 continue;
             }
             let footprint = polygon(&piece.plan_shape());
-            if footprint.intersection(&gap.zone).unsigned_area() > MIN_OVERLAP {
+            if walkway_hits(&gap.zone, piece, &footprint) {
                 issues.push(Issue::BlocksPassage {
                     by: piece.id,
                     walls: gap.walls,
@@ -1557,6 +1568,23 @@ const PASSAGE_APPROACH: f64 = 60.0;
 /// What starts this high is over the heads of whoever walks through, cm.
 const PASSAGE_HEAD: f64 = 200.0;
 
+/// Whether `piece` stands in the walkway `zone`, under the head of whoever
+/// walks through: a stair's underside climbs with its steps, so the high end
+/// of a flight leaves the way under it free while the low end blocks it.
+fn walkway_hits(zone: &Polygon<f64>, piece: &Furniture, footprint: &Polygon<f64>) -> bool {
+    let shared = zone.intersection(footprint);
+    if shared.unsigned_area() <= MIN_OVERLAP {
+        return false;
+    }
+    if straight_flight(piece) {
+        return shared
+            .iter()
+            .flat_map(|p| p.exterior().coords())
+            .any(|c| flight_underside(piece, Point2::new(c.x, c.y)) < PASSAGE_HEAD);
+    }
+    crate::solid::hits_prism(piece, zone, 1.0, |_| PASSAGE_HEAD)
+}
+
 /// An opening with no door, and the room around it that must stay free.
 struct WallGap {
     walls: [WallId; 2],
@@ -1569,10 +1597,13 @@ struct WallGap {
 /// each other across 60 to 250 cm, ends that no other wall meets (a corner
 /// or a tee is not an opening), with no door or window drawn in the gap.
 fn wall_gaps(home: &Home, wanted: &dyn Fn(Option<LevelId>) -> bool) -> Vec<WallGap> {
-    let walls: Vec<&crate::Wall> = home
-        .walls
+    // Every wall on the storeys asked about, curved ones included: an arc
+    // that starts where a straight wall ends makes that end a corner.
+    let every: Vec<&crate::Wall> = home.walls.iter().filter(|w| wanted(w.level)).collect();
+    let walls: Vec<&crate::Wall> = every
         .iter()
-        .filter(|w| wanted(w.level) && !w.is_arc() && w.start.distance(w.end) > 1.0)
+        .copied()
+        .filter(|w| !w.is_arc() && w.start.distance(w.end) > 1.0)
         .collect();
     let level = |w: &crate::Wall| home.resolve_level(w.level);
     let unit = |a: Point2, b: Point2| {
@@ -1581,11 +1612,15 @@ fn wall_gaps(home: &Home, wanted: &dyn Fn(Option<LevelId>) -> bool) -> Vec<WallG
     };
     // An end no other wall comes near: where a wall just stops.
     let free = |w: &crate::Wall, end: Point2| {
-        walls.iter().all(|&o| {
+        let reach = |o: &crate::Wall| f64::midpoint(o.thickness, w.thickness) + 1.0;
+        every.iter().all(|&o| {
             std::ptr::eq(o, w)
                 || level(o) != level(w)
-                || end.distance_to_segment(o.start, o.end)
-                    > f64::midpoint(o.thickness, w.thickness) + 1.0
+                || if o.is_arc() {
+                    end.distance(o.start).min(end.distance(o.end)) > reach(o)
+                } else {
+                    end.distance_to_segment(o.start, o.end) > reach(o)
+                }
         })
     };
     let openings: Vec<(Option<LevelId>, Polygon<f64>)> = home
@@ -1617,11 +1652,11 @@ fn wall_gaps(home: &Home, wanted: &dyn Fn(Option<LevelId>) -> bool) -> Vec<WallG
                     if !(PASSAGE_WIDTH.0..=PASSAGE_WIDTH.1).contains(&width) {
                         continue;
                     }
-                    // On one line: across the gap, the ends are offset by
-                    // less than half a wall.
-                    let along = ((pb.x - pa.x) * da.x + (pb.y - pa.y) * da.y).abs();
-                    let offset = (width * width - along * along).max(0.0).sqrt();
-                    if offset > a.thickness.max(b.thickness) / 2.0 {
+                    // On one line: each end lies within half a wall of the
+                    // other wall's line, whichever wall is taken first.
+                    let off_a = ((pb.x - pa.x) * da.y - (pb.y - pa.y) * da.x).abs();
+                    let off_b = ((pa.x - pb.x) * db.y - (pa.y - pb.y) * db.x).abs();
+                    if off_a.max(off_b) > a.thickness.max(b.thickness) / 2.0 {
                         continue;
                     }
                     // Each wall goes away from the gap, not along it.
@@ -1662,9 +1697,10 @@ fn wall_gaps(home: &Home, wanted: &dyn Fn(Option<LevelId>) -> bool) -> Vec<WallG
     out
 }
 
-/// Whether chairs are drawn up to this piece: a dining table or a desk.
+/// Whether chairs are drawn up to this piece: a dining table, round or not,
+/// or a desk.
 fn serves_seats(catalog: &str) -> bool {
-    catalog.starts_with("dining-table") || catalog == "desk"
+    catalog.starts_with("dining-table") || matches!(catalog, "round-table" | "desk")
 }
 
 /// Whether this piece is opened from the front — a cabinet, a fridge, a
@@ -2828,6 +2864,34 @@ mod tests {
         // Lowered 40 cm, it comes down into the opening.
         roof.elevation = 210.0;
         assert!(window_obstruction(&window, &roof).is_some());
+    }
+
+    /// The table is measured as drawn: a chair beside a table turned 45°
+    /// sits inside the table's bounding box and still faces away from it;
+    /// a round table serves chairs too.
+    #[test]
+    fn a_turned_or_round_table_still_has_its_chairs() {
+        let found = |catalog: &str, table_angle: f64, at: (f64, f64), seat_angle: f64| {
+            let mut home = Home::default();
+            let mut table = piece(1, (250.0, 200.0), (120.0, 80.0, 75.0));
+            table.catalog = catalog.into();
+            table.angle = table_angle;
+            let mut chair = piece(2, at, (45.0, 45.0, 90.0));
+            chair.catalog = "chair".into();
+            chair.angle = seat_angle;
+            home.furniture = vec![table, chair];
+            check_layout(&home).into_iter().find_map(|i| match i {
+                Issue::FacesAway { angle, .. } => Some(angle),
+                _ => None,
+            })
+        };
+        // 32 cm off the turned table's corner side, looking away from it.
+        let angle = found("dining-table-4", 45.0, (315.0, 265.0), 315.0).expect("faces away");
+        assert!((angle - 135.0).abs() < 1e-6, "{angle}");
+        // The same chair turned to the table says nothing.
+        assert_eq!(found("dining-table-4", 45.0, (315.0, 265.0), 135.0), None);
+        // A round table, a chair 25 cm off its edge looking away.
+        assert!(found("round-table", 0.0, (250.0, 265.0), 0.0).is_some());
     }
 
     /// A gap between two walls on one line is an opening with no door: a

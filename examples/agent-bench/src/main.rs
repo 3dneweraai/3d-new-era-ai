@@ -525,6 +525,7 @@ fn recheck(out: &Path, cap: f64) -> anyhow::Result<()> {
         }
         run.passed = passed;
         run.failures = failures;
+        run.checks = checks::CHECKS;
     }
     std::fs::copy(&log, out.join("runs.jsonl.before-recheck"))?;
     let mut text = String::new();
@@ -695,6 +696,7 @@ fn run(matrix: &Matrix, max_usd: f64, jobs: usize, out: &Path) -> anyhow::Result
                         summary: r.summary.chars().take(4000).collect(),
                         prompt_version: r.prompt_version.clone(),
                         project: Some(project),
+                        checks: checks::CHECKS,
                     };
                     let written = serde_json::to_string(&record)
                         .map_err(anyhow::Error::from)

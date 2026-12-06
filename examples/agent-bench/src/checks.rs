@@ -5,6 +5,12 @@ use newera_agent::tools::read;
 use newera_core::{Furniture, Home, Point2, SharedDocument};
 use serde_json::{Value, json};
 
+/// The version of the grading: raised whenever a check grades differently,
+/// so a run graded before is known for what it is (`recheck` grades it
+/// again). 1: the first checks; 2: `faces_away` and `blocks_passage` are
+/// errors.
+pub(crate) const CHECKS: u32 = 2;
+
 /// The `layout` finding kinds that are real errors: something collides,
 /// blocks, or sits in the wrong place. The others (`loose`, `turned`,
 /// `unclear_front`…) are warnings and fail nothing.
