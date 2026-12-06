@@ -1448,6 +1448,50 @@ mod tests {
         );
     }
 
+    /// A door in one wall piece that swings into the hallway does not hide a
+    /// switch on the other room's face of the next piece in line; one on the
+    /// hallway face, within the leaf, is still behind it (3D-NEW-ERA-AI-7S).
+    #[test]
+    fn a_door_leaf_does_not_hide_the_other_rooms_face_of_the_next_wall_piece() {
+        let mut home = Home::default();
+        for (id, a, b) in [(81, 0.0, 200.0), (80, 200.0, 500.0)] {
+            let mut w = Wall::new(WallId(id), Point2::new(a, 0.0), Point2::new(b, 0.0));
+            w.height = 270.0;
+            home.walls.push(w);
+        }
+        // Turned half a turn: the leaf swings to -y (the hallway) and, hinged
+        // on its local left, folds back over x 190..270 in plan.
+        home.furniture.push(Furniture {
+            id: FurnitureId(96),
+            catalog: "door".into(),
+            name: "Porta".into(),
+            position: Point2::new(150.0, 0.0),
+            angle: 180.0,
+            width: 80.0,
+            depth: 15.0,
+            height: 210.0,
+            opening: Some(Opening {
+                kind: OpeningKind::Door,
+                leaves: 1,
+                ..Opening::default()
+            }),
+            ..Furniture::default()
+        });
+        let switch = |at: (f64, f64)| Furniture {
+            catalog: "switch".into(),
+            name: "Interruptor".into(),
+            ..outlet(110.0, at)
+        };
+        assert!(
+            hidden(&home, &switch((210.0, 9.5))).is_none(),
+            "on the other room's face of the next wall piece"
+        );
+        assert!(
+            hidden(&home, &switch((210.0, -9.5))).is_some(),
+            "on the hallway face the leaf swings toward"
+        );
+    }
+
     #[test]
     fn a_point_keeps_clear_of_door_frames_window_sills_and_appliances() {
         let mut home = Home::default();
