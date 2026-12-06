@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.7.0] - 2026-12-06
+
+The AI assistant comes into the editor. Before it did, a benchmark of 15 design tasks measured
+which model and settings get them right, and at what cost. Claude Haiku 5.5 at medium effort
+passed 95% of them at about US$ 0.02 a request. Thank you again to Sentry's Seer, which
+proposed the skylight and joinery fixes below (#318, #319) and a regression test for a door
+that hid a switch on the next wall (#317).
+
 ### Added
 
 - `newera agent "request"` runs the built-in AI assistant on a project from the command line,
@@ -50,6 +58,12 @@ All notable changes to this project are documented here. The format follows
 - `create` names any room under 1 m² in its reply (`small=r5`). A room typed in metres
   instead of centimetres is a few square centimetres. It used to pass without a word, and
   the plan came out empty.
+- `create` with `px=true` now converts skylight centers along with the roof's points. Before,
+  the centers stayed in pixels. A skylight centered off the roof is now refused with its index.
+  Before, it was dropped without a word.
+- `joinery` on a wall now takes `facing` to say which side its front looks to, and `at` on one
+  side of the wall picks that side. Before, a build could only land on the face that borders a
+  room, unless an exact angle was given.
 
 ## [3.6.0] - 2026-12-04
 
@@ -1809,7 +1823,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.6.0...HEAD
+[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.0...HEAD
+[3.7.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.4.1...v3.5.0
 [3.4.1]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.4.0...v3.4.1
