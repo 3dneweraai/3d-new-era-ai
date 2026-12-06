@@ -299,7 +299,7 @@ fn visuals(t: Tokens) -> Visuals {
     } else {
         Color32::from_rgba_unmultiplied(0, 0, 0, 8)
     };
-    visuals.code_bg_color = t.inset;
+    visuals.code.bg_color = t.inset;
     visuals.hyperlink_color = t.accent;
     visuals.warn_fg_color = t.warn;
     visuals.error_fg_color = t.danger;
@@ -307,7 +307,8 @@ fn visuals(t: Tokens) -> Visuals {
     visuals.menu_corner_radius = CornerRadius::same(8);
     // Zebra stripes are for tables of numbers, and each of those asks for
     // them: a form of properties reads better on one plain surface.
-    visuals.striped = false;
+    visuals.grid.striped = false;
+    visuals.table.striped = false;
     visuals.indent_has_left_vline = true;
     visuals.slider_trailing_fill = true;
     visuals.resize_corner_size = 10.0;

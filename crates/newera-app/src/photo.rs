@@ -244,7 +244,7 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context) {
         }
         if let Some((_, texture, _)) = &window.result {
             let width = ui.available_width();
-            let size = texture.size_vec2();
+            let size = texture.resolution_vec2();
             ui.image((
                 texture.id(),
                 egui::vec2(width, width * size.y / size.x.max(1.0)),
