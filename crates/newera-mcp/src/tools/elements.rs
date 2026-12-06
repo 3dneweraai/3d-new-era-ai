@@ -416,6 +416,11 @@ impl NewEraMcp {
             reply.push_str(&created.short.join(","));
             reply.push_str(" (shorter than thick: coordinates are cm, metres ×100?)");
         }
+        if !created.small_rooms.is_empty() {
+            reply.push_str(" small=");
+            reply.push_str(&created.small_rooms.join(","));
+            reply.push_str(" (under 1 m²: coordinates are cm, metres ×100?)");
+        }
         Ok(reply)
     }
     #[tool(

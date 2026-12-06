@@ -110,6 +110,10 @@ struct Cost {
 struct Budget {
     /// `tools/list` as one compact JSON array, in bytes.
     total: usize,
+    /// The server instructions, in bytes: they go out with every session,
+    /// beside the tools.
+    #[serde(default)]
+    instructions: usize,
     tools: BTreeMap<String, Cost>,
 }
 
@@ -178,6 +182,13 @@ fn every_tool_fits_its_budget() {
             budget.total
         ));
     }
+    let said = instructions().len();
+    if said > budget.instructions {
+        over.push(format!(
+            "instructions: {said} bytes, budget {}",
+            budget.instructions
+        ));
+    }
     assert!(
         over.is_empty(),
         "the tool surface grew past its budget (docs/MCP-TOOLS.md says how to pay for it):\n  {}",
@@ -230,9 +241,46 @@ fn update_tool_budget() {
             c.total, c.description, c.input, c.output
         );
     }
-    let budget = Budget { total, tools: each };
+    let said = instructions().len();
+    println!("instructions: {said} bytes");
+    let budget = Budget {
+        total,
+        instructions: said,
+        tools: each,
+    };
     let json = serde_json::to_string_pretty(&budget).expect("json");
     std::fs::write(budget_path(), format!("{json}\n")).expect("write");
+}
+
+/// What every session starts with — the server instructions and the tool
+/// definitions — is the same bytes every time, in every place: no time, no
+/// person, no version, no order that depends on a hash. A client's prompt
+/// cache keys on that prefix, and one byte that moves between sessions makes
+/// every session pay for all of it again.
+#[test]
+fn the_prefix_is_the_same_bytes_every_time() {
+    use crate::surface::{Transport, instructions as said_in, tools as listed_in};
+    let once = (
+        instructions(),
+        serde_json::to_string(&crate::tools()).expect("json"),
+    );
+    let again = (
+        instructions(),
+        serde_json::to_string(&crate::tools()).expect("json"),
+    );
+    assert!(
+        once == again,
+        "the instructions or tools/list changed between two servers"
+    );
+    for place in [Transport::Native, Transport::Browser, Transport::Cloud] {
+        assert_eq!(said_in(place), said_in(place), "{place:?} instructions");
+        assert_eq!(listed_in(place), listed_in(place), "{place:?} tools");
+    }
+    let version = env!("CARGO_PKG_VERSION");
+    assert!(
+        !once.0.contains(version) && !once.1.contains(version),
+        "the prefix names the version {version}: every release would start every cache over"
+    );
 }
 
 // ---------------------------------------------------------------- names

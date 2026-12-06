@@ -55,13 +55,9 @@ impl EndKind {
         }
     }
 
-    /// Closed filler panel, cm.
-    fn filler(self) -> f64 {
-        if self == Self::Wall {
-            CORNER_FILLER
-        } else {
-            0.0
-        }
+    /// Closed filler panel, cm, at a wall corner `corner` wide.
+    fn filler(self, corner: f64) -> f64 {
+        if self == Self::Wall { corner } else { 0.0 }
     }
 }
 
@@ -198,6 +194,18 @@ impl Default for RunParams {
 }
 
 impl RunParams {
+    /// The filler at a wall corner, cm. A door hinged on the corner side
+    /// opens to stand past its hinge by its own thickness and, on its outer
+    /// face, the handle: the filler takes both and a centimetre of play, to
+    /// the half centimetre above, and never less than [`CORNER_FILLER`]. With
+    /// 3 cm, an 18 mm door and a bar handle met the other wall.
+    #[must_use]
+    pub fn corner_filler(&self) -> f64 {
+        let front = self.front_t.unwrap_or(self.t) / 10.0;
+        let needed = front + self.handle.reach() + 1.0;
+        ((needed * 2.0 - 1e-9).ceil() / 2.0).max(CORNER_FILLER)
+    }
+
     /// Height, depth and elevation for the row.
     pub fn sizes(&self) -> (f64, f64, f64) {
         let (h, d, elev) = match self.row {
@@ -219,7 +227,8 @@ const FRIDGE_AIR: f64 = 5.0;
 const FRAME_TRIM: f64 = 5.0;
 /// Gap beside a freestanding stove, cm.
 const HEAT_GAP: f64 = 2.0;
-/// Filler at a wall corner so doors and handles clear the other wall, cm.
+/// The least filler at a wall corner, cm: a door with no handle still needs
+/// its play ([`RunParams::corner_filler`] adds the door and the handle).
 const CORNER_FILLER: f64 = 3.0;
 /// Narrowest useful module (spice pull-out), cm.
 const SLIM: f64 = 15.0;
@@ -469,6 +478,7 @@ pub fn plan_run(
     p: &RunParams,
 ) -> Result<(Vec<RunModule>, Vec<String>), String> {
     let (h, d, elev) = p.sizes();
+    let corner = p.corner_filler();
     if p.max <= 0.0 || p.target <= 0.0 {
         return Err("A modulação precisa de max e target positivos.".into());
     }
@@ -529,8 +539,12 @@ pub fn plan_run(
         let (c0, c1) = (g.start.clearance(), g.end.clearance());
         let (b0, b1) = (g.blind_start.max(0.0), g.blind_end.max(0.0));
         // A blind panel closes the corner by itself.
-        let f0 = if b0 > 0.0 { 0.0 } else { g.start.filler() };
-        let f1 = if b1 > 0.0 { 0.0 } else { g.end.filler() };
+        let f0 = if b0 > 0.0 {
+            0.0
+        } else {
+            g.start.filler(corner)
+        };
+        let f1 = if b1 > 0.0 { 0.0 } else { g.end.filler(corner) };
         let usable = g.to - g.from - c0 - c1 - f0 - f1;
         let mut x = g.from + c0;
         if c0 + c1 > 0.0 && g.to - g.from > c0 + c1 {
@@ -957,7 +971,8 @@ mod tests {
 
     #[test]
     fn stretches_split_into_even_modules_without_leftovers() {
-        // Corner at 0, fridge from 250: 3 cm filler, 5 cm air, 242 cm of modules.
+        // Corner at 0, fridge from 250: 5.5 cm filler (18 mm door, 2.5 cm bar
+        // handle, 1 cm of play), 5 cm air, 239.5 cm of modules.
         let (modules, notes) = plan_run(
             &[gap(0.0, 250.0, EndKind::Wall, EndKind::Fridge)],
             &[],
@@ -966,12 +981,15 @@ mod tests {
         )
         .unwrap();
         let sizes = cabinets(&modules);
-        assert_eq!(sizes[0], (Role::Filler, 3.0));
+        assert_eq!(sizes[0], (Role::Filler, 5.5));
         let widths: f64 = sizes.iter().map(|s| s.1).sum();
         assert!((widths - 245.0).abs() < 1e-6, "{sizes:?}");
-        // 242 cm → four modules of 60,5 cm, one of them a drawer unit.
+        // 239.5 cm → four even modules of about 59.9 cm, one a drawer unit.
         assert_eq!(sizes.len(), 5, "{sizes:?}");
-        assert!(sizes[1..].iter().all(|s| (s.1 - 60.5).abs() < 0.11));
+        assert!(
+            sizes[1..].iter().all(|s| (s.1 - 239.5 / 4.0).abs() < 0.11),
+            "{sizes:?}"
+        );
         assert_eq!(sizes.iter().filter(|s| s.0 == Role::Drawers).count(), 1);
         assert!(notes.iter().any(|n| n.contains("ventilação")), "{notes:?}");
         // One countertop over modules and filler, stopping at the fridge air.
@@ -1055,14 +1073,35 @@ mod tests {
             .filter(|m| m.role != Role::Countertop && m.from < 200.0)
             .collect();
         assert_eq!(before.last().unwrap().role, Role::Drawers, "{sizes:?}");
-        // 24 cm after the stove − 2 cm heat gap − 3 cm filler = 19 cm pull-out.
-        assert!(sizes.contains(&(Role::Slim, 19.0)), "{sizes:?}");
+        // 24 cm after the stove − 2 cm heat gap − 5.5 cm filler = 16.5 cm
+        // pull-out.
+        assert!(sizes.contains(&(Role::Slim, 16.5)), "{sizes:?}");
         // 10 cm − 5 cm trim → closed with a filler, and said so.
         assert!(sizes.contains(&(Role::Filler, 5.0)), "{sizes:?}");
         assert!(
             notes.iter().any(|n| n.contains("tamponamento")),
             "{notes:?}"
         );
+    }
+
+    /// A door hinged beside a corner opens to stand past its hinge by its
+    /// thickness and its handle: the corner filler makes room for both.
+    #[test]
+    fn the_corner_filler_clears_the_door_and_its_handle() {
+        let filler = |handle: HandleStyle, front_t: Option<f64>| {
+            RunParams {
+                handle,
+                front_t,
+                ..RunParams::default()
+            }
+            .corner_filler()
+        };
+        // 1.8 cm door + 2.5 cm bar + 1 cm of play, to the half centimetre.
+        assert!((filler(HandleStyle::Bar, None) - 5.5).abs() < 1e-9);
+        // A groove: the door and its play only, never under 3 cm.
+        assert!((filler(HandleStyle::Cava, None) - 3.0).abs() < 1e-9);
+        // A 25 mm front with a knob.
+        assert!((filler(HandleStyle::Knob, Some(25.0)) - 6.0).abs() < 1e-9);
     }
 
     #[test]
@@ -1074,7 +1113,7 @@ mod tests {
         let sizes = cabinets(&modules);
         // No filler at the blind end, one at the far corner.
         assert_eq!(sizes.first().unwrap().0, Role::Corner, "{sizes:?}");
-        assert_eq!(*sizes.last().unwrap(), (Role::Filler, 3.0));
+        assert_eq!(*sizes.last().unwrap(), (Role::Filler, 5.5));
         let Build::Cabinet(corner) = &modules
             .iter()
             .find(|m| m.role == Role::Corner)

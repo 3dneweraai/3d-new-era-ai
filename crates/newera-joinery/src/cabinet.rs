@@ -105,6 +105,19 @@ pub enum HandleStyle {
     None,
 }
 
+impl HandleStyle {
+    /// How far the handle stands off the front, cm: a bar or a knob on its
+    /// posts, a profile a few millimetres, a groove or push-to-open nothing.
+    #[must_use]
+    pub fn reach(self) -> f64 {
+        match self {
+            Self::Bar | Self::Knob => BAR_REACH,
+            Self::Profile => 0.3,
+            Self::Cava | Self::None => 0.0,
+        }
+    }
+}
+
 /// A color given as `[r,g,b]` or as `#rrggbb`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(untagged)]
