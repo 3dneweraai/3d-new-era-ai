@@ -3028,7 +3028,7 @@ impl<'de> Deserialize<'de> for Facing {
 
 impl Facing {
     /// The clockwise angle that turns a piece at `from` toward this.
-    fn angle(&self, doc: &Document, from: Point2) -> EditResult<f64> {
+    pub(crate) fn angle(&self, doc: &Document, from: Point2) -> EditResult<f64> {
         let target = match self {
             Self::At(p) => *p,
             Self::Toward(raw) => {
