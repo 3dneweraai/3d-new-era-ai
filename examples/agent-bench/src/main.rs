@@ -16,6 +16,7 @@
 
 mod checks;
 mod fixtures;
+mod gallery;
 mod prompts;
 mod report;
 mod tasks;
@@ -101,6 +102,12 @@ enum Command {
         out: Option<PathBuf>,
         #[arg(long, default_value_t = 30.0)]
         max_usd: f64,
+    },
+    /// Draws the plan every run left and writes `gallery/index.html`, a page
+    /// to look at what the agent did, run by run.
+    Gallery {
+        #[arg(long)]
+        out: Option<PathBuf>,
     },
     /// Rebuilds the report from `runs.jsonl`.
     Report {
@@ -672,6 +679,10 @@ fn main() -> anyhow::Result<()> {
             run(&matrix, max_usd, jobs, &out.unwrap_or_else(default_out))
         }
         Command::Recheck { out, max_usd } => recheck(&out.unwrap_or_else(default_out), max_usd),
+        Command::Gallery { out } => {
+            let out = out.unwrap_or_else(default_out);
+            gallery::write(&out, &read_runs(&out.join("runs.jsonl"))?)
+        }
         Command::Report { out, max_usd } => write_report(&out.unwrap_or_else(default_out), max_usd),
     }
 }

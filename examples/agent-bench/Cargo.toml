@@ -11,6 +11,7 @@ publish = false
 
 [dependencies]
 anyhow.workspace = true
+base64.workspace = true
 clap.workspace = true
 newera-agent.workspace = true
 newera-catalog.workspace = true

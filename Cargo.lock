@@ -294,6 +294,7 @@ name = "agent-bench"
 version = "3.6.0"
 dependencies = [
  "anyhow",
+ "base64 0.23.1",
  "clap",
  "newera-agent",
  "newera-catalog",
