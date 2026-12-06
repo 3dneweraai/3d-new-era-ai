@@ -31,6 +31,7 @@ path = "src/gui.rs"
 [dependencies]
 anyhow.workspace = true
 clap.workspace = true
+newera-agent.workspace = true
 newera-app.workspace = true
 newera-catalog.workspace = true
 newera-core.workspace = true

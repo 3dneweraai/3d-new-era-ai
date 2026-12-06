@@ -1,0 +1,23 @@
+[package]
+name = "agent-bench"
+description = "Design tasks that measure how often the AI assistant succeeds and what it costs (stage 0)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+publish = false
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+newera-agent.workspace = true
+newera-catalog.workspace = true
+newera-core.workspace = true
+newera-sh3d.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `newera agent "request"` runs the built-in AI assistant on a project from the command line,
+  with the same tools as the MCP server, called in process. It needs an Anthropic API key of
+  your own (`ANTHROPIC_API_KEY`). It prints its progress and, at the end, the session's token
+  use and estimated cost as JSON. Steps, output tokens and spending are capped per session.
+  This is a lab tool for measuring what a design session costs before the assistant gets a
+  panel in the editor.
+
 ## [3.6.0] - 2026-12-04
 
 Thank you to Sentry's Seer, which proposed six of the fixes below from the crash reports
