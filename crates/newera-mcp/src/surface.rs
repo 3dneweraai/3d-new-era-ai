@@ -201,6 +201,14 @@ pub fn instructions(transport: Transport) -> String {
              the cloud, kept after every change (projects lists them)."
         }
     };
+    instructions_with(transport, intro)
+}
+
+/// [`instructions`] with an introduction of the caller's own: the assistant
+/// built into the editor is not a client reaching a window, but it offers
+/// what `transport` offers and needs the same map of the tools.
+#[must_use]
+pub fn instructions_with(transport: Transport, intro: &str) -> String {
     let map: Vec<String> = CATEGORIES
         .iter()
         .filter_map(|(what, names)| {

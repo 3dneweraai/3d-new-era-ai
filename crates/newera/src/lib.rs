@@ -3,10 +3,12 @@
 //! - `newera`          opens the editor with the HTTP + MCP server built in
 //! - `newera serve`    runs only the HTTP + MCP server (headless)
 //! - `newera mcp`      speaks MCP over stdio, for clients that spawn processes
+//! - `newera agent`    runs the built-in AI assistant on a project, reporting its cost
 //!
 //! Two binaries share it: `newera` for the terminal and `newera-gui`, which
 //! on Windows opens without a console window behind the editor.
 
+mod agent;
 mod bridge;
 mod demo;
 
@@ -64,6 +66,10 @@ enum Mode {
         #[arg(long)]
         standalone: bool,
     },
+    /// Run the built-in AI assistant once on a project (`--project`, or an
+    /// empty one): progress on stderr, usage and cost as JSON on stdout.
+    /// Needs `ANTHROPIC_API_KEY`.
+    Agent(agent::AgentArgs),
     /// Crash reports and usage notes: `status`, `on`, `off`, or `test` to send
     /// one event and print its id.
     Telemetry {
@@ -83,13 +89,15 @@ pub fn run() -> anyhow::Result<()> {
         Mode::Gui { .. } => "gui",
         Mode::Serve => "serve",
         Mode::Mcp { .. } => "mcp",
+        Mode::Agent(_) => "agent",
         Mode::Telemetry { .. } => "cli",
     };
     let _telemetry = newera_telemetry::init(mode_name);
     // How many people opened it, and on what. One ping, in the background,
     // behind the same switch as the crash reports; `newera telemetry` itself
-    // is the switch and is not counted as using the app.
-    if !matches!(mode, Mode::Telemetry { .. }) {
+    // is the switch and is not counted as using the app, nor is the
+    // assistant's lab run.
+    if !matches!(mode, Mode::Telemetry { .. } | Mode::Agent(_)) {
         newera_telemetry::analytics::opened(mode_name);
     }
 
@@ -139,7 +147,12 @@ pub fn run() -> anyhow::Result<()> {
     } else {
         Home::default()
     });
-    if let Some(path) = &cli.file {
+    // The assistant names its project with --project; the plain file works too.
+    let file = match &mode {
+        Mode::Agent(args) => args.project.clone().or(cli.file),
+        _ => cli.file,
+    };
+    if let Some(path) = &file {
         let opened = newera_sh3d::open_file(&mut document, path)
             .map_err(anyhow::Error::msg)
             .with_context(|| format!("cannot open {}", path.display()))?;
@@ -155,6 +168,7 @@ pub fn run() -> anyhow::Result<()> {
         Mode::Mcp { .. } => runtime()?
             .block_on(newera_mcp::serve_stdio(document))
             .context("MCP stdio server failed"),
+        Mode::Agent(args) => agent::run(&document, &args),
         Mode::Telemetry { .. } => unreachable!("answered above"),
     }
 }
@@ -311,5 +325,44 @@ fn bind_after_reopen(
             }
             other => return other,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use clap::{CommandFactory as _, Parser as _};
+
+    use super::{Cli, Mode};
+
+    #[test]
+    fn the_command_line_is_well_formed() {
+        Cli::command().debug_assert();
+    }
+
+    /// `newera agent` takes the request first and the rest as flags.
+    #[test]
+    fn the_agent_reads_its_request_and_flags() {
+        let cli = Cli::try_parse_from([
+            "newera",
+            "agent",
+            "um quarto 4 × 5 mobiliado",
+            "--model",
+            "claude-sonnet-5-5",
+            "--effort",
+            "medium",
+            "--project",
+            "casa.newera",
+            "--defer-tools",
+        ])
+        .unwrap();
+        let Some(Mode::Agent(args)) = cli.command else {
+            panic!("agent: {:?}", cli.command)
+        };
+        assert_eq!(args.request, "um quarto 4 × 5 mobiliado");
+        assert_eq!(
+            args.project.as_deref(),
+            Some(std::path::Path::new("casa.newera"))
+        );
+        assert!(Cli::try_parse_from(["newera", "agent", "x", "--effort", "max"]).is_err());
     }
 }

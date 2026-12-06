@@ -1,0 +1,123 @@
+{
+  "model": "claude-haiku-5-5",
+  "effort": "low",
+  "defer_tools": false,
+  "max_steps": 12,
+  "max_tokens": 16000,
+  "prices_checked": "2026-12-05",
+  "priced": true,
+  "finish": {
+    "kind": "done"
+  },
+  "steps": 6,
+  "tool_calls": 6,
+  "tool_errors": 1,
+  "usage": {
+    "input": 14,
+    "cache_read": 199094,
+    "cache_write": 40633,
+    "output": 1691
+  },
+  "cost_micro": 7920,
+  "cost_usd": 0.00792,
+  "unconfirmed_micro": 0,
+  "cache_hit": 0.8304545321826471,
+  "calls": [
+    {
+      "step": 1,
+      "id": "msg_011ChjhydiJ8MHfAGZ1TwyRm",
+      "model": "claude-haiku-5-5",
+      "stop": "tool_use",
+      "usage": {
+        "input": 4,
+        "cache_read": 0,
+        "cache_write": 38959,
+        "output": 189
+      },
+      "cost_micro": 4965,
+      "tools": [
+        "home",
+        "catalog"
+      ]
+    },
+    {
+      "step": 2,
+      "id": "msg_011ChjhymqTBuPPd2Mr4Y4pz",
+      "model": "claude-haiku-5-5",
+      "stop": "tool_use",
+      "usage": {
+        "input": 2,
+        "cache_read": 38959,
+        "cache_write": 425,
+        "output": 559
+      },
+      "cost_micro": 723,
+      "tools": [
+        "create"
+      ]
+    },
+    {
+      "step": 3,
+      "id": "msg_011Chjhz3DRNBjnnn85XPZ9Q",
+      "model": "claude-haiku-5-5",
+      "stop": "tool_use",
+      "usage": {
+        "input": 2,
+        "cache_read": 39384,
+        "cache_write": 588,
+        "output": 177
+      },
+      "cost_micro": 557,
+      "tools": [
+        "create"
+      ]
+    },
+    {
+      "step": 4,
+      "id": "msg_011Chjhz9Sik4vBKfAccT2pQ",
+      "model": "claude-haiku-5-5",
+      "stop": "tool_use",
+      "usage": {
+        "input": 2,
+        "cache_read": 39972,
+        "cache_write": 206,
+        "output": 390
+      },
+      "cost_micro": 621,
+      "tools": [
+        "place"
+      ]
+    },
+    {
+      "step": 5,
+      "id": "msg_011ChjhzMAAtBqtLaPwf2he7",
+      "model": "claude-haiku-5-5",
+      "stop": "tool_use",
+      "usage": {
+        "input": 2,
+        "cache_read": 40178,
+        "cache_write": 423,
+        "output": 25
+      },
+      "cost_micro": 468,
+      "tools": [
+        "layout"
+      ]
+    },
+    {
+      "step": 6,
+      "id": "msg_011ChjhzR8navdrfJSw4U7La",
+      "model": "claude-haiku-5-5",
+      "stop": "end_turn",
+      "usage": {
+        "input": 2,
+        "cache_read": 40601,
+        "cache_write": 32,
+        "output": 351
+      },
+      "cost_micro": 586,
+      "tools": []
+    }
+  ],
+  "summary": "Desenhei o quarto de 3 × 3 m (medida interna) com paredes de 15 cm e pé-direito de 2,50 m, com uma porta de 80 cm na parede inferior e uma cama de solteiro (98 × 198 cm) encostada na parede esquerda, com a cabeceira na parede e o pé voltado para dentro do quarto. A verificação de layout não encontrou problemas.\n\nPremissas que adotei: pé-direito de 2,50 m, porta de 80 cm abrindo para dentro e cama centralizada na parede. Se quiser, posso mover a porta ou a cama, ou acrescentar um criado-mudo ou um guarda-roupa."
+}

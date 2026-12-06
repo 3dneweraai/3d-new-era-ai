@@ -1,7 +1,9 @@
 /target
 # Claude Code's local settings and scratch worktrees
 .claude/
-# Local secrets (Sentry DSN), read by the Makefile
+# Local secrets: the Sentry DSN the Makefile reads, an API key for the
+# assistant. `.env.example` only names the variables.
+.env
 .env.local
 *.swp
 .DS_Store
@@ -21,6 +23,10 @@ web/editor/assets/
 web/*.newera
 # except the home the browser editor opens on, which ships with the page
 !web/demo.newera
+# and the projects the assistant's benchmark starts from
+!examples/agent-bench/projects/*.newera
+# the lock a benchmark run holds on its folder
+examples/agent-bench/**/.lock
 
 # Built by `scripts/site-build.sh`, published to Cloudflare Pages
 /_site

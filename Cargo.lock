@@ -290,6 +290,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 
 [[package]]
+name = "agent-bench"
+version = "3.6.0"
+dependencies = [
+ "anyhow",
+ "base64 0.23.1",
+ "clap",
+ "newera-agent",
+ "newera-catalog",
+ "newera-core",
+ "newera-sh3d",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3576,6 +3591,7 @@ version = "3.6.0"
 dependencies = [
  "anyhow",
  "clap",
+ "newera-agent",
  "newera-app",
  "newera-catalog",
  "newera-core",
@@ -3590,6 +3606,17 @@ dependencies = [
  "tracing-subscriber",
  "ureq",
  "winresource",
+]
+
+[[package]]
+name = "newera-agent"
+version = "3.6.0"
+dependencies = [
+ "newera-core",
+ "newera-mcp",
+ "serde",
+ "serde_json",
+ "ureq",
 ]
 
 [[package]]

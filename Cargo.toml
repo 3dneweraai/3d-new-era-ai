@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*"]
+members = ["crates/*", "examples/agent-bench"]
 
 [workspace.package]
 version = "3.6.0"
@@ -15,6 +15,7 @@ categories = ["graphics", "command-line-utilities"]
 
 [workspace.dependencies]
 # Internal crates
+newera-agent = { path = "crates/newera-agent", version = "3.6.0" }
 newera-core = { path = "crates/newera-core", version = "3.6.0" }
 newera-mcp = { path = "crates/newera-mcp", version = "3.6.0" }
 newera-telemetry = { path = "crates/newera-telemetry", version = "3.6.0" }

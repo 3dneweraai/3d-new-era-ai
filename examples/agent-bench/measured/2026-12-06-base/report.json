@@ -1,0 +1,958 @@
+{
+  "generated": "2026-12-06 10:30",
+  "prices_checked": "2026-12-05",
+  "cap_usd": 30.0,
+  "spent_usd": 10.578301,
+  "runs": 360,
+  "cells": [
+    {
+      "cell": {
+        "model": "claude-haiku-5-5",
+        "effort": "low",
+        "defer": false,
+        "prompt": "2026-12-05"
+      },
+      "label": "haiku 5.5 · low · all · 2026-12-05",
+      "runs": 45,
+      "passed": 37,
+      "pass_rate": 0.8222222222222222,
+      "cost_p50_usd": 0.004924,
+      "cost_p90_usd": 0.008288,
+      "steps_p50": 6,
+      "steps_p90": 10,
+      "cache_read_mean": 260119,
+      "cache_write_mean": 6766,
+      "cache_hit": 0.9745918591639358,
+      "finishes": {
+        "done": 45
+      },
+      "spent_usd": 0.23814,
+      "complete": true
+    },
+    {
+      "cell": {
+        "model": "claude-haiku-5-5",
+        "effort": "low",
+        "defer": true,
+        "prompt": "2026-12-05"
+      },
+      "label": "haiku 5.5 · low · search · 2026-12-05",
+      "runs": 45,
+      "passed": 33,
+      "pass_rate": 0.7333333333333333,
+      "cost_p50_usd": 0.005884,
+      "cost_p90_usd": 0.011352,
+      "steps_p50": 6,
+      "steps_p90": 11,
+      "cache_read_mean": 151006,
+      "cache_write_mean": 22428,
+      "cache_hit": 0.8705918090090958,
+      "finishes": {
+        "done": 45
+      },
+      "spent_usd": 0.287295,
+      "complete": true
+    },
+    {
+      "cell": {
+        "model": "claude-haiku-5-5",
+        "effort": "medium",
+        "defer": false,
+        "prompt": "2026-12-05"
+      },
+      "label": "haiku 5.5 · medium · all · 2026-12-05",
+      "runs": 45,
+      "passed": 33,
+      "pass_rate": 0.7333333333333333,
+      "cost_p50_usd": 0.005426,
+      "cost_p90_usd": 0.018305,
+      "steps_p50": 6,
+      "steps_p90": 17,
+      "cache_read_mean": 472446,
+      "cache_write_mean": 13849,
+      "cache_hit": 0.9714824760450003,
+      "finishes": {
+        "done": 41,
+        "max_tokens": 2,
+        "step_limit": 2
+      },
+      "spent_usd": 0.941779,
+      "complete": true
+    },
+    {
+      "cell": {
+        "model": "claude-haiku-5-5",
+        "effort": "medium",
+        "defer": true,
+        "prompt": "2026-12-05"
+      },
+      "label": "haiku 5.5 · medium · search · 2026-12-05",
+      "runs": 45,
+      "passed": 35,
+      "pass_rate": 0.7777777777777778,
+      "cost_p50_usd": 0.006296,
+      "cost_p90_usd": 0.015572,
+      "steps_p50": 7,
+      "steps_p90": 17,
+      "cache_read_mean": 219031,
+      "cache_write_mean": 24729,
+      "cache_hit": 0.8984753541290305,
+      "finishes": {
+        "done": 43,
+        "max_tokens": 2
+      },
+      "spent_usd": 0.422764,
+      "complete": true
+    },
+    {
+      "cell": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low",
+        "defer": false,
+        "prompt": "2026-12-05"
+      },
+      "label": "sonnet 5.5 · low · all · 2026-12-05",
+      "runs": 45,
+      "passed": 32,
+      "pass_rate": 0.7111111111111111,
+      "cost_p50_usd": 0.03958,
+      "cost_p90_usd": 0.098935,
+      "steps_p50": 4,
+      "steps_p90": 7,
+      "cache_read_mean": 175601,
+      "cache_write_mean": 6379,
+      "cache_hit": 0.9648878210352914,
+      "finishes": {
+        "done": 45
+      },
+      "spent_usd": 2.160027,
+      "complete": true
+    },
+    {
+      "cell": {
+        "model": "claude-sonnet-5-5",
+        "effort": "low",
+        "defer": true,
+        "prompt": "2026-12-05"
+      },
+      "label": "sonnet 5.5 · low · search · 2026-12-05",
+      "runs": 45,
+      "passed": 34,
+      "pass_rate": 0.7555555555555555,
+      "cost_p50_usd": 0.038442,
+      "cost_p90_usd": 0.076389,
+      "steps_p50": 5,
+      "steps_p90": 8,
+      "cache_read_mean": 71854,
+      "cache_write_mean": 9587,
+      "cache_hit": 0.8821297153133648,
+      "finishes": {
+        "done": 45
+      },
+      "spent_usd": 2.057968,
+      "complete": true
+    },
+    {
+      "cell": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "defer": false,
+        "prompt": "2026-12-05"
+      },
+      "label": "sonnet 5.5 · medium · all · 2026-12-05",
+      "runs": 45,
+      "passed": 32,
+      "pass_rate": 0.7111111111111111,
+      "cost_p50_usd": 0.039956,
+      "cost_p90_usd": 0.080073,
+      "steps_p50": 5,
+      "steps_p90": 8,
+      "cache_read_mean": 209869,
+      "cache_write_mean": 4274,
+      "cache_hit": 0.9799850347447735,
+      "finishes": {
+        "done": 45
+      },
+      "spent_usd": 2.26135,
+      "complete": true
+    },
+    {
+      "cell": {
+        "model": "claude-sonnet-5-5",
+        "effort": "medium",
+        "defer": true,
+        "prompt": "2026-12-05"
+      },
+      "label": "sonnet 5.5 · medium · search · 2026-12-05",
+      "runs": 45,
+      "passed": 35,
+      "pass_rate": 0.7777777777777778,
+      "cost_p50_usd": 0.038273,
+      "cost_p90_usd": 0.088005,
+      "steps_p50": 5,
+      "steps_p90": 10,
+      "cache_read_mean": 87915,
+      "cache_write_mean": 9168,
+      "cache_hit": 0.9054251122221566,
+      "finishes": {
+        "done": 45
+      },
+      "spent_usd": 2.208978,
+      "complete": true
+    }
+  ],
+  "tasks": {
+    "bathroom": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        2,
+        3,
+        0.006513
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        1,
+        3,
+        0.007681
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.007911
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.009106
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.036172
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.029425
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.03819
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.024583
+      ]
+    },
+    "bed-blocking-door": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.00454
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        1,
+        3,
+        0.003352
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        2,
+        3,
+        0.004419
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        2,
+        3,
+        0.005413
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        2,
+        3,
+        0.040224
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.056008
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.042267
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.046812
+      ]
+    },
+    "brighter-living-room": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.001658
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.003223
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.002453
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.002493
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.018532
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.029989
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.019471
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.0277
+      ]
+    },
+    "dining-for-six": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.003027
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.003773
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.004293
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.00418
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.035929
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.025063
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.037081
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.046619
+      ]
+    },
+    "double-bedroom": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.003739
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.006236
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.003855
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.00406
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.124531
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.047416
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.031257
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.023623
+      ]
+    },
+    "ergonomics-review": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        1,
+        3,
+        0.007848
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.008006
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        0,
+        3,
+        0.246211
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        0,
+        3,
+        0.031089
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.098935
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.09405
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        1,
+        3,
+        0.138133
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.13496
+      ]
+    },
+    "fitted-wardrobe": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        1,
+        3,
+        0.006067
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        0,
+        3,
+        0.007134
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        0,
+        3,
+        0.008511
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        1,
+        3,
+        0.007449
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        0,
+        3,
+        0.03958
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        0,
+        3,
+        0.032265
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        0,
+        3,
+        0.036099
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        0,
+        3,
+        0.031067
+      ]
+    },
+    "floors": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.001948
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.001745
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.001886
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.002003
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.01569
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.086251
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.015778
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.044118
+      ]
+    },
+    "home-office": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.004986
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.005884
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.005426
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.005964
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.045798
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        2,
+        3,
+        0.022981
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.051793
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.029141
+      ]
+    },
+    "kitchen-cut-list": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.008288
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        0,
+        3,
+        0.011607
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        1,
+        3,
+        0.014647
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.015572
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        1,
+        3,
+        0.071477
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        0,
+        3,
+        0.058285
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        0,
+        3,
+        0.070267
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        0,
+        3,
+        0.088005
+      ]
+    },
+    "laundry": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        1,
+        3,
+        0.004924
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        1,
+        3,
+        0.005835
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        2,
+        3,
+        0.004151
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        1,
+        3,
+        0.00949
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        0,
+        3,
+        0.036871
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        0,
+        3,
+        0.025351
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        0,
+        3,
+        0.041575
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        0,
+        3,
+        0.061062
+      ]
+    },
+    "lighting-to-standard": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.00213
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.002395
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.002237
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.001753
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.018666
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.037476
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.022338
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.03004
+      ]
+    },
+    "living-room": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.003936
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.004324
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.004521
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.004676
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        0,
+        3,
+        0.033087
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        2,
+        3,
+        0.03805
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        1,
+        3,
+        0.035122
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.015043
+      ]
+    },
+    "single-storey-house": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        2,
+        3,
+        0.008114
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.007002
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        1,
+        3,
+        0.008391
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        1,
+        3,
+        0.008103
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.07825
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.075407
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.077811
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        2,
+        3,
+        0.064384
+      ]
+    },
+    "two-bedroom-apartment": {
+      "haiku 5.5 · low · all · 2026-12-05": [
+        3,
+        3,
+        0.010739
+      ],
+      "haiku 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.009611
+      ],
+      "haiku 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.009845
+      ],
+      "haiku 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.009886
+      ],
+      "sonnet 5.5 · low · all · 2026-12-05": [
+        2,
+        3,
+        0.04484
+      ],
+      "sonnet 5.5 · low · search · 2026-12-05": [
+        3,
+        3,
+        0.028477
+      ],
+      "sonnet 5.5 · medium · all · 2026-12-05": [
+        3,
+        3,
+        0.073998
+      ],
+      "sonnet 5.5 · medium · search · 2026-12-05": [
+        3,
+        3,
+        0.035153
+      ]
+    }
+  },
+  "failures": {
+    "bathroom": [
+      [
+        "rooms missing with area (m²) [3.84]; there are [\"Banheiro 3.3\"]",
+        2
+      ],
+      [
+        "layout errors: in_wall: {\"key\":\"in_wall:f11+w7\",\"piece\":{\"bounds\":[[15",
+        1
+      ],
+      [
+        "rooms missing with area (m²) [3.84]; there are []",
+        1
+      ]
+    ],
+    "bed-blocking-door": [
+      [
+        "accepted findings instead of fixing them: clearance:f8:left",
+        1
+      ],
+      [
+        "layout errors: in_wall: {\"key\":\"in_wall:f8+w1\",\"piece\":{\"bounds\":[[181",
+        1
+      ],
+      [
+        "layout errors: in_wall: {\"key\":\"in_wall:f8+w4\",\"piece\":{\"bounds\":[[0,2",
+        1
+      ]
+    ],
+    "ergonomics-review": [
+      [
+        "accepted findings instead of fixing them: clearance:f155:front, cleara",
+        5
+      ],
+      [
+        "accepted findings instead of fixing them: backwards:f79+w3, blocks_doo",
+        1
+      ],
+      [
+        "accepted findings instead of fixing them: backwards:f79+w3, clearance:",
+        1
+      ]
+    ],
+    "fitted-wardrobe": [
+      [
+        "layout errors: opens_into: {\"against\":{\"bounds\":[[-7.5,292.5],[357.5,3",
+        18
+      ],
+      [
+        "accepted findings instead of fixing them: opens_into:f20+w3",
+        2
+      ],
+      [
+        "accepted findings instead of fixing them: overlap:layout",
+        1
+      ]
+    ],
+    "home-office": [
+      [
+        "layout errors: blocks_window: {\"by\":{\"bounds\":[[144,64],[206,126]],\"id",
+        1
+      ]
+    ],
+    "kitchen-cut-list": [
+      [
+        "layout errors: opens_into: {\"against\":{\"bounds\":[[-7.5,-7.5],[7.5,257.",
+        2
+      ],
+      [
+        "layout errors: opens_into: {\"against\":{\"bounds\":[[-7.5,-7.5],[7.5,272.",
+        2
+      ],
+      [
+        "accepted findings instead of fixing them: blocks_window:f36+f6",
+        1
+      ]
+    ],
+    "laundry": [
+      [
+        "wall cabinet: 0 (needs 1)",
+        9
+      ],
+      [
+        "layout errors: opens_into: {\"against\":{\"bounds\":[[-7.5,-7.5],[7.5,202.",
+        5
+      ],
+      [
+        "layout errors: opens_into: {\"against\":{\"bounds\":[[-7.5,-7.5],[7.5,187.",
+        4
+      ]
+    ],
+    "living-room": [
+      [
+        "no TV",
+        6
+      ]
+    ],
+    "single-storey-house": [
+      [
+        "rooms missing with area (m²) [20.0, 12.0, 14.0, 14.0, 5.0]; there are",
+        5
+      ],
+      [
+        "doors: 0 (needs 5)",
+        4
+      ],
+      [
+        "windows: 0 (needs 4)",
+        4
+      ]
+    ],
+    "two-bedroom-apartment": [
+      [
+        "rooms missing with area (m²) [3.0]; there are [\"Sala e cozinha 24.0\",",
+        1
+      ]
+    ]
+  },
+  "gate": [
+    "haiku 5.5 · low · all · 2026-12-05"
+  ],
+  "recommendation": "haiku 5.5 · low · all · 2026-12-05"
+}
