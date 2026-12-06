@@ -49,6 +49,18 @@ the matrix, use `--models`,
 gate only when it ran every task in every repetition; the others are marked
 provisional.
 
+## What was measured
+
+`measured/` keeps what the benchmark found on 2026-12-06, next to the code that
+found it: every run (`runs.jsonl`), every paid call (`spend.jsonl`) and the
+report, for the base matrix with the first prompt (`2026-12-06-base`, 360 runs,
+US$ 10.58) and for the prompt A/B, the other configurations and the finalists
+at 10 repetitions (`2026-12-06-experiments`, 825 runs, US$ 49.21), plus the
+first real call (`2026-12-06-first-call.json`). Haiku 5.5 at medium effort
+passed 95% of the tasks (150 runs) at US$ 0.0175 a request on average, which
+made it the default. The projects each run left, and the gallery of their
+plans, are too big for the repository and are kept apart.
+
 ## One session
 
 ```sh

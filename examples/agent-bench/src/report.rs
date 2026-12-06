@@ -243,7 +243,7 @@ pub(crate) fn build(
     for r in runs.iter().filter(|r| !r.passed) {
         for f in &r.failures {
             // The start of a failure groups the similar ones.
-            let key: String = f.chars().take(70).collect();
+            let key: String = f.chars().take(70).collect::<String>().trim_end().to_owned();
             *failures
                 .entry(r.task.clone())
                 .or_default()
