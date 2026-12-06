@@ -17,6 +17,8 @@
 
 pub mod account;
 pub mod accounts;
+pub mod ai;
+pub mod billing;
 pub mod config;
 pub mod engine;
 pub mod files;
@@ -27,6 +29,7 @@ pub mod mail;
 pub mod mcp;
 pub mod oauth;
 pub mod pages;
+pub mod reconcile;
 pub mod secret;
 
 use std::sync::Arc;
@@ -44,6 +47,9 @@ pub struct AppState {
     pub db: PgPool,
     pub rooms: newera_relay::Rooms,
     pub http: reqwest::Client,
+    /// For the model calls of the hosted assistant, which take minutes, not
+    /// the ten seconds everything else gets.
+    pub ai_http: reqwest::Client,
     pub limits: limits::Limiter,
     pub engine: Arc<engine::Engine>,
 }
@@ -63,11 +69,18 @@ impl AppState {
             .user_agent(concat!("3d-new-era-ai/", env!("CARGO_PKG_VERSION")))
             .build()
             .expect("an HTTP client");
+        let ai_http = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_mins(10))
+            .redirect(reqwest::redirect::Policy::none())
+            .user_agent(concat!("3d-new-era-ai/", env!("CARGO_PKG_VERSION")))
+            .build()
+            .expect("an HTTP client");
         Self {
             config: Arc::new(config),
             db,
             rooms: newera_relay::Rooms::default(),
             http,
+            ai_http,
             limits: limits::Limiter::default(),
             engine,
         }
@@ -152,6 +165,11 @@ pub fn router(state: &AppState) -> Router {
         .route("/mcp", post(mcp::post).get(mcp::get))
         .route("/files/{token}", get(files::get))
         .route("/interest/ai", get(interest::ai))
+        .route(
+            "/ai/v1/messages",
+            post(ai::messages).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
+        )
+        .route("/ai/v1/balance", get(ai::balance_of))
         .merge(site)
         .with_state(state.clone());
     newera_relay::router_with(state.rooms.clone()).merge(cloud)

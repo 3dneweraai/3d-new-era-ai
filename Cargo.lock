@@ -3761,6 +3761,7 @@ dependencies = [
  "base64 0.23.1",
  "futures-util",
  "getrandom 0.4.3",
+ "newera-agent",
  "newera-core",
  "newera-mcp",
  "newera-relay",

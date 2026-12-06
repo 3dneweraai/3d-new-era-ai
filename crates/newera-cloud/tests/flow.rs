@@ -45,6 +45,7 @@ async fn service() -> Option<(String, AppState)> {
         google: None,
         editor_url: format!("{SITE}/editor/"),
         port: 0,
+        ai: newera_cloud::config::Ai::default(),
     };
     let state = AppState::new(config, db);
     let app = newera_cloud::router(&state);

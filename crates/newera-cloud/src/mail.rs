@@ -3,6 +3,46 @@
 use crate::config::Mail;
 use crate::pages::{Lang, escape};
 
+/// Emails plain text to `to`: the reconciliation's alarms.
+///
+/// # Errors
+///
+/// When mail is off or the mail service refuses.
+pub async fn send_text(
+    http: &reqwest::Client,
+    mail: &Mail,
+    to: &str,
+    subject: &str,
+    text: &str,
+) -> anyhow::Result<()> {
+    match mail {
+        Mail::Off => anyhow::bail!("email is not set up"),
+        Mail::Log => {
+            tracing::warn!("mail to {to} (NEWERA_MAIL=log): {subject}\n{text}");
+            Ok(())
+        }
+        Mail::Resend { api_key, from } => {
+            let response = http
+                .post("https://api.resend.com/emails")
+                .bearer_auth(api_key)
+                .json(&serde_json::json!({
+                    "from": from,
+                    "to": [to],
+                    "subject": subject,
+                    "text": text,
+                }))
+                .send()
+                .await?;
+            anyhow::ensure!(
+                response.status().is_success(),
+                "resend answered {}",
+                response.status()
+            );
+            Ok(())
+        }
+    }
+}
+
 /// Emails a sign-in link to `to`.
 ///
 /// # Errors
