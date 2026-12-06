@@ -5303,11 +5303,11 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "локальна модель, експериментально",
         ],
         "sua chave" => ["your key", "tu clave", "votre clé", "ваш ключ"],
-        "Pensar mais (esforço médio, custa mais)" => [
-            "Think more (medium effort, costs more)",
-            "Pensar más (esfuerzo medio, cuesta más)",
-            "Réfléchir davantage (effort moyen, coûte plus)",
-            "Думати більше (середнє зусилля, дорожче)",
+        "Pensar mais (modelo maior, custa cerca de 8 vezes mais)" => [
+            "Think more (a bigger model, about 8 times the cost)",
+            "Pensar más (un modelo mayor, cuesta unas 8 veces más)",
+            "Réfléchir davantage (un modèle plus grand, environ 8 fois plus cher)",
+            "Думати більше (більша модель, приблизно у 8 разів дорожче)",
         ],
         "Endereço do Ollama" => [
             "Ollama address",

@@ -98,8 +98,10 @@ pub(crate) struct Settings {
     mode: Mode,
     #[serde(default)]
     model: String,
+    /// "Think more": Opus 5.5 instead of Haiku 5.5, when the person leaves the
+    /// model blank.
     #[serde(default)]
-    medium_effort: bool,
+    think_more: bool,
     /// Another address for Ollama (another port, another machine).
     #[serde(default)]
     ollama_url: String,
@@ -109,20 +111,29 @@ pub(crate) struct Settings {
 }
 
 impl Settings {
+    /// The model, and the default stage 0 chose (A7) when none is typed:
+    /// Haiku 5.5 passed 95% of the benchmark at about US$ 0.02 a request;
+    /// Opus 5.5 passed 99% at about eight times that.
     fn model(&self) -> String {
         let typed = self.model.trim();
         if typed.is_empty() && self.mode == Mode::Anthropic {
-            // Stage 0's default (A7) goes here once the matrix decides it.
-            return "claude-haiku-5-5".to_owned();
+            return if self.think_more {
+                "claude-opus-5-5"
+            } else {
+                "claude-haiku-5-5"
+            }
+            .to_owned();
         }
         typed.to_owned()
     }
 
+    /// Haiku at medium effort and Opus at low were the best of each in the
+    /// benchmark; any other model typed by hand gets medium.
     fn effort(&self) -> Effort {
-        if self.medium_effort {
-            Effort::Medium
-        } else {
+        if self.model() == "claude-opus-5-5" {
             Effort::Low
+        } else {
+            Effort::Medium
         }
     }
 }
@@ -581,8 +592,8 @@ fn setup(app: &mut NewEraApp, ui: &mut egui::Ui) {
     );
     if s.mode == Mode::Anthropic {
         ui.checkbox(
-            &mut s.medium_effort,
-            crate::i18n::tr("Pensar mais (esforço médio, custa mais)"),
+            &mut s.think_more,
+            crate::i18n::tr("Pensar mais (modelo maior, custa cerca de 8 vezes mais)"),
         );
     }
     if s.mode == Mode::Ollama {
@@ -776,6 +787,10 @@ mod tests {
             ..Settings::default()
         };
         assert_eq!(s.model(), "claude-haiku-5-5");
+        assert_eq!(s.effort(), Effort::Medium);
+        s.think_more = true;
+        assert_eq!(s.model(), "claude-opus-5-5");
+        assert_eq!(s.effort(), Effort::Low);
         s.mode = Mode::Ollama;
         assert_eq!(s.model(), "");
         assert!(!Mode::Ollama.needs_key() && Mode::OpenRouter.needs_key());

@@ -1472,7 +1472,9 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Quem responde?" => "Кто отвечает?",
         "modelo local, experimental" => "локальная модель, экспериментально",
         "sua chave" => "ваш ключ",
-        "Pensar mais (esforço médio, custa mais)" => "Думать больше (среднее усилие, дороже)",
+        "Pensar mais (modelo maior, custa cerca de 8 vezes mais)" => {
+            "Думать больше (модель крупнее, примерно в 8 раз дороже)"
+        }
         "Endereço do Ollama" => "Адрес Ollama",
         "Chave guardada. Cole outra para trocar." => {
             "Ключ сохранён. Вставьте другой, чтобы заменить."

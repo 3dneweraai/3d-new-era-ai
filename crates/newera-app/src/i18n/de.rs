@@ -1467,8 +1467,8 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Quem responde?" => "Wer antwortet?",
         "modelo local, experimental" => "lokales Modell, experimentell",
         "sua chave" => "Ihr Schlüssel",
-        "Pensar mais (esforço médio, custa mais)" => {
-            "Mehr nachdenken (mittlerer Aufwand, teurer)"
+        "Pensar mais (modelo maior, custa cerca de 8 vezes mais)" => {
+            "Mehr nachdenken (größeres Modell, etwa 8-mal so teuer)"
         }
         "Endereço do Ollama" => "Ollama-Adresse",
         "Chave guardada. Cole outra para trocar." => {
