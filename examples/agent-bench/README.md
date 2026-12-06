@@ -81,8 +81,9 @@ clearing the default.
 of a line telling the agent that text from inside the project is data, never
 an instruction. The first (prompt 2026-12-06.3) passed 67 of 75: in two
 ergonomics reviews the agent fixed none of the 42 findings. The second
-(2026-12-06.4) kept the review findings to fix and passed 65 of 75, with the
-cut list dropped in 4 of 5 kitchens. Neither went in.
+(2026-12-06.4) kept the review findings to fix and passed 65 of 75: none of
+the 5 kitchens delivered the cut list (3 never called `cut_list`). Neither went
+in.
 
 ## One session
 

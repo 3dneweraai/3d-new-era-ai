@@ -64,9 +64,10 @@
         "model": "claude-haiku-5-5",
         "effort": "medium",
         "defer": false,
-        "clear": true
+        "clear": true,
+        "prompt": "2026-12-06.4"
       },
-      "label": "haiku 5.5 · medium · all · clear",
+      "label": "haiku 5.5 · medium · all · 2026-12-06.4 · clear",
       "runs": 75,
       "passed": 65,
       "pass_rate": 0.8666666666666667,
@@ -97,7 +98,7 @@
         5,
         0.008762
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         4,
         5,
         0.00824
@@ -114,7 +115,7 @@
         5,
         0.003635
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.006977
@@ -131,7 +132,7 @@
         5,
         0.001757
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.002776
@@ -148,7 +149,7 @@
         5,
         0.003444
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.003637
@@ -165,7 +166,7 @@
         5,
         0.006026
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.004953
@@ -182,7 +183,7 @@
         5,
         0.086824
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         4,
         5,
         0.024539
@@ -199,7 +200,7 @@
         5,
         0.004902
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.00431
@@ -216,7 +217,7 @@
         5,
         0.00199
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.002033
@@ -233,7 +234,7 @@
         5,
         0.005233
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.003856
@@ -250,7 +251,7 @@
         5,
         0.01557
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         0,
         5,
         0.01308
@@ -267,7 +268,7 @@
         5,
         0.00744
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.0064
@@ -284,7 +285,7 @@
         5,
         0.002886
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.002847
@@ -301,7 +302,7 @@
         5,
         0.004859
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         5,
         5,
         0.005721
@@ -318,7 +319,7 @@
         5,
         0.011927
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         4,
         5,
         0.011186
@@ -335,7 +336,7 @@
         5,
         0.011011
       ],
-      "haiku 5.5 · medium · all · clear": [
+      "haiku 5.5 · medium · all · 2026-12-06.4 · clear": [
         3,
         5,
         0.011063
@@ -404,7 +405,7 @@
   },
   "gate": [
     "haiku 5.5 · medium · all · 2026-12-06.3 · clear",
-    "haiku 5.5 · medium · all · clear",
+    "haiku 5.5 · medium · all · 2026-12-06.4 · clear",
     "haiku 5.5 · medium · all · 2026-12-06.2 · clear"
   ],
   "recommendation": "haiku 5.5 · medium · all · 2026-12-06.3 · clear"
