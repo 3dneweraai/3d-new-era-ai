@@ -1584,7 +1584,8 @@ fn wall_gaps(home: &Home, wanted: &dyn Fn(Option<LevelId>) -> bool) -> Vec<WallG
         walls.iter().all(|&o| {
             std::ptr::eq(o, w)
                 || level(o) != level(w)
-                || end.distance_to_segment(o.start, o.end) > (o.thickness + w.thickness) / 2.0 + 1.0
+                || end.distance_to_segment(o.start, o.end)
+                    > f64::midpoint(o.thickness, w.thickness) + 1.0
         })
     };
     let openings: Vec<(Option<LevelId>, Polygon<f64>)> = home
