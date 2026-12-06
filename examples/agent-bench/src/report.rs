@@ -18,6 +18,9 @@ pub(crate) struct Cell {
     /// The system prompt: `current` or `baseline`.
     #[serde(default = "current_prompt", skip_serializing_if = "is_current")]
     pub(crate) prompt: String,
+    /// Old tool results cleared by the provider (context editing).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub(crate) clear: bool,
 }
 
 fn current_prompt() -> String {
@@ -51,6 +54,9 @@ impl Cell {
         if !is_current(&self.prompt) {
             label.push_str(" · ");
             label.push_str(&self.prompt);
+        }
+        if self.clear {
+            label.push_str(" · clear");
         }
         label
     }
@@ -454,6 +460,7 @@ mod tests {
                 effort: "low".into(),
                 defer: false,
                 prompt: current_prompt(),
+                clear: false,
             },
             rep: 1,
             passed,

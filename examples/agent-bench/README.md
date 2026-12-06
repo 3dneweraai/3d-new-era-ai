@@ -69,6 +69,13 @@ passed 95% of the tasks (150 runs) at US$ 0.0175 a request on average, which
 made it the default. The projects each run left, and the gallery of their
 plans, are too big for the repository and are kept apart.
 
+`2026-12-06-t7-clear` is the A/B of clearing old tool results (context
+editing) on the four longest tasks, Haiku 5.5 at medium effort, 5 repetitions
+each: 18 of 20 passed with clearing against 16 of 20 without, for US$ 0.38
+against US$ 1.37. The ergonomics review went from 28 steps and US$ 0.24 a
+session, past the 100k-token price step, to 15 steps and US$ 0.05. That made
+clearing the default.
+
 ## One session
 
 ```sh

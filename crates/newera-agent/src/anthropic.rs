@@ -37,6 +37,18 @@ fn ephemeral() -> Value {
 }
 
 /// The body of `POST /v1/messages` for this call.
+/// The beta that context editing needs.
+pub const CONTEXT_BETA: &str = "context-management-2025-06-27";
+/// Old tool results are cleared once a request carries this many input
+/// tokens: the system prompt and the tools take about 39,000, so a
+/// conversation of about 21,000 more, a few renders and reads.
+pub const CLEAR_TRIGGER: u64 = 60_000;
+/// The latest tool results always kept.
+pub const CLEAR_KEEP: u64 = 4;
+/// Clearing breaks the cache after the point it clears: it is only done
+/// when it takes at least this many tokens away.
+pub const CLEAR_AT_LEAST: u64 = 10_000;
+
 pub fn request_body(turn: &Turn<'_>) -> Value {
     let mut tools: Vec<Value> = Vec::with_capacity(turn.tools.len() + 1);
     let always: &[String] = match turn.loading {
@@ -67,7 +79,7 @@ pub fn request_body(turn: &Turn<'_>) -> Value {
     {
         last["cache_control"] = ephemeral();
     }
-    json!({
+    let mut body = json!({
         "model": turn.model,
         "max_tokens": turn.max_tokens,
         "system": [{"type": "text", "text": turn.system, "cache_control": ephemeral()}],
@@ -75,7 +87,16 @@ pub fn request_body(turn: &Turn<'_>) -> Value {
         "messages": turn.messages.iter().map(message_json).collect::<Vec<_>>(),
         "output_config": {"effort": turn.effort.as_str()},
         "cache_control": ephemeral(),
-    })
+    });
+    if turn.clear_tool_results {
+        body["context_management"] = json!({"edits": [{
+            "type": "clear_tool_uses_20250919",
+            "trigger": {"type": "input_tokens", "value": CLEAR_TRIGGER},
+            "keep": {"type": "tool_uses", "value": CLEAR_KEEP},
+            "clear_at_least": {"type": "input_tokens", "value": CLEAR_AT_LEAST},
+        }]});
+    }
+    body
 }
 
 fn message_json(message: &Message) -> Value {
@@ -347,6 +368,9 @@ impl Wire for Anthropic {
                 "true".to_owned(),
             ));
         }
+        if turn.clear_tool_results {
+            headers.push(("anthropic-beta".to_owned(), CONTEXT_BETA.to_owned()));
+        }
         HttpRequest {
             url: format!("{}/v1/messages", self.base_url),
             headers,
@@ -393,6 +417,7 @@ mod tests {
             tools: &tools,
             loading,
             messages,
+            clear_tool_results: false,
         })
     }
 
@@ -574,6 +599,42 @@ mod tests {
         );
     }
 
+    /// With old tool results to clear, the body asks for context editing
+    /// with its thresholds and the request carries the beta; without, neither.
+    #[test]
+    fn clearing_old_tool_results_asks_for_context_editing() {
+        let tools = tools();
+        let messages = [Message::user("hi")];
+        let turn = |clear| Turn {
+            model: "claude-haiku-5-5",
+            effort: Effort::Medium,
+            max_tokens: 100,
+            system: "s",
+            tools: &tools,
+            loading: &ToolLoading::All,
+            messages: &messages,
+            clear_tool_results: clear,
+        };
+        let wire = Anthropic::new("k", None);
+        let on = wire.build(&turn(true));
+        let body: Value = serde_json::from_str(&on.body).unwrap();
+        let edit = &body["context_management"]["edits"][0];
+        assert_eq!(edit["type"], "clear_tool_uses_20250919");
+        assert_eq!(edit["trigger"]["value"], CLEAR_TRIGGER);
+        assert_eq!(
+            edit["keep"],
+            json!({"type": "tool_uses", "value": CLEAR_KEEP})
+        );
+        assert!(
+            on.headers
+                .iter()
+                .any(|(k, v)| k == "anthropic-beta" && v == CONTEXT_BETA)
+        );
+        let off = wire.build(&turn(false));
+        assert!(!off.body.contains("context_management"));
+        assert!(!off.headers.iter().any(|(k, _)| k == "anthropic-beta"));
+    }
+
     /// Through the project's service: the account's session instead of a key,
     /// never `x-api-key`, and the proxy's address.
     #[test]
@@ -587,6 +648,7 @@ mod tests {
             tools: &tools,
             loading: &ToolLoading::All,
             messages: &[],
+            clear_tool_results: false,
         };
         let hosted = Anthropic::hosted("tok", HOSTED_BASE_URL);
         assert_eq!(hosted.name(), "newera-hosted");

@@ -35,7 +35,7 @@ use crate::{AppState, oauth, secret};
 /// Fields a request may carry. Any other could switch on something priced
 /// outside the table (fast mode, a fallback to another model…), and is
 /// refused.
-const ALLOWED: [&str; 11] = [
+const ALLOWED: [&str; 12] = [
     "model",
     "max_tokens",
     "system",
@@ -47,6 +47,9 @@ const ALLOWED: [&str; 11] = [
     "thinking",
     "metadata",
     "stop_sequences",
+    // Context editing clears old tool results: it has no price of its own and
+    // only ever sends less.
+    "context_management",
 ];
 
 /// A reservation open for longer than this belongs to a call that died half
@@ -532,15 +535,16 @@ pub async fn messages(State(app): State<AppState>, headers: HeaderMap, body: Byt
     }
 
     let key = ai.anthropic_key.clone().unwrap_or_default();
-    let sent = app
+    let mut call_out = app
         .ai_http
         .post(format!("{}/v1/messages", ai.anthropic_url))
         .header("x-api-key", key)
         .header("anthropic-version", newera_agent::anthropic::API_VERSION)
-        .header(header::CONTENT_TYPE, "application/json")
-        .body(body)
-        .send()
-        .await;
+        .header(header::CONTENT_TYPE, "application/json");
+    if request.get("context_management").is_some() {
+        call_out = call_out.header("anthropic-beta", newera_agent::anthropic::CONTEXT_BETA);
+    }
+    let sent = call_out.body(body).send().await;
     let (status, text) = match sent {
         Ok(answer) => {
             let status = answer.status();

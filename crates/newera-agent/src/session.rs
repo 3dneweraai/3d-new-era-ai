@@ -39,6 +39,12 @@ pub struct Config {
     /// A role of the caller's own in place of the built-in one (see
     /// [`crate::system_prompt_with`]), with a name for the reports.
     pub role: Option<(String, String)>,
+    /// Let the provider clear the oldest tool results once the conversation
+    /// grows past [`crate::anthropic::CLEAR_TRIGGER`] input tokens, keeping
+    /// the last few: a long session then stays under the price step at 100k.
+    /// On by default: on the benchmark's four longest tasks (Haiku 5.5,
+    /// medium, 5 repetitions) it passed 18 of 20 against 16, for 72% less.
+    pub clear_tool_results: bool,
 }
 
 impl Config {
@@ -50,6 +56,7 @@ impl Config {
             max_tokens: DEFAULT_MAX_TOKENS,
             defer_tools: false,
             role: None,
+            clear_tool_results: true,
         }
     }
 }
@@ -320,6 +327,7 @@ impl Session {
             tools: &self.tools,
             loading: &self.loading,
             messages: &self.messages,
+            clear_tool_results: self.config.clear_tool_results,
         }
     }
 

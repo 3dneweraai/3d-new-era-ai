@@ -27,6 +27,8 @@ web/*.newera
 !examples/agent-bench/projects/*.newera
 # the lock a benchmark run holds on its folder
 examples/agent-bench/**/.lock
+# what a benchmark run writes; what is kept goes to measured/
+examples/agent-bench/results*/
 
 # Built by `scripts/site-build.sh`, published to Cloudflare Pages
 /_site

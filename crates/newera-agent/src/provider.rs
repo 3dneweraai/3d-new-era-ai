@@ -71,6 +71,9 @@ pub struct Turn<'a> {
     pub tools: &'a [ToolSpec],
     pub loading: &'a ToolLoading,
     pub messages: &'a [Message],
+    /// Let the provider clear old tool results from the conversation as it
+    /// grows (Anthropic's context editing); others ignore it.
+    pub clear_tool_results: bool,
 }
 
 /// What went wrong with a call.

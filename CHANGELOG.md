@@ -8,6 +8,12 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The assistant clears old tool results as a session grows. Past 60,000 input tokens,
+  Anthropic removes the oldest results and keeps the last four (context editing). On the
+  benchmark's four longest tasks, sessions passed 18 of 20 instead of 16, for 72% less. A long
+  review that went past the 100,000-token price step now stays under it. The hosted service
+  accepts the setting.
+
 - `layout` names a chair or an office chair with its back to the dining table or desk it is
   at (`faces_away`), with the angle that turns it to the table. Before, a chair turned to the
   room sat where it should, overlapped nothing and raised nothing. A chair or an armchair at
