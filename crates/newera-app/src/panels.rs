@@ -334,7 +334,7 @@ fn library_row(app: &mut NewEraApp, ui: &mut egui::Ui, listed: &crate::library::
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(30.0), Sense::hover());
         ui.painter().rect_filled(rect, 4.0, t.inset);
         if let Some(icon) = &icon {
-            let fit = icon.size_vec2() * (26.0 / icon.size_vec2().max_elem());
+            let fit = icon.resolution_vec2() * (26.0 / icon.resolution_vec2().max_elem());
             egui::Image::new((icon.id(), fit))
                 .paint_at(ui, egui::Rect::from_center_size(rect.center(), fit));
         } else {
