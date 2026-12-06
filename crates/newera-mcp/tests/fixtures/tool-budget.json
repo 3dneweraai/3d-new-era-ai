@@ -1,5 +1,5 @@
 {
-  "total": 133704,
+  "total": 133537,
   "instructions": 2373,
   "tools": {
     "accept": {
@@ -219,10 +219,10 @@
       "output": 295
     },
     "layout": {
-      "total": 2424,
+      "total": 2257,
       "description": 911,
       "input": 424,
-      "output": 912
+      "output": 745
     },
     "levels": {
       "total": 465,
