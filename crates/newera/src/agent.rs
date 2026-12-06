@@ -21,8 +21,10 @@ pub(crate) struct AgentArgs {
     /// Model (it needs a price in prices.json).
     #[arg(long, default_value = "claude-haiku-5-5")]
     model: String,
-    /// Effort: low or medium.
-    #[arg(long, default_value = "low")]
+    /// Effort: low, medium or high. Medium is the default the stage-0
+    /// benchmark chose: Haiku 5.5 at medium passed 95% of the tasks at about
+    /// US$ 0.02 a request.
+    #[arg(long, default_value = "medium")]
     effort: Effort,
     /// Project (.newera) the assistant works on; without it, an empty one.
     #[arg(long)]

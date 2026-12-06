@@ -53,7 +53,7 @@ provisional.
 
 ```sh
 cargo run -p newera -- agent "Desenhe um quarto de 4 × 5 m mobiliado" \
-  --model claude-haiku-5-5 --effort low --save bedroom.newera
+  --model claude-haiku-5-5 --effort medium --save bedroom.newera
 ```
 
 Progress goes to stderr; the session's usage and cost, as JSON, to stdout.
