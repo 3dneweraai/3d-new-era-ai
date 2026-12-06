@@ -28,6 +28,9 @@ the `key` it is accepted by and the elements involved (name, bounds and z).
 - **in_wall** `{key, piece, wall}`: a piece inside a wall.
 - **blocks_door** `{key, door, by}`: includes a 60 cm approach on either face, even for
   sliding doors and passages.
+- **blocks_passage** `{key, by, walls, width}`: an opening with no door, drawn as a gap of
+  60 to 250 cm between the ends of two walls on one line, with a piece in it or in the 60 cm
+  each side needs to reach it. Move the piece along the wall, or out of the way.
 - **blocks_window**: nearby tall or elevated solids masking the window, with extent
   [width,height] cm; compact countertop objects, plants, lights, glass and guards (bar
   railings, glass balustrades, balcony glazing) are exempt, so this does not certify sash
@@ -38,7 +41,11 @@ the `key` it is accepted by and the elements involved (name, bounds and z).
 - **backwards**: a piece whose back belongs on a wall (sofa, bed, toilet, TV, desk — the
   catalog marks them `wall`) with its front against a wall instead: turned half around.
   fix.angle turns it the right way; its back then touches that wall only if it was flush —
-  placing again with `wall=<id>` seats it.
+  placing again with `wall=<id>` seats it. A chair or an armchair at no table, with its seat
+  to a wall, is called backwards too.
+- **faces_away** `{key, piece, from, fix}`: a chair or an office chair at a dining table or a
+  desk (`from`, within 40 cm of its edge) with its back to it. fix.angle turns it to the
+  table; `place` with `facing=<table id>` does the same for a new one.
 - **turned**: a group whose built fronts (doors, drawer fronts, kick) face one way and whose
   `angle` says another: the piece opens where the panels are, so fix the angle, not the
   clearance it seems to lack.

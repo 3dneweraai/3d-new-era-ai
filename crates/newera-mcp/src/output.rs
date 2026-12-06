@@ -368,8 +368,16 @@ fn issues() -> Vec<(&'static str, Value)> {
             "opens_into",
             list("Doors and drawers that hit something opening: {key, piece, front, against, how}"),
         ),
+        (
+            "faces_away",
+            list("Seats with their back to the table or desk they are at: {key, piece, from, fix}"),
+        ),
         ("in_wall", list("Pieces inside a wall: {key, piece, wall}")),
         ("blocks_door", list("Doors blocked: {key, door, by}")),
+        (
+            "blocks_passage",
+            list("Openings with no door blocked: {key, by, walls, width}"),
+        ),
         (
             "blocks_window",
             list("Windows blocked: {key, window, by, extent}"),

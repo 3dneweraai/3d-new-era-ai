@@ -84,6 +84,14 @@ pub(crate) struct Run {
     /// overwrite it. Runs recorded without one used the key's file.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) project: Option<String>,
+    /// The grading it was judged by (`checks::CHECKS`); runs recorded
+    /// before it was kept were judged by the first.
+    #[serde(default = "first_checks")]
+    pub(crate) checks: u32,
+}
+
+fn first_checks() -> u32 {
+    1
 }
 
 impl Run {
@@ -206,6 +214,9 @@ pub(crate) struct Report {
     /// that never finished. Never less than `spent_usd`.
     pub(crate) counted_usd: f64,
     pub(crate) runs: usize,
+    /// Runs judged by an older grading than the current one: `recheck`
+    /// grades them again.
+    pub(crate) stale_grades: usize,
     pub(crate) cells: Vec<CellSummary>,
     /// By task, by configuration: `[passes, runs, p50 cost in US$]`.
     pub(crate) tasks: BTreeMap<String, BTreeMap<String, (usize, usize, f64)>>,
@@ -309,6 +320,10 @@ pub(crate) fn build(
         cap_usd,
         spent_usd,
         counted_usd: spent_usd,
+        stale_grades: all
+            .iter()
+            .filter(|r| r.checks < crate::checks::CHECKS)
+            .count(),
         runs: runs.len(),
         gate: passing.iter().map(|c| c.label.clone()).collect(),
         recommendation: passing.first().map(|c| c.label.clone()),
@@ -338,6 +353,13 @@ pub(crate) fn markdown(r: &Report) -> String {
         );
     }
     md.push_str("\n\n");
+    if r.stale_grades > 0 {
+        let _ = writeln!(
+            md,
+            "{} runs were graded by older checks than these: `recheck` grades the kept projects again before comparing.\n",
+            r.stale_grades
+        );
+    }
     let _ = writeln!(md, "## By configuration\n");
     let _ = writeln!(
         md,
@@ -454,6 +476,7 @@ mod tests {
             summary: String::new(),
             prompt_version: newera_agent::PROMPT_VERSION.to_owned(),
             project: None,
+            checks: crate::checks::CHECKS,
         }
     }
 
