@@ -767,3 +767,34 @@ async fn sign_in_never_redirects_elsewhere() {
         assert_eq!(back, expected, "{asked}");
     }
 }
+
+/// The assistant's "let me know": with no account it goes to sign-in and
+/// back; with one it is noted once, however often the person clicks.
+#[tokio::test]
+async fn interest_in_hosted_credits_is_noted_once_per_account() {
+    let Some((base, state)) = service().await else {
+        return;
+    };
+    let http = client();
+    let anonymous = http
+        .get(format!("{base}/interest/ai"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(anonymous.status(), 303);
+    assert_eq!(location(&anonymous), "/login?return_to=/interest/ai");
+
+    let (cookie, back) = sign_in(&base, &state, "quer@example.com", "/interest/ai").await;
+    assert!(back.ends_with("/interest/ai"), "{back}");
+    for _ in 0..2 {
+        let noted = http
+            .get(format!("{base}/interest/ai"))
+            .header("cookie", &cookie)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(noted.status(), 200);
+        assert!(noted.text().await.unwrap().contains("quer@example.com"));
+    }
+    assert_eq!(newera_cloud::interest::count(&state.db).await.unwrap(), 1);
+}

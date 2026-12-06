@@ -157,6 +157,26 @@ impl Document {
         self.current().marks.get(label).copied()
     }
 
+    /// Joins every change made on the active variant since undo depth
+    /// `depth` into one undo step, so a single Ctrl+Z takes them all back.
+    ///
+    /// The assistant built into the editor makes many changes for one
+    /// request; the person asked for one thing and expects to undo one thing.
+    /// Checkpoints marked inside the joined stretch are dropped: the depths
+    /// they named no longer exist. Answers whether anything was joined.
+    pub fn squash_since(&mut self, depth: usize) -> bool {
+        let variant = self.current_mut();
+        if variant.undo_stack.len() <= depth + 1 {
+            return false;
+        }
+        // Undoing runs the newest inverse first.
+        let mut steps = variant.undo_stack.split_off(depth);
+        steps.reverse();
+        variant.undo_stack.push(Command::Batch { commands: steps });
+        variant.marks.retain(|_, marked| *marked <= depth);
+        true
+    }
+
     /// Allocates a fresh wall id. Ids are never reused, even after undo.
     pub fn new_wall_id(&mut self) -> WallId {
         self.current_mut().home.new_wall_id()
@@ -683,6 +703,34 @@ mod tests {
             Point2::new(300.0, 0.0),
         );
         doc.execute(Command::insert(wall)).unwrap();
+    }
+
+    /// Three changes joined after the fact come back with one undo, and go
+    /// forward again with one redo.
+    #[test]
+    fn squashed_changes_undo_as_one_step() {
+        let mut doc = Document::default();
+        with_wall(&mut doc);
+        let depth = doc.undo_depth();
+        doc.mark("antes", depth + 1);
+        for _ in 0..3 {
+            with_wall(&mut doc);
+        }
+        assert!(doc.squash_since(depth));
+        assert_eq!(doc.undo_depth(), depth + 1);
+        assert_eq!(
+            doc.marked("antes"),
+            None,
+            "a mark inside the stretch is gone"
+        );
+        doc.undo().unwrap();
+        assert_eq!(doc.home().walls.len(), 1, "the first wall stays");
+        doc.redo().unwrap();
+        assert_eq!(doc.home().walls.len(), 4);
+        assert!(
+            !doc.squash_since(doc.undo_depth() - 1),
+            "one step is already one"
+        );
     }
 
     #[test]

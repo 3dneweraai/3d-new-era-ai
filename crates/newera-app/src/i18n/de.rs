@@ -1440,6 +1440,62 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Der Dachüberstand schließt eine Einbuchtung des Umrisses (die Traufen würden sich kreuzen); wählen Sie einen kleineren Überstand."
         }
         "DXF para CAD (camadas, cm)…" => "DXF für CAD (Layer, cm) …",
+        "Assistente de IA: peça em texto e ele desenha" => {
+            "KI-Assistent: in Worten bitten, er zeichnet"
+        }
+        "Parado. O que já foi feito volta com um Ctrl+Z." => {
+            "Angehalten. Das Erledigte lässt sich mit einem Strg+Z rückgängig machen."
+        }
+        "Parei no limite de passos deste pedido." => "Am Schrittlimit dieser Anfrage angehalten.",
+        "A resposta passou do tamanho máximo." => "Die Antwort hat die Höchstlänge überschritten.",
+        "O provedor recusou o pedido." => "Der Anbieter hat die Anfrage abgelehnt.",
+        "Parei antes de passar do teto de gasto deste pedido." => {
+            "Angehalten, bevor das Ausgabenlimit dieser Anfrage überschritten wurde."
+        }
+        "Assistente" => "Assistent",
+        "Trocar provedor ou modelo" => "Anbieter oder Modell wechseln",
+        "Peça o que quiser no projeto aberto, como um quarto de 4 × 5 m mobiliado ou uma sala mais iluminada. Cada pedido se desfaz com um Ctrl+Z." => {
+            "Bitten Sie im offenen Projekt um alles, etwa ein möbliertes Schlafzimmer von 4 × 5 m oder ein helleres Wohnzimmer. Jede Anfrage lässt sich mit einem Strg+Z rückgängig machen."
+        }
+        "Custo: o que o seu provedor cobrar (modelo sem preço na tabela)." => {
+            "Kosten: was Ihr Anbieter berechnet (Modell nicht in der Preistabelle)."
+        }
+        "O que fazer no projeto?" => "Was soll im Projekt geschehen?",
+        "Parar" => "Anhalten",
+        "Enviar" => "Senden",
+        "Nova conversa" => "Neues Gespräch",
+        "Quem responde?" => "Wer antwortet?",
+        "modelo local, experimental" => "lokales Modell, experimentell",
+        "sua chave" => "Ihr Schlüssel",
+        "Pensar mais (esforço médio, custa mais)" => {
+            "Mehr nachdenken (mittlerer Aufwand, teurer)"
+        }
+        "Endereço do Ollama" => "Ollama-Adresse",
+        "Chave guardada. Cole outra para trocar." => {
+            "Schlüssel gespeichert. Fügen Sie einen anderen ein, um ihn zu ersetzen."
+        }
+        "Sua chave de API" => "Ihr API-Schlüssel",
+        "A chave fica guardada neste navegador e qualquer script desta página consegue lê-la. Use uma chave com limite de gasto no provedor." => {
+            "Der Schlüssel wird in diesem Browser gespeichert, und jedes Skript dieser Seite kann ihn lesen. Verwenden Sie einen Schlüssel mit Ausgabenlimit beim Anbieter."
+        }
+        "A chave fica no chaveiro do sistema e vai direto ao provedor: o 3D New Era nunca a vê." => {
+            "Der Schlüssel bleibt im Schlüsselbund des Systems und geht direkt an den Anbieter: 3D New Era sieht ihn nie."
+        }
+        "Esquecer a chave" => "Schlüssel vergessen",
+        "Pronto" => "Fertig",
+        "Usar créditos do 3D New Era" => "3D-New-Era-Guthaben verwenden",
+        "Em breve: o assistente sem conta em provedor, pagando antes só o que for usar. Nada é vendido ainda." => {
+            "Demnächst: der Assistent ohne Konto bei einem Anbieter, im Voraus bezahlt nur für das, was Sie nutzen. Noch wird nichts verkauft."
+        }
+        "Anotado. Avisamos quando existir." => "Notiert. Wir melden uns, wenn es das gibt.",
+        "Me avise" => "Benachrichtigen",
+        "Escolha um modelo antes." => "Wählen Sie zuerst ein Modell.",
+        "Falta a chave de API." => "Der API-Schlüssel fehlt.",
+        "o provedor não respondeu a esta página (rede, ou ele não aceita chamadas do navegador)" => {
+            "der Anbieter hat dieser Seite nicht geantwortet (Netzwerk, oder er nimmt keine Aufrufe aus dem Browser an)"
+        }
+        "Erro do provedor: {}" => "Fehler des Anbieters: {}",
+        "Custo estimado desta conversa: US$ {}" => "Geschätzte Kosten dieses Gesprächs: {} US-$",
         _ => return None,
     })
 }

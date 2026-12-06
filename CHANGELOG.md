@@ -14,6 +14,18 @@ All notable changes to this project are documented here. The format follows
   use and estimated cost as JSON. Steps, output tokens and spending are capped per session.
   This is a lab tool for measuring what a design session costs before the assistant gets a
   panel in the editor.
+- The editor has an AI assistant panel, on the desktop and in the browser. Ask in words
+  ("a furnished 4 × 5 m bedroom") and it draws in the open project with the MCP tools. It is
+  free and needs no account. It answers with your own key for Anthropic, OpenAI or OpenRouter,
+  or with a local model through Ollama (experimental). The key goes straight to the provider.
+  On the desktop it is kept in the system keychain. In the browser it is kept in the page's
+  local storage, with a warning. Each request undoes with one Ctrl+Z. The panel shows the
+  estimated cost while it works, and a Stop button.
+- The panel also offers "3D New Era credits" as coming soon. Its "let me know" button asks you
+  to sign in and notes the account's email. Nothing is sold.
+- With telemetry on, each assistant session sends counts only: provider, model, steps, tokens,
+  estimated cost, how it ended and whether it was undone. The privacy policy describes the
+  assistant.
 
 ## [3.6.0] - 2026-12-04
 

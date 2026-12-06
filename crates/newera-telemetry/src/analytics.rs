@@ -115,6 +115,77 @@ pub fn support(action: &str) {
     send(|client| support_payload(client, action));
 }
 
+/// One session of the assistant built into the editor, in numbers only.
+///
+/// Nothing of what was asked, answered or drawn is here: the request, the
+/// model's words and the project stay on the machine. What is counted is
+/// what it takes to know whether the assistant works and what it costs —
+/// the same thing the lab measured before anybody used it.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AssistantSession {
+    /// `byok` (the person's own key), `local` (a model on their machine) or
+    /// `hosted` (the project's credits).
+    pub mode: &'static str,
+    /// `anthropic`, `openai`, `openrouter`, `ollama` or `newera-hosted`.
+    pub provider: &'static str,
+    pub model: String,
+    pub steps: u32,
+    pub input_tokens: u64,
+    pub cache_read_tokens: u64,
+    pub cache_write_tokens: u64,
+    pub output_tokens: u64,
+    /// Estimated cost in micro-dollars, 0 when the model's price is unknown.
+    pub cost_micro: u64,
+    /// `done`, `stopped`, `limit`, `refused`, `budget` or `error`.
+    pub result: &'static str,
+    /// Whether the person undid everything the assistant did afterwards.
+    pub undone: bool,
+}
+
+fn assistant_payload(client: &str, s: &AssistantSession) -> serde_json::Value {
+    serde_json::json!({
+        "event": "assistant_session",
+        "client_id": client,
+        "app_version": env!("CARGO_PKG_VERSION"),
+        "operating_system": std::env::consts::OS,
+        "architecture": std::env::consts::ARCH,
+        "mode": s.mode,
+        "provider": s.provider,
+        "model": s.model,
+        "steps": s.steps,
+        "input_tokens": s.input_tokens,
+        "cache_read_tokens": s.cache_read_tokens,
+        "cache_write_tokens": s.cache_write_tokens,
+        "output_tokens": s.output_tokens,
+        "cost_micro": s.cost_micro,
+        "result": s.result,
+        "undone": if s.undone { "1" } else { "0" },
+    })
+}
+
+/// Reports one assistant session, in the background, under the same switch
+/// as [`opened`].
+pub fn assistant_session(session: &AssistantSession) {
+    let session = session.clone();
+    send(move |client| assistant_payload(client, &session));
+}
+
+fn interest_payload(client: &str) -> serde_json::Value {
+    serde_json::json!({
+        "event": "hosted_interest",
+        "client_id": client,
+        "app_version": env!("CARGO_PKG_VERSION"),
+        "operating_system": std::env::consts::OS,
+        "architecture": std::env::consts::ARCH,
+    })
+}
+
+/// Reports a click on "let me know" for the project's hosted assistant, which
+/// does not exist yet: the count says whether it is worth building.
+pub fn hosted_interest() {
+    send(interest_payload);
+}
+
 /// Posts the body built for this installation, when counting is on and
 /// there is somewhere to post it.
 fn send(body: impl FnOnce(&str) -> serde_json::Value) {
@@ -156,6 +227,61 @@ mod tests {
             panic!("an object")
         };
         assert_eq!(fields.len(), 6, "an unknown field would be dropped anyway");
+    }
+
+    /// An assistant session carries counts and nothing else: no text of the
+    /// conversation, no part of the project.
+    #[test]
+    fn the_assistant_ping_is_counts_only() {
+        let body = super::assistant_payload(
+            "abc123",
+            &super::AssistantSession {
+                mode: "byok",
+                provider: "anthropic",
+                model: "claude-haiku-5-5".into(),
+                steps: 7,
+                input_tokens: 1200,
+                cache_read_tokens: 90_000,
+                cache_write_tokens: 3000,
+                output_tokens: 800,
+                cost_micro: 2150,
+                result: "done",
+                undone: false,
+            },
+        );
+        assert_eq!(body["event"], "assistant_session");
+        assert_eq!(body["steps"], 7);
+        assert_eq!(body["undone"], "0");
+        let serde_json::Value::Object(fields) = body else {
+            panic!("an object")
+        };
+        let mut names: Vec<&str> = fields.keys().map(String::as_str).collect();
+        names.sort_unstable();
+        assert_eq!(
+            names,
+            [
+                "app_version",
+                "architecture",
+                "cache_read_tokens",
+                "cache_write_tokens",
+                "client_id",
+                "cost_micro",
+                "event",
+                "input_tokens",
+                "mode",
+                "model",
+                "operating_system",
+                "output_tokens",
+                "provider",
+                "result",
+                "steps",
+                "undone",
+            ]
+        );
+        assert_eq!(
+            super::interest_payload("abc123")["event"],
+            "hosted_interest"
+        );
     }
 
     /// An answer to the request for support carries its action and the same

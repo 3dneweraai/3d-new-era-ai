@@ -16,6 +16,7 @@ eframe = { workspace = true, features = ["persistence"] }
 egui = { version = "0.37.0", features = ["monochrome_emoji_fonts"] }
 glam.workspace = true
 image.workspace = true
+newera-agent.workspace = true
 newera-catalog.workspace = true
 newera-core.workspace = true
 newera-ergonomics.workspace = true
@@ -31,6 +32,9 @@ tracing.workspace = true
 web-time = "1.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# The assistant's key, in the system keychain (Keychain, Credential Manager,
+# Secret Service through zbus: no C library to link).
+keyring = "4.2"
 newera-plugins.workspace = true
 newera-telemetry.workspace = true
 
