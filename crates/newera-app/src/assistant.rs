@@ -325,8 +325,9 @@ fn finished(app: &mut NewEraApp, done: Done) {
     });
     a.priced = report.priced;
     // A call that went out and never came back may have been billed: it goes
-    // into the cost shown, at its worst case.
-    a.spent_micro += report.unconfirmed_micro;
+    // into the cost shown, at its worst case. Only this request's: a kept
+    // session carries the earlier ones, already counted.
+    a.spent_micro += done.session.unconfirmed_this_request();
     a.session = matches!(done.finish, Finish::Done).then_some(done.session);
 }
 
