@@ -26,6 +26,14 @@ All notable changes to this project are documented here. The format follows
 - With telemetry on, each assistant session sends counts only: provider, model, steps, tokens,
   estimated cost, how it ended and whether it was undone. The privacy policy describes the
   assistant.
+- The hosted service can run the assistant on prepaid credits, switched off by default
+  (`AI_HOSTED_ENABLED`). `/ai/v1/messages` takes the Messages API format. Before each call it
+  reserves the worst-case cost from the account's balance and checks the daily and monthly caps
+  for all accounts. After the call it debits the real cost from an insert-only ledger kept in
+  micro-dollars. Models without a price in the dated price table are refused. A daily job
+  compares Anthropic's Usage and Cost report with the ledger and raises an alarm when they
+  disagree. Credit packages go into the ledger through an interface; no payment provider is
+  connected yet.
 
 ### Fixed
 
