@@ -366,7 +366,9 @@ mod tests {
         let mut config = Config::new("claude-sonnet-5-5", Effort::Medium);
         config.defer_tools = true;
         let mut s = Session::new(config, &Prices::embedded(), "x").unwrap();
-        s.run(&mut provider, &doc, &mut Budget::usd(1.0), &mut |_| {});
+        // With the search, the worst case counts every run of the server's
+        // loop: a dollar does not cover ten runs of Sonnet at 32k out.
+        s.run(&mut provider, &doc, &mut Budget::usd(10.0), &mut |_| {});
         let body = &provider.sent[0];
         assert_eq!(body["output_config"]["effort"], "medium");
         assert_eq!(body["tools"][0]["name"], "tool_search_tool_bm25");
