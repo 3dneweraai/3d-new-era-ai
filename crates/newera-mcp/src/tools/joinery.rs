@@ -31,6 +31,8 @@ pub(crate) struct JoineryParams {
     along: Option<f64>,
     /// Clockwise degrees.
     angle: Option<f64>,
+    /// Instead of `angle`: the side the front looks to; with `wall`, which face.
+    facing: Option<edit::Facing>,
     /// Bottom above the floor, cm (wall cabinets).
     elev: Option<f64>,
     /// `cove`/`shadow_gap`: room id whose outline to follow.
@@ -171,6 +173,9 @@ impl NewEraMcp {
         &self,
         Parameters(p): Parameters<JoineryParams>,
     ) -> Result<String, ErrorData> {
+        if p.angle.is_some() && p.facing.is_some() {
+            return Err(invalid("give `angle` or `facing`, not both"));
+        }
         let mut doc = self.document.write();
         let patch = serde_json::Value::Object(p.p.clone().unwrap_or_default());
         // What to build: a new kind, or an existing group's parameters with changes.
@@ -307,6 +312,7 @@ impl NewEraMcp {
             .as_ref()
             .map_or_else(|| doc.home().current_level(), |g| g.level);
         let mut face = None;
+        let mut angle = p.angle;
         if let Some(wall) = &p.wall {
             let wall_id: newera_core::WallId = wall.parse().map_err(|e| invalid(format!("{e}")))?;
             let wall = doc
@@ -319,10 +325,20 @@ impl NewEraMcp {
                 .along
                 .unwrap_or_else(|| wall.start.distance(wall.end) / 2.0);
             newera_core::align_to_wall(&mut place, &wall, along);
-            let seated = edit::back_to_wall(&doc, &mut place, &wall, p.angle, None);
+            // `facing` names the side the front looks to; otherwise `at`, on
+            // one side of the wall, picks that side; with neither, the face
+            // that borders a room — as `place` does.
+            if angle.is_none()
+                && let Some(facing) = &p.facing
+            {
+                angle = Some(facing.angle(&doc, place.position).map_err(invalid)?);
+            }
+            let seated = edit::back_to_wall(&doc, &mut place, &wall, angle, p.at);
             face = Some(face_note(doc.home(), &place, &wall, seated));
+        } else if let Some(facing) = &p.facing {
+            angle = Some(facing.angle(&doc, place.position).map_err(invalid)?);
         }
-        if let Some(angle) = p.angle {
+        if let Some(angle) = angle {
             place.angle = angle;
         }
         if let Some(elev) = p.elev {
@@ -773,6 +789,79 @@ mod tests {
             reply["notes"].to_string().contains("frente para Sala"),
             "the reply names the face: {reply}"
         );
+    }
+
+    #[test]
+    fn a_build_on_a_wall_takes_the_side_facing_or_at_names() {
+        let s = server();
+        s.create(Parameters(
+            serde_json::from_value(serde_json::json!({
+                "walls": [
+                    {"pts": [[0,0],[400,0],[400,300],[0,300]], "closed": true}
+                ],
+                "rooms": [{"name": "Sala", "at": [200, 150]}]
+            }))
+            .unwrap(),
+        ))
+        .unwrap();
+        let wall = {
+            let doc = s.document.read();
+            doc.home()
+                .walls
+                .iter()
+                .find(|w| {
+                    w.start.distance(Point2::new(0.0, 0.0)) < 1e-6
+                        && w.end.distance(Point2::new(400.0, 0.0)) < 1e-6
+                })
+                .unwrap()
+                .id
+                .to_string()
+        };
+        let build = |extra: serde_json::Value| {
+            let mut args = serde_json::json!({
+                "kind": "cabinet", "p": {"w": 80, "h": 90, "d": 57},
+                "wall": wall, "along": 200
+            });
+            for (k, v) in extra.as_object().unwrap() {
+                args[k] = v.clone();
+            }
+            let reply: serde_json::Value = serde_json::from_str(
+                &s.joinery(Parameters(serde_json::from_value(args).unwrap()))
+                    .unwrap(),
+            )
+            .unwrap();
+            let doc = s.document.read();
+            let group = doc
+                .home()
+                .furniture
+                .iter()
+                .find(|f| Some(f.id.to_string().as_str()) == reply["id"].as_str())
+                .unwrap();
+            newera_core::plan_bounds(group)
+        };
+        // Facing the yard puts it outside, back on the wall's outer face.
+        let (lo, hi) = build(serde_json::json!({"facing": "-y"}));
+        assert!(
+            (hi.y + 7.5).abs() < 0.5 && lo.y < -60.0,
+            "facing -y: {lo:?} {hi:?}"
+        );
+        // A point outside the room picks that side too.
+        let (lo, hi) = build(serde_json::json!({"facing": [200, -500]}));
+        assert!((hi.y + 7.5).abs() < 0.5, "facing point: {lo:?} {hi:?}");
+        // `at` on the outer side, with neither angle nor facing.
+        let (lo, hi) = build(serde_json::json!({"at": [200, -100]}));
+        assert!((hi.y + 7.5).abs() < 0.5, "at outside: {lo:?} {hi:?}");
+        // With no hint, the room it borders.
+        let (lo, hi) = build(serde_json::json!({}));
+        assert!((lo.y - 7.5).abs() < 0.5, "room side: {lo:?} {hi:?}");
+        // Both an angle and a facing is a contradiction.
+        let both = s.joinery(Parameters(
+            serde_json::from_value(serde_json::json!({
+                "kind": "cabinet", "wall": wall, "angle": 0, "facing": "+y"
+            }))
+            .unwrap(),
+        ));
+        assert!(both.is_err());
     }
 
     #[test]
