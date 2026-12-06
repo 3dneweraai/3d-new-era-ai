@@ -351,6 +351,7 @@ mod tests {
                 tools: &tools,
                 loading: &ToolLoading::All,
                 messages,
+                clear_tool_results: false,
             },
         )
     }
@@ -494,6 +495,7 @@ mod tests {
             tools: &tools,
             loading: &ToolLoading::All,
             messages: &[],
+            clear_tool_results: false,
         };
         let local = OpenAiCompatible::new(Preset::Ollama, None, None).build(&turn);
         assert!(local.headers.iter().all(|(h, _)| h != "authorization"));

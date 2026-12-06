@@ -66,6 +66,10 @@ struct Matrix {
     /// the first matrix ran with).
     #[arg(long, value_delimiter = ',', default_values_t = ["current".to_owned()])]
     prompts: Vec<String>,
+    /// Old tool results: `off` (kept, as the agent ships) or `on` (cleared by
+    /// the provider past 60k input tokens, `Config::clear_tool_results`).
+    #[arg(long, value_delimiter = ',', default_values_t = ["off".to_owned()])]
+    clear: Vec<String>,
     /// Repetitions of each task in each configuration.
     #[arg(long, default_value_t = 3)]
     reps: u32,
@@ -150,12 +154,19 @@ impl Matrix {
                             prompt == "current" || prompt == "baseline",
                             "prompt {prompt}: current or baseline"
                         );
-                        cells.push(Cell {
-                            model: model.clone(),
-                            effort: effort.clone(),
-                            defer: mode == "defer",
-                            prompt: prompt.clone(),
-                        });
+                        for clear in &self.clear {
+                            anyhow::ensure!(
+                                clear == "off" || clear == "on",
+                                "clear {clear}: off or on"
+                            );
+                            cells.push(Cell {
+                                model: model.clone(),
+                                effort: effort.clone(),
+                                defer: mode == "defer",
+                                prompt: prompt.clone(),
+                                clear: clear == "on",
+                            });
+                        }
                     }
                 }
             }
@@ -356,11 +367,12 @@ fn kept_project(out: &Path, run: &Run) -> PathBuf {
 /// Where the project a run left is kept, for `recheck` and for looking at it.
 fn project_path(out: &Path, task: &str, cell: &Cell, rep: u32) -> PathBuf {
     out.join("projects").join(format!(
-        "{task}__{}-{}-{}-{}__{rep}.newera",
+        "{task}__{}-{}-{}-{}{}__{rep}.newera",
         cell.model.trim_start_matches("claude-"),
         cell.effort,
         if cell.defer { "search" } else { "all" },
-        cell.prompt
+        cell.prompt,
+        if cell.clear { "-clear" } else { "" }
     ))
 }
 
@@ -377,6 +389,7 @@ fn run_one(
     let effort: Effort = cell.effort.parse().map_err(anyhow::Error::msg)?;
     let mut config = Config::new(&cell.model, effort);
     config.defer_tools = cell.defer;
+    config.clear_tool_results = cell.clear;
     if cell.prompt == "baseline" {
         config.role = Some((
             prompts::BASELINE_VERSION.to_owned(),
@@ -812,6 +825,7 @@ mod tests {
             effort: "low".into(),
             defer,
             prompt: "current".into(),
+            clear: false,
         };
         let haiku = prices.get("claude-haiku-5-5").unwrap();
         let sonnet = prices.get("claude-sonnet-5-5").unwrap();
