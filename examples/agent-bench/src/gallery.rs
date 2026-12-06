@@ -44,7 +44,7 @@ pub(crate) fn write(out: &Path, runs: &[Run]) -> anyhow::Result<()> {
         }
         entries.push(json!({
             "task": run.task,
-            "config": run.cell.label(),
+            "config": run.measured().label(),
             "rep": run.rep,
             "passed": run.passed,
             "failures": run.failures,

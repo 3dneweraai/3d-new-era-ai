@@ -22,6 +22,11 @@ pub const DEFAULT_MAX_STEPS: u32 = 30;
 /// case.
 pub const DEFAULT_MAX_TOKENS: u32 = 32_000;
 
+/// How many times one request can run the model on the server before the
+/// server pauses its loop (`pause_turn`): what a request that uses a server
+/// tool, the tool search, can cost at most, in model runs.
+pub const SERVER_LOOP_RUNS: u64 = 10;
+
 /// How the session runs. None of it changes halfway.
 #[derive(Debug, Clone)]
 pub struct Config {
@@ -61,7 +66,13 @@ impl Budget {
     #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
     pub fn usd(cap: f64) -> Self {
         Self {
-            cap_micro: (cap.max(0.0) * 1_000_000.0).round() as u64,
+            // A cap that is not a finite amount is no money: infinity would
+            // be no cap at all.
+            cap_micro: if cap.is_finite() {
+                (cap.max(0.0) * 1_000_000.0).round() as u64
+            } else {
+                0
+            },
             spent_micro: 0,
         }
     }
@@ -339,9 +350,20 @@ impl Session {
 
     /// The worst possible cost of the next call, by the prompt it will really
     /// carry and `max_tokens` of output.
+    ///
+    /// With the tool search, one request can run the model several times on
+    /// the server (search, then answer), each run reading the prompt again and
+    /// writing up to `max_tokens`; the server stops its loop after
+    /// [`SERVER_LOOP_RUNS`] with `pause_turn`. The worst case counts them all.
     pub fn next_call_worst_micro(&self) -> u64 {
+        let runs = if self.config.defer_tools {
+            SERVER_LOOP_RUNS
+        } else {
+            1
+        };
         self.price.map_or(0, |p| {
             p.worst_case_micro(self.prompt_estimate(), self.config.max_tokens)
+                .saturating_mul(runs)
         })
     }
 
@@ -371,7 +393,18 @@ impl Session {
         budget: &mut Budget,
         on_event: &mut dyn FnMut(Event),
     ) -> Next {
-        let cost = self.price.map_or(0, |p| p.cost_micro(&reply.usage));
+        // A priced call whose usage the provider left out cost an unknown
+        // amount: its worst case counts as spent, and as unconfirmed.
+        let cost = match self.price {
+            Some(p) if reply.usage_known => p.cost_micro(&reply.usage),
+            Some(_) => {
+                let worst = self.next_call_worst_micro();
+                self.unconfirmed_micro += worst;
+                budget.spent_micro += worst;
+                0
+            }
+            None => 0,
+        };
         budget.spent_micro += cost;
         let record = CallRecord {
             step: u32::try_from(self.calls.len() + 1).unwrap_or(u32::MAX),
@@ -457,13 +490,20 @@ impl Session {
     /// answer got lost, the provider may have charged: that call's worst case
     /// is noted as unconfirmed spending, and whoever drives the session adds
     /// it to the cap ([`Session::unconfirmed_micro`]).
-    pub fn fail(&mut self, error: &ProviderError) -> Finish {
-        if error.kind == ErrorKind::Interrupted {
-            self.unconfirmed_micro += self.next_call_worst_micro();
-        }
+    ///
+    /// Returns how it ended and what this call adds to the unconfirmed
+    /// spending, which is what the cap is to be charged now: the earlier calls'
+    /// share was charged when they failed.
+    pub fn fail(&mut self, error: &ProviderError) -> (Finish, u64) {
+        let added = if error.kind == ErrorKind::Interrupted {
+            self.next_call_worst_micro()
+        } else {
+            0
+        };
+        self.unconfirmed_micro += added;
         let finish = Finish::Error(error.to_string());
         self.finish = Some(finish.clone());
-        finish
+        (finish, added)
     }
 
     /// Runs the whole session, blocking, until it ends.
@@ -481,8 +521,8 @@ impl Session {
             let reply = match provider.send(&self.request()) {
                 Ok(reply) => reply,
                 Err(error) => {
-                    let finish = self.fail(&error);
-                    budget.spent_micro += self.unconfirmed_micro;
+                    let (finish, added) = self.fail(&error);
+                    budget.spent_micro += added;
                     return finish;
                 }
             };

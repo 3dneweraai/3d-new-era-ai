@@ -1,33 +1,33 @@
 # Stage 0: the assistant's success rate and cost
 
-Generated 2026-12-06 10:24 · prices of 2026-12-05 · 360 runs · estimated spend US$ 10.58 of US$ 30.00
+Generated 2026-12-06 10:30 · prices of 2026-12-05 · 360 runs · estimated spend US$ 10.58 of US$ 30.00
 
 ## By configuration
 
 | Configuration | Success | p50 cost | p90 cost | Steps p50/p90 | Cache read (mean) | Cache written (mean) | Input from cache | End | Spent |
 |---|---|---|---|---|---|---|---|---|---|
-| haiku 5.5 · low · all | 37/45 (82%) | US$ 0.0049 | US$ 0.0083 | 6/10 | 260119 | 6766 | 97% | done 45 | US$ 0.24 |
-| haiku 5.5 · low · search | 33/45 (73%) | US$ 0.0059 | US$ 0.0114 | 6/11 | 151006 | 22428 | 87% | done 45 | US$ 0.29 |
-| haiku 5.5 · medium · all | 33/45 (73%) | US$ 0.0054 | US$ 0.0183 | 6/17 | 472446 | 13849 | 97% | done 41, max_tokens 2, step_limit 2 | US$ 0.94 |
-| haiku 5.5 · medium · search | 35/45 (78%) | US$ 0.0063 | US$ 0.0156 | 7/17 | 219031 | 24729 | 90% | done 43, max_tokens 2 | US$ 0.42 |
-| sonnet 5.5 · low · all | 32/45 (71%) | US$ 0.0396 | US$ 0.0989 | 4/7 | 175601 | 6379 | 96% | done 45 | US$ 2.16 |
-| sonnet 5.5 · low · search | 34/45 (76%) | US$ 0.0384 | US$ 0.0764 | 5/8 | 71854 | 9587 | 88% | done 45 | US$ 2.06 |
-| sonnet 5.5 · medium · all | 32/45 (71%) | US$ 0.0400 | US$ 0.0801 | 5/8 | 209869 | 4274 | 98% | done 45 | US$ 2.26 |
-| sonnet 5.5 · medium · search | 35/45 (78%) | US$ 0.0383 | US$ 0.0880 | 5/10 | 87915 | 9168 | 91% | done 45 | US$ 2.21 |
+| haiku 5.5 · low · all · 2026-12-05 | 37/45 (82%) | US$ 0.0049 | US$ 0.0083 | 6/10 | 260119 | 6766 | 97% | done 45 | US$ 0.24 |
+| haiku 5.5 · low · search · 2026-12-05 | 33/45 (73%) | US$ 0.0059 | US$ 0.0114 | 6/11 | 151006 | 22428 | 87% | done 45 | US$ 0.29 |
+| haiku 5.5 · medium · all · 2026-12-05 | 33/45 (73%) | US$ 0.0054 | US$ 0.0183 | 6/17 | 472446 | 13849 | 97% | done 41, max_tokens 2, step_limit 2 | US$ 0.94 |
+| haiku 5.5 · medium · search · 2026-12-05 | 35/45 (78%) | US$ 0.0063 | US$ 0.0156 | 7/17 | 219031 | 24729 | 90% | done 43, max_tokens 2 | US$ 0.42 |
+| sonnet 5.5 · low · all · 2026-12-05 | 32/45 (71%) | US$ 0.0396 | US$ 0.0989 | 4/7 | 175601 | 6379 | 96% | done 45 | US$ 2.16 |
+| sonnet 5.5 · low · search · 2026-12-05 | 34/45 (76%) | US$ 0.0384 | US$ 0.0764 | 5/8 | 71854 | 9587 | 88% | done 45 | US$ 2.06 |
+| sonnet 5.5 · medium · all · 2026-12-05 | 32/45 (71%) | US$ 0.0400 | US$ 0.0801 | 5/8 | 209869 | 4274 | 98% | done 45 | US$ 2.26 |
+| sonnet 5.5 · medium · search · 2026-12-05 | 35/45 (78%) | US$ 0.0383 | US$ 0.0880 | 5/10 | 87915 | 9168 | 91% | done 45 | US$ 2.21 |
 
 ## Gate to stage 1
 
 Success ≥ 80% and p90 cost < US$ 1.00 per task, with every task in every repetition.
 
-- haiku 5.5 · low · all
+- haiku 5.5 · low · all · 2026-12-05
 
-The cheapest that passes (the default candidate, A7): **haiku 5.5 · low · all**.
+The cheapest that passes (the default candidate, A7): **haiku 5.5 · low · all · 2026-12-05**.
 
 ## By task
 
 Passes/runs · p50 cost.
 
-| Task | haiku 5.5 · low · all | haiku 5.5 · low · search | haiku 5.5 · medium · all | haiku 5.5 · medium · search | sonnet 5.5 · low · all | sonnet 5.5 · low · search | sonnet 5.5 · medium · all | sonnet 5.5 · medium · search |
+| Task | haiku 5.5 · low · all · 2026-12-05 | haiku 5.5 · low · search · 2026-12-05 | haiku 5.5 · medium · all · 2026-12-05 | haiku 5.5 · medium · search · 2026-12-05 | sonnet 5.5 · low · all · 2026-12-05 | sonnet 5.5 · low · search · 2026-12-05 | sonnet 5.5 · medium · all · 2026-12-05 | sonnet 5.5 · medium · search · 2026-12-05 |
 |---|---|---|---|---|---|---|---|---|
 | bathroom | 2/3 · 0.007 | 1/3 · 0.008 | 3/3 · 0.008 | 3/3 · 0.009 | 3/3 · 0.036 | 3/3 · 0.029 | 3/3 · 0.038 | 3/3 · 0.025 |
 | bed-blocking-door | 3/3 · 0.005 | 1/3 · 0.003 | 2/3 · 0.004 | 2/3 · 0.005 | 2/3 · 0.040 | 3/3 · 0.056 | 3/3 · 0.042 | 3/3 · 0.047 |

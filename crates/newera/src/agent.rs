@@ -40,11 +40,23 @@ pub(crate) struct AgentArgs {
     max_tokens: u32,
     /// Spending cap for the session, in dollars: a call that could go past it
     /// is not made.
-    #[arg(long, default_value_t = 1.0)]
+    #[arg(long, default_value_t = 1.0, value_parser = dollars)]
     max_usd: f64,
     /// Saves the resulting project to this file (.newera).
     #[arg(long)]
     save: Option<PathBuf>,
+}
+
+/// A spending cap: a finite amount, zero or more. Infinity would be no cap.
+fn dollars(text: &str) -> Result<f64, String> {
+    let usd: f64 = text.parse().map_err(|e| format!("{e}"))?;
+    if usd.is_finite() && usd >= 0.0 {
+        Ok(usd)
+    } else {
+        Err(format!(
+            "{text} is not an amount of dollars (a finite number, 0 or more)"
+        ))
+    }
 }
 
 /// Runs the session and prints the report. Exits with an error when the
@@ -143,5 +155,22 @@ fn clip(text: &str, max: usize) -> String {
     match text.char_indices().nth(max) {
         Some((cut, _)) => format!("{}…", &text[..cut]),
         None => text.to_owned(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::dollars;
+
+    /// Infinity or not a number would leave the session with no cap; zero and
+    /// any finite amount are caps.
+    #[test]
+    fn the_cap_is_a_finite_amount() {
+        for bad in ["inf", "+inf", "infinity", "NaN", "-1", "abc"] {
+            assert!(dollars(bad).is_err(), "{bad}");
+        }
+        assert_eq!(dollars("0"), Ok(0.0));
+        assert_eq!(dollars("2.5"), Ok(2.5));
+        assert_eq!(newera_agent::Budget::usd(f64::INFINITY).cap_micro, 0);
     }
 }

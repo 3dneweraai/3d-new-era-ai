@@ -21,6 +21,10 @@ impl<W: Wire> Http<W> {
         let agent: ureq::Agent = ureq::Agent::config_builder()
             // The APIs' errors come with a body; the status is read here.
             .http_status_as_error(false)
+            // A redirect would carry the key to wherever it points (ureq keeps
+            // `x-api-key` across hosts): it fails instead, and the address is
+            // fixed where it is set.
+            .max_redirects(0)
             .timeout_global(Some(Duration::from_secs(600)))
             .build()
             .into();

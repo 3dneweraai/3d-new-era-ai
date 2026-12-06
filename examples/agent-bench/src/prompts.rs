@@ -5,6 +5,9 @@
 //! same tasks with the same checks, is what says whether a change to the
 //! prompt helped.
 
+/// The version a run with the first role reports.
+pub(crate) const BASELINE_VERSION: &str = "baseline-2026-12-05";
+
 /// The first role, word for word.
 pub(crate) const BASELINE_ROLE: &str =
     "You are the design assistant of 3D New Era AI, a home floor plan editor. \

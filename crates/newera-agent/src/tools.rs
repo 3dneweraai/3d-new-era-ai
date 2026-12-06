@@ -80,11 +80,14 @@ impl Outcome {
 /// fit comes back as an error with the reason, which is what the model needs
 /// to fix its own call.
 pub fn run(document: &SharedDocument, name: &str, input: Value) -> Outcome {
-    if !offered(name) {
+    let refused = if offered(name) {
+        outside_the_project(document, name, &input)
+    } else {
+        Some(format!("{name} is not available to the assistant"))
+    };
+    if let Some(why) = refused {
         return Outcome {
-            content: vec![ResultPart::Text(format!(
-                "{name} is not available to the assistant"
-            ))],
+            content: vec![ResultPart::Text(why)],
             is_error: true,
         };
     }
@@ -94,6 +97,67 @@ pub fn run(document: &SharedDocument, name: &str, input: Value) -> Outcome {
             is_error: true,
         },
         Ok(result) => from_result(&serde_json::to_value(&result).unwrap_or(Value::Null)),
+    }
+}
+
+/// Why a call would reach a file the open project does not hold, if it would.
+///
+/// The tools run natively, so a file named in a call is opened from the disk:
+/// `model file=` and `edit_model file=` load a 3D model, an `img:` finish an
+/// image the renders then show the model, and `cut_list path=` writes. The
+/// assistant works on the open project, so it may name only files the project
+/// already uses (inspecting a piece's model stays possible) and writes none.
+fn outside_the_project(document: &SharedDocument, name: &str, input: &Value) -> Option<String> {
+    if name == "cut_list" && input.get("path").is_some() {
+        return Some(
+            "the assistant writes no files: give the cut list in the answer, and the person \
+             exports it from the editor"
+                .to_owned(),
+        );
+    }
+    let mut named = Vec::new();
+    files_named(input, &mut named);
+    if named.is_empty() {
+        return None;
+    }
+    let held = serde_json::to_string(document.read().home()).unwrap_or_default();
+    let outside: Vec<String> = named
+        .into_iter()
+        .filter(|file| {
+            let escaped = serde_json::to_string(file).unwrap_or_default();
+            !held.contains(escaped.trim_matches('"'))
+        })
+        .collect();
+    (!outside.is_empty()).then(|| {
+        format!(
+            "the assistant opens only files the project already uses, and {} is not one: \
+             use catalog pieces, finishes without img:, or ask the person to import the file",
+            outside.join(", ")
+        )
+    })
+}
+
+/// The files on disk a call names: what `file` and `path` say, and the image
+/// of an `img:` finish.
+fn files_named(input: &Value, out: &mut Vec<String>) {
+    match input {
+        Value::Object(fields) => {
+            for (key, value) in fields {
+                match (key.as_str(), value) {
+                    ("file" | "path", Value::String(file)) => out.push(file.clone()),
+                    _ => files_named(value, out),
+                }
+            }
+        }
+        Value::Array(items) => items.iter().for_each(|v| files_named(v, out)),
+        Value::String(text) if text.contains("img:") => {
+            let image = text
+                .parse::<newera_core::Material>()
+                .ok()
+                .and_then(|m| m.image);
+            out.push(image.unwrap_or_else(|| text.clone()));
+        }
+        _ => {}
     }
 }
 
@@ -225,5 +289,44 @@ mod tests {
         assert!(save.is_error, "{}", save.text());
         let bad = run(&doc, "create", json!({"walls": "this is not a list"}));
         assert!(bad.is_error, "{}", bad.text());
+    }
+
+    /// The tools run natively, so a file a call names would be opened from the
+    /// disk: the agent opens only what the project already uses, and writes
+    /// nothing.
+    #[test]
+    fn the_agent_reaches_no_file_outside_the_project() {
+        let doc = SharedDocument::new(Document::default());
+        for (tool, input) in [
+            ("model", json!({"file": "/etc/passwd"})),
+            (
+                "edit_model",
+                json!({"action": "replace", "ids": ["f1"], "file": "../x.obj"}),
+            ),
+            ("cut_list", json!({"path": "/tmp/cut.csv"})),
+            (
+                "update",
+                json!({"ids": ["r1"], "floor": "img:/home/someone/photo.jpg 90x90"}),
+            ),
+        ] {
+            let said = run(&doc, tool, input);
+            assert!(said.is_error, "{tool}: {}", said.text());
+            assert!(
+                said.text().contains("the assistant"),
+                "{tool}: {}",
+                said.text()
+            );
+        }
+        let mut home = newera_core::Home::default();
+        home.furniture.push(newera_core::Furniture {
+            model: Some("51/crown.obj".to_owned()),
+            ..newera_core::Furniture::default()
+        });
+        let doc = SharedDocument::new(Document::new(home));
+        assert_eq!(
+            outside_the_project(&doc, "model", &json!({"file": "51/crown.obj"})),
+            None,
+            "a model the project uses can be inspected"
+        );
     }
 }

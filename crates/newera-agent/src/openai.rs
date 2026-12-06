@@ -182,10 +182,13 @@ fn message_json(message: &Message) -> Vec<Value> {
 }
 
 /// Reads the answer of `POST /chat/completions`.
+///
+/// It reads a successful answer only, one that may have been charged: when it
+/// cannot be read, the error says so ([`ErrorKind::Interrupted`]).
 pub fn parse_reply(body: &Value) -> Result<Reply, ProviderError> {
     let bad = |what: &str| ProviderError {
-        kind: ErrorKind::Transport,
-        message: format!("answer without {what}"),
+        kind: ErrorKind::Interrupted,
+        message: format!("answer without {what}; the call may have been charged"),
     };
     let choice = body
         .get("choices")
@@ -225,17 +228,27 @@ pub fn parse_reply(body: &Value) -> Result<Reply, ProviderError> {
             input,
         });
     }
-    // Ollama sometimes answers `stop` along with tool calls.
+    let refused = message
+        .get("refusal")
+        .and_then(Value::as_str)
+        .is_some_and(|r| !r.trim().is_empty());
+    // A cut-off or filtered answer ends the session even when it carries tool
+    // calls, which may be cut off too. Ollama sometimes answers `stop` along
+    // with tool calls: those it means.
     let stop = match choice.get("finish_reason").and_then(Value::as_str) {
+        _ if refused => Stop::Refusal,
+        Some("length") => Stop::MaxTokens,
+        Some("content_filter") => Stop::Refusal,
         _ if !calls.is_empty() => Stop::ToolUse,
         Some("stop") | None => Stop::EndTurn,
         Some("tool_calls") => Stop::ToolUse,
-        Some("length") => Stop::MaxTokens,
-        Some("content_filter") => Stop::Refusal,
         Some(other) => Stop::Other(other.to_owned()),
     };
     let usage = body.get("usage").cloned().unwrap_or_default();
     let count = |v: &Value, field: &str| v.get(field).and_then(Value::as_u64).unwrap_or(0);
+    let usage_known = ["prompt_tokens", "completion_tokens"]
+        .iter()
+        .all(|f| usage.get(*f).and_then(Value::as_u64).is_some());
     let prompt = count(&usage, "prompt_tokens");
     let cached = usage
         .get("prompt_tokens_details")
@@ -260,6 +273,7 @@ pub fn parse_reply(body: &Value) -> Result<Reply, ProviderError> {
             cache_write: 0,
             output: count(&usage, "completion_tokens"),
         },
+        usage_known,
     })
 }
 
@@ -307,9 +321,10 @@ impl Wire for OpenAiCompatible {
         if status != 200 {
             return Err(error_from(status, body));
         }
+        // A 200 may have been charged: an answer that cannot be read still cost.
         let value: Value = serde_json::from_str(body).map_err(|e| ProviderError {
-            kind: ErrorKind::Transport,
-            message: format!("unreadable answer: {e}"),
+            kind: ErrorKind::Interrupted,
+            message: format!("unreadable answer ({e}); the call may have been charged"),
         })?;
         parse_reply(&value)
     }
@@ -426,6 +441,41 @@ mod tests {
         assert_eq!(stop("stop"), Stop::EndTurn);
         assert_eq!(stop("length"), Stop::MaxTokens);
         assert_eq!(stop("content_filter"), Stop::Refusal);
+        let reply = |finish: &str, message: Value| {
+            parse_reply(&json!({"choices": [{"finish_reason": finish, "message": message}]}))
+                .unwrap()
+        };
+        let call = json!([{"id": "c", "type": "function", "function": {"name": "home", "arguments": "{}"}}]);
+        // A refusal comes with no content and `stop`.
+        assert_eq!(
+            reply(
+                "stop",
+                json!({"content": null, "refusal": "I can't help with that."})
+            )
+            .stop,
+            Stop::Refusal
+        );
+        // A cut-off answer is not a tool call to run.
+        assert_eq!(
+            reply("length", json!({"tool_calls": call})).stop,
+            Stop::MaxTokens
+        );
+        assert_eq!(
+            reply("content_filter", json!({"tool_calls": call})).stop,
+            Stop::Refusal
+        );
+        // Ollama's `stop` with tool calls means the calls.
+        assert_eq!(
+            reply("stop", json!({"tool_calls": call})).stop,
+            Stop::ToolUse
+        );
+        // Usage left out is not usage of zero.
+        assert!(!reply("stop", json!({"content": "x"})).usage_known);
+        // A 200 that cannot be read may have been charged.
+        assert_eq!(
+            parse_reply(&json!({})).unwrap_err().kind,
+            ErrorKind::Interrupted
+        );
         let e = error_from(401, r#"{"error":{"message":"Incorrect API key"}}"#);
         assert_eq!(e.kind, ErrorKind::Auth);
         assert!(e.message.contains("Incorrect API key"));

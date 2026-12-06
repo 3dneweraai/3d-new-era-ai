@@ -119,6 +119,10 @@ pub struct Reply {
     pub content: Vec<Block>,
     pub stop: Stop,
     pub usage: Usage,
+    /// Whether the provider said what the call used. A compatible gateway may
+    /// leave it out; then `usage` is zero, and what a priced call cost is not
+    /// known.
+    pub usage_known: bool,
 }
 
 impl Reply {

@@ -131,10 +131,17 @@ fn block_json(block: &Block) -> Option<Value> {
 }
 
 /// Reads the answer of `POST /v1/messages`.
+///
+/// It reads a successful answer only, one that was charged: when a part the
+/// API always sends is missing, what it cost is unknown, and the error says
+/// the call may have been charged ([`ErrorKind::Interrupted`]).
 pub fn parse_reply(body: &Value) -> Result<Reply, ProviderError> {
     let bad = |what: &str| ProviderError {
-        kind: ErrorKind::Transport,
-        message: format!("answer without {what}: {}", short(body)),
+        kind: ErrorKind::Interrupted,
+        message: format!(
+            "answer without {what}; the call may have been charged: {}",
+            short(body)
+        ),
     };
     let content = body
         .get("content")
@@ -167,7 +174,18 @@ pub fn parse_reply(body: &Value) -> Result<Reply, ProviderError> {
         Some(other) => Stop::Other(other.to_owned()),
         None => return Err(bad("stop_reason")),
     };
-    let usage = body.get("usage").ok_or_else(|| bad("usage"))?;
+    let usage = body
+        .get("usage")
+        .filter(|u| u.is_object())
+        .ok_or_else(|| bad("usage"))?;
+    let required = |field: &str| {
+        usage
+            .get(field)
+            .and_then(Value::as_u64)
+            .ok_or_else(|| bad(&format!("usage.{field}")))
+    };
+    let (input, output) = (required("input_tokens")?, required("output_tokens")?);
+    // The cache counts are optional: absent or null, nothing was cached.
     let count = |field: &str| usage.get(field).and_then(Value::as_u64).unwrap_or(0);
     Ok(Reply {
         id: str_of(body, "id"),
@@ -175,11 +193,12 @@ pub fn parse_reply(body: &Value) -> Result<Reply, ProviderError> {
         content,
         stop,
         usage: Usage {
-            input: count("input_tokens"),
+            input,
             cache_read: count("cache_read_input_tokens"),
             cache_write: count("cache_creation_input_tokens"),
-            output: count("output_tokens"),
+            output,
         },
+        usage_known: true,
     })
 }
 
@@ -339,9 +358,10 @@ impl Wire for Anthropic {
         if status != 200 {
             return Err(error_from(status, body));
         }
+        // A 200 was charged: an answer that cannot be read still cost.
         let value: Value = serde_json::from_str(body).map_err(|e| ProviderError {
-            kind: ErrorKind::Transport,
-            message: format!("unreadable answer: {e}"),
+            kind: ErrorKind::Interrupted,
+            message: format!("unreadable answer ({e}); the call may have been charged"),
         })?;
         parse_reply(&value)
     }
@@ -523,10 +543,35 @@ mod tests {
             ("pause_turn", Stop::PauseTurn),
             ("end_turn", Stop::EndTurn),
         ] {
-            let raw =
-                json!({"id": "m", "model": "x", "content": [], "stop_reason": said, "usage": {}});
+            let raw = json!({"id": "m", "model": "x", "content": [], "stop_reason": said,
+                             "usage": {"input_tokens": 1, "output_tokens": 0}});
             assert_eq!(parse_reply(&raw).unwrap().stop, stop);
         }
+    }
+
+    /// A successful answer was charged: without the counts it was charged for,
+    /// what it cost is unknown, and the error says it may have cost. The cache
+    /// counts are optional.
+    #[test]
+    fn an_answer_without_its_counts_may_have_cost() {
+        for usage in [
+            json!(null),
+            json!({"input_tokens": 10}),
+            json!({"output_tokens": 10}),
+            json!({"input_tokens": null, "output_tokens": 3}),
+        ] {
+            let raw = json!({"id": "m", "model": "x", "content": [], "stop_reason": "end_turn", "usage": usage});
+            let error = parse_reply(&raw).unwrap_err();
+            assert_eq!(error.kind, ErrorKind::Interrupted, "{usage}");
+        }
+        let raw = json!({"id": "m", "model": "x", "content": [], "stop_reason": "end_turn",
+                         "usage": {"input_tokens": 10, "output_tokens": 3, "cache_read_input_tokens": null}});
+        assert_eq!(parse_reply(&raw).unwrap().usage.cache_read, 0);
+        let wire = Anthropic::new("k", None);
+        assert_eq!(
+            wire.read(200, "{not json").unwrap_err().kind,
+            ErrorKind::Interrupted
+        );
     }
 
     /// Through the project's service: the account's session instead of a key,

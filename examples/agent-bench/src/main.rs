@@ -364,7 +364,7 @@ fn run_one(
     config.defer_tools = cell.defer;
     if cell.prompt == "baseline" {
         config.role = Some((
-            "baseline-2026-12-05".to_owned(),
+            prompts::BASELINE_VERSION.to_owned(),
             prompts::BASELINE_ROLE.to_owned(),
         ));
     }
@@ -401,9 +401,9 @@ fn run_one(
         let next = match sent {
             Ok(reply) => session.absorb(reply, &doc, &mut local, &mut |_| {}),
             Err(error) => {
-                let finish = session.fail(&error);
+                let (finish, added) = session.fail(&error);
                 // A lost answer may have been charged: count the worst case.
-                local.spent_micro += session.unconfirmed_micro();
+                local.spent_micro += added;
                 Next::Finished(finish)
             }
         };
@@ -530,11 +530,12 @@ fn run(matrix: &Matrix, max_usd: f64, jobs: usize, out: &Path) -> anyhow::Result
     let already = Journal::total(&journal_path)?.max(done.iter().map(|r| r.cost_micro).sum());
     let journal = Journal::open(&journal_path)?;
     // A session cut by the cap is not a measurement: it runs again when there
-    // is budget (what it spent stays counted).
+    // is budget (what it spent stays counted). A run of an earlier version of
+    // the prompt measured that version, not the one the cell runs now.
     let seen: HashSet<(String, Cell, u32)> = done
         .iter()
         .filter(|r| !report::cut_by_budget(r))
-        .map(|r| (r.task.clone(), r.cell.clone(), r.rep))
+        .map(|r| (r.task.clone(), r.measured(), r.rep))
         .collect();
     let queue: VecDeque<(u32, Task, Cell)> = matrix
         .plan()?

@@ -29,6 +29,15 @@ fn is_current(prompt: &String) -> bool {
 }
 
 impl Cell {
+    /// The version of the prompt this cell runs today.
+    fn prompt_version(&self) -> &'static str {
+        if self.prompt == "baseline" {
+            crate::prompts::BASELINE_VERSION
+        } else {
+            newera_agent::PROMPT_VERSION
+        }
+    }
+
     pub(crate) fn label(&self) -> String {
         let model = self
             .model
@@ -70,6 +79,20 @@ pub(crate) struct Run {
     /// The system prompt the run used (`newera_agent::PROMPT_VERSION`).
     #[serde(default = "first_prompt")]
     pub(crate) prompt_version: String,
+}
+
+impl Run {
+    /// The configuration the run measured: its cell, with the prompt named by
+    /// the version the run used when that is not the one the cell runs today.
+    /// A change to the prompt makes a new configuration: the runs of the old
+    /// one neither stand in for it nor mix with it.
+    pub(crate) fn measured(&self) -> Cell {
+        let mut cell = self.cell.clone();
+        if self.prompt_version != cell.prompt_version() {
+            cell.prompt.clone_from(&self.prompt_version);
+        }
+        cell
+    }
 }
 
 /// Runs recorded before the prompt carried a version ran with the first one.
@@ -205,7 +228,7 @@ pub(crate) fn build(
     let runs = runs.as_slice();
     let mut by_cell: BTreeMap<Cell, Vec<&Run>> = BTreeMap::new();
     for r in runs {
-        by_cell.entry(r.cell.clone()).or_default().push(r);
+        by_cell.entry(r.measured()).or_default().push(r);
     }
     let cells: Vec<CellSummary> = by_cell
         .iter()
@@ -223,7 +246,7 @@ pub(crate) fn build(
     let mut by_task_cell: BTreeMap<(String, Cell), Vec<&Run>> = BTreeMap::new();
     for r in runs {
         by_task_cell
-            .entry((r.task.clone(), r.cell.clone()))
+            .entry((r.task.clone(), r.measured()))
             .or_default()
             .push(r);
     }
@@ -410,8 +433,28 @@ mod tests {
             seconds: 1.0,
             tools_used: vec![],
             summary: String::new(),
-            prompt_version: first_prompt(),
+            prompt_version: newera_agent::PROMPT_VERSION.to_owned(),
         }
+    }
+
+    /// A run of an earlier prompt is a configuration of its own: it does not
+    /// count for the prompt the cell runs now.
+    #[test]
+    fn an_older_prompt_is_another_configuration() {
+        let mut old = run("t", "claude-haiku-5-5", true, 1000);
+        old.prompt_version = first_prompt();
+        let now = run("t", "claude-haiku-5-5", false, 1000);
+        assert_ne!(old.measured(), now.measured());
+        assert_eq!(now.measured(), now.cell);
+        let r = build(&[old, now], &["t"], 30.0, "2026-12-05", "now");
+        let labels: Vec<&str> = r.cells.iter().map(|c| c.label.as_str()).collect();
+        assert_eq!(
+            labels,
+            [
+                "haiku 5.5 · low · all · 2026-12-05",
+                "haiku 5.5 · low · all"
+            ]
+        );
     }
 
     #[test]
