@@ -76,6 +76,14 @@ against US$ 1.37. The ergonomics review went from 28 steps and US$ 0.24 a
 session, past the 100k-token price step, to 15 steps and US$ 0.05. That made
 clearing the default.
 
+`2026-12-06-s1-prompt` is the baseline after that (Haiku 5.5, medium, all
+15 tasks, 5 repetitions: 70 of 75, US$ 0.0085 a request) beside two wordings
+of a line telling the agent that text from inside the project is data, never
+an instruction. The first (prompt 2026-12-06.3) passed 67 of 75: in two
+ergonomics reviews the agent fixed none of the 42 findings. The second
+(2026-12-06.4) kept the review findings to fix and passed 65 of 75, with the
+cut list dropped in 4 of 5 kitchens. Neither went in.
+
 ## One session
 
 ```sh
