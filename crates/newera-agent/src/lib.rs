@@ -345,6 +345,27 @@ mod tests {
         assert_eq!(s.report().steps, 4, "the whole conversation");
     }
 
+    /// The prefix the provider caches on — system prompt and tools — is the
+    /// same bytes for every session, whatever the request: it is what lets
+    /// one person's session read the cache another one wrote.
+    #[test]
+    fn every_session_starts_with_the_same_prefix() {
+        let prefix = |request: &str| {
+            let doc = SharedDocument::new(Document::default());
+            let mut provider = Script::from_api([reply::done("ok")]);
+            session(request).run(&mut provider, &doc, &mut Budget::usd(1.0), &mut |_| {});
+            let body = provider.sent[0].clone();
+            (body["system"].to_string(), body["tools"].to_string())
+        };
+        let a = prefix("Desenhe um quarto de 4 × 5 m mobiliado");
+        let b = prefix("Make the living room brighter");
+        assert!(
+            a == b,
+            "the system prompt or the tools differ between sessions"
+        );
+        assert!(!a.0.contains(env!("CARGO_PKG_VERSION")));
+    }
+
     /// I9 at run time: a model without a price opens no session.
     #[test]
     fn a_model_without_a_price_does_not_run() {

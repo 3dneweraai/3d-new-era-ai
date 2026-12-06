@@ -401,7 +401,8 @@ impl NewEraMcp {
     ) -> Result<String, ErrorData> {
         let mut doc = self.document.write();
         on_variant(&mut doc, p.v)?;
-        if p.px {
+        let px = p.px;
+        if px {
             let bg = background_scale(&doc)?;
             p.map_points(&|q| bg.point(q));
         }
@@ -415,6 +416,15 @@ impl NewEraMcp {
             reply.push_str(" short=");
             reply.push_str(&created.short.join(","));
             reply.push_str(" (shorter than thick: coordinates are cm, metres ×100?)");
+        }
+        if !created.small_rooms.is_empty() {
+            reply.push_str(" small=");
+            reply.push_str(&created.small_rooms.join(","));
+            reply.push_str(if px {
+                " (under 1 m²: check the background's scale, edit_background)"
+            } else {
+                " (under 1 m²: coordinates are cm, metres ×100?)"
+            });
         }
         Ok(reply)
     }

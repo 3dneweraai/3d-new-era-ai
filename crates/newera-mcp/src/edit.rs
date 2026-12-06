@@ -555,6 +555,9 @@ pub(crate) struct Created {
     /// Walls shorter than they are thick, `w3`: most often a plan typed in
     /// metres, which draws a house of 4 × 3 cm.
     pub short: Vec<String>,
+    /// Rooms under 1 m², `r5`: a room typed in metres is a few cm² — kept,
+    /// since a shaft can be that small, and said in the reply.
+    pub small_rooms: Vec<String>,
 }
 
 /// Creates everything in one undoable step.
@@ -634,6 +637,7 @@ pub(crate) fn create(doc: &mut Document, params: CreateParams) -> EditResult<Cre
         line.closed = spec.closed;
         dividers.push(line);
     }
+    let mut new_rooms = Vec::new();
     for spec in params.rooms {
         let (points, auto) = match (spec.pts, spec.at) {
             (Some(pts), _) => (pts, false),
@@ -651,6 +655,7 @@ pub(crate) fn create(doc: &mut Document, params: CreateParams) -> EditResult<Cre
             (None, None) => return Err(format!("room `{}` needs `pts` or `at`", spec.name)),
         };
         let mut room = Room::new(doc.new_room_id(), spec.name, points);
+        new_rooms.push(room.id);
         room.auto = auto;
         room.usage = spec.room_use.unwrap_or_default();
         room.ceiling_flat = spec.ceiling_flat.unwrap_or(true);
@@ -779,7 +784,21 @@ pub(crate) fn create(doc: &mut Document, params: CreateParams) -> EditResult<Cre
         return Err("nothing to create".into());
     }
     doc.execute(Command::Batch { commands }).map_err(core)?;
-    Ok(Created { ids, welded, short })
+    // Measured as the step left them: a room found from walls is outlined
+    // again when the batch adds walls inside it (a roof's gables).
+    let small_rooms = doc
+        .home()
+        .rooms
+        .iter()
+        .filter(|r| new_rooms.contains(&r.id) && r.area() < 10_000.0)
+        .map(|r| r.id.to_string())
+        .collect();
+    Ok(Created {
+        ids,
+        welded,
+        short,
+        small_rooms,
+    })
 }
 
 /// Fields to change; each applies only to the kinds that have it, any other
@@ -2593,6 +2612,33 @@ mod tests {
         )
         .unwrap();
         assert_eq!(created.short, [created.ids[0].clone()]);
+    }
+
+    /// A room typed in metres is a few square centimetres: it is kept (a
+    /// shaft can be under 1 m²) and named in the reply; a real one is not.
+    #[test]
+    fn a_room_under_a_square_metre_is_named() {
+        let mut doc = Document::default();
+        let room = |name: &str, side: f64| RoomSpec {
+            name: name.to_owned(),
+            pts: Some(vec![
+                Point2::new(0.0, 0.0),
+                Point2::new(side, 0.0),
+                Point2::new(side, side),
+                Point2::new(0.0, side),
+            ]),
+            ..RoomSpec::default()
+        };
+        let created = create(
+            &mut doc,
+            CreateParams {
+                rooms: vec![room("Quarto", 4.0), room("Sala", 400.0)],
+                ..CreateParams::default()
+            },
+        )
+        .unwrap();
+        assert_eq!(created.small_rooms, [created.ids[0].clone()]);
+        assert_eq!(doc.home().rooms.len(), 2, "both are kept");
     }
 
     #[test]

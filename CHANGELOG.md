@@ -27,6 +27,18 @@ All notable changes to this project are documented here. The format follows
   estimated cost, how it ended and whether it was undone. The privacy policy describes the
   assistant.
 
+### Fixed
+
+- A cabinet run that ends at a wall corner leaves room for the door beside it to open. The
+  corner filler was 3 cm. A door hinged on the corner side stands past its hinge, when open,
+  by its own thickness plus its handle, so an 18 mm door with a bar handle hit the other
+  wall. The filler is now the door's thickness plus the handle's depth plus 1 cm, rounded up
+  to the next half centimetre and never under 3 cm. That is 5.5 cm with the default door and
+  handle.
+- `create` names any room under 1 m² in its reply (`small=r5`). A room typed in metres
+  instead of centimetres is a few square centimetres. It used to pass without a word, and
+  the plan came out empty.
+
 ## [3.6.0] - 2026-12-04
 
 Thank you to Sentry's Seer, which proposed six of the fixes below from the crash reports
