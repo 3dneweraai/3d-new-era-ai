@@ -278,6 +278,9 @@ impl CreateParams {
         }
         for r in &mut self.roofs {
             all(&mut r.pts);
+            for sky in &mut r.skylights {
+                sky.at = f(sky.at);
+            }
         }
     }
 }
@@ -2741,6 +2744,32 @@ mod tests {
     }
 
     #[test]
+    fn px_points_convert_skylight_centers_too() {
+        let mut params: CreateParams = serde_json::from_str(
+            r#"{"px":true,"roofs":[{"pts":[[0,0],[300,0],[300,200],[0,200]],"skylights":[{"at":[150,50]}]}]}"#,
+        )
+        .unwrap();
+        params.map_points(&|p| Point2::new(p.x * 2.0, p.y * 2.0));
+        let roof = &params.roofs[0];
+        assert_eq!(roof.pts[2], Point2::new(600.0, 400.0));
+        assert_eq!(roof.skylights[0].at, Point2::new(300.0, 100.0));
+        let mut doc = Document::default();
+        let created = create(&mut doc, params).unwrap();
+        assert!(!created.ids.is_empty());
+    }
+
+    #[test]
+    fn a_skylight_centered_off_the_roof_is_refused() {
+        let mut doc = Document::default();
+        let params: CreateParams = serde_json::from_str(
+            r#"{"roofs":[{"pts":[[0,0],[600,0],[600,400],[0,400]],"skylights":[{"at":[900,100]}]}]}"#,
+        )
+        .unwrap();
+        let err = create(&mut doc, params).map(|_| ()).unwrap_err();
+        assert!(err.contains("skylights[0]"), "{err}");
+    }
+
+    #[test]
     fn a_color_given_to_a_group_reaches_the_parts_that_draw_it() {
         // `update color` on a roof answered "changed" and its panels stayed
         // red: only the group, which draws nothing, took the color.
@@ -3518,16 +3547,20 @@ fn roof(doc: &mut Document, spec: &RoofSpec) -> EditResult<(newera_core::Furnitu
     let lift = t / 2.0 * (1.0 + slope * slope).sqrt();
     let color = spec.color.unwrap_or([150, 75, 55]);
     // Skylights in plan coordinates along the ridge (s) and across it (k).
-    let holes: Vec<(f64, f64, f64, f64)> = spec
-        .skylights
-        .iter()
-        .map(|h| {
-            let s = (h.at.x - p0.x) * u.0 + (h.at.y - p0.y) * u.1;
-            let k = (h.at.x - p0.x) * n.0 + (h.at.y - p0.y) * n.1;
-            let (w, d) = (h.w.unwrap_or(80.0) / 2.0, h.d.unwrap_or(100.0) / 2.0);
-            (s - w, s + w, k - d, k + d)
-        })
-        .collect();
+    let mut holes: Vec<(f64, f64, f64, f64)> = Vec::with_capacity(spec.skylights.len());
+    for (i, h) in spec.skylights.iter().enumerate() {
+        let s = (h.at.x - p0.x) * u.0 + (h.at.y - p0.y) * u.1;
+        let k = (h.at.x - p0.x) * n.0 + (h.at.y - p0.y) * n.1;
+        // A center off the roof used to be clipped away without a word.
+        if !(0.0..=length).contains(&s) || !(0.0..=span).contains(&k) {
+            return Err(format!(
+                "skylights[{i}].at [{},{}] falls outside the roof rectangle",
+                h.at.x, h.at.y
+            ));
+        }
+        let (w, d) = (h.w.unwrap_or(80.0) / 2.0, h.d.unwrap_or(100.0) / 2.0);
+        holes.push((s - w, s + w, k - d, k + d));
+    }
     for (from, to) in slopes {
         let dir = (to - from).signum();
         // e: horizontal distance up the slope from the eave line.
