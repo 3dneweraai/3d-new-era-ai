@@ -637,7 +637,7 @@ pub(crate) fn create(doc: &mut Document, params: CreateParams) -> EditResult<Cre
         line.closed = spec.closed;
         dividers.push(line);
     }
-    let mut small_rooms = Vec::new();
+    let mut new_rooms = Vec::new();
     for spec in params.rooms {
         let (points, auto) = match (spec.pts, spec.at) {
             (Some(pts), _) => (pts, false),
@@ -655,9 +655,7 @@ pub(crate) fn create(doc: &mut Document, params: CreateParams) -> EditResult<Cre
             (None, None) => return Err(format!("room `{}` needs `pts` or `at`", spec.name)),
         };
         let mut room = Room::new(doc.new_room_id(), spec.name, points);
-        if room.area() < 10_000.0 {
-            small_rooms.push(room.id.to_string());
-        }
+        new_rooms.push(room.id);
         room.auto = auto;
         room.usage = spec.room_use.unwrap_or_default();
         room.ceiling_flat = spec.ceiling_flat.unwrap_or(true);
@@ -786,6 +784,15 @@ pub(crate) fn create(doc: &mut Document, params: CreateParams) -> EditResult<Cre
         return Err("nothing to create".into());
     }
     doc.execute(Command::Batch { commands }).map_err(core)?;
+    // Measured as the step left them: a room found from walls is outlined
+    // again when the batch adds walls inside it (a roof's gables).
+    let small_rooms = doc
+        .home()
+        .rooms
+        .iter()
+        .filter(|r| new_rooms.contains(&r.id) && r.area() < 10_000.0)
+        .map(|r| r.id.to_string())
+        .collect();
     Ok(Created {
         ids,
         welded,
