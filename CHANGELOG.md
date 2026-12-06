@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.7.1] - 2026-12-06
+
 ### Fixed
 
 - The hosted service's image builds again. The agent benchmark joined the workspace in 3.7.0,
@@ -1829,7 +1831,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.0...HEAD
+[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.1...HEAD
+[3.7.1]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.4.1...v3.5.0
