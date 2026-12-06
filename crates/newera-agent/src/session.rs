@@ -20,7 +20,7 @@ use crate::{Block, Message, Reply, Role, Stop, Usage};
 pub const DEFAULT_MAX_STEPS: u32 = 30;
 /// Most output per call. Fixed per session: it goes into the reserved worst
 /// case.
-pub const DEFAULT_MAX_TOKENS: u32 = 16_000;
+pub const DEFAULT_MAX_TOKENS: u32 = 32_000;
 
 /// How the session runs. None of it changes halfway.
 #[derive(Debug, Clone)]
@@ -31,6 +31,9 @@ pub struct Config {
     pub max_tokens: u32,
     /// Tool search with `defer_loading` instead of every tool loaded.
     pub defer_tools: bool,
+    /// A role of the caller's own in place of the built-in one (see
+    /// [`crate::system_prompt_with`]), with a name for the reports.
+    pub role: Option<(String, String)>,
 }
 
 impl Config {
@@ -41,6 +44,7 @@ impl Config {
             max_steps: DEFAULT_MAX_STEPS,
             max_tokens: DEFAULT_MAX_TOKENS,
             defer_tools: false,
+            role: None,
         }
     }
 }
@@ -128,6 +132,9 @@ pub struct Report {
     pub defer_tools: bool,
     pub max_steps: u32,
     pub max_tokens: u32,
+    /// The system prompt's version ([`crate::PROMPT_VERSION`]), or the name
+    /// of the role given in its place.
+    pub prompt_version: String,
     pub prices_checked: String,
     /// False when the model is not in the table: the costs are zero because
     /// they are unknown, not because the session was free.
@@ -209,7 +216,10 @@ impl Session {
             ToolLoading::All
         };
         Self {
-            system: crate::system_prompt(config.defer_tools),
+            system: match &config.role {
+                Some((_, role)) => crate::system_prompt_with(role, config.defer_tools),
+                None => crate::system_prompt(config.defer_tools),
+            },
             tools: crate::tools::specs(),
             price,
             prices_checked: checked.to_owned(),
@@ -517,6 +527,10 @@ impl Session {
             defer_tools: self.config.defer_tools,
             max_steps: self.config.max_steps,
             max_tokens: self.config.max_tokens,
+            prompt_version: self.config.role.as_ref().map_or_else(
+                || crate::PROMPT_VERSION.to_owned(),
+                |(name, _)| name.clone(),
+            ),
             prices_checked: self.prices_checked.clone(),
             priced: self.price.is_some(),
             finish: self

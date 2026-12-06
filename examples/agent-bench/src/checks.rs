@@ -203,6 +203,7 @@ fn place(
 
 /// Pairs each expected area with a different room, within the relative
 /// tolerance. Returns the areas left unpaired.
+#[cfg(test)]
 pub(crate) fn missing_areas(home: &Home, wanted: &[f64], tolerance: f64) -> Vec<f64> {
     let rooms: Vec<f64> = room_areas(home).into_iter().map(|(_, a)| a).collect();
     let fits = |want: f64, have: f64| (have - want).abs() <= want * tolerance;
@@ -212,6 +213,28 @@ pub(crate) fn missing_areas(home: &Home, wanted: &[f64], tolerance: f64) -> Vec<
         let mut seen = vec![false; rooms.len()];
         if !place(w, wanted, &rooms, &fits, &mut seen, &mut owner) {
             missing.push(wanted[w]);
+        }
+    }
+    missing
+}
+
+/// Pairs each `(low, high)` range of area (m²) with a different room whose area
+/// falls in it, and returns the indexes of the ranges left without one.
+pub(crate) fn missing_ranges(home: &Home, ranges: &[(f64, f64)]) -> Vec<usize> {
+    let rooms: Vec<f64> = room_areas(home).into_iter().map(|(_, a)| a).collect();
+    #[allow(clippy::cast_precision_loss)]
+    let wanted: Vec<f64> = (0..ranges.len()).map(|i| i as f64).collect();
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let fits = |want: f64, have: f64| {
+        let (low, high) = ranges[want as usize];
+        (low..=high).contains(&have)
+    };
+    let mut owner: Vec<Option<usize>> = vec![None; rooms.len()];
+    let mut missing = Vec::new();
+    for w in 0..wanted.len() {
+        let mut seen = vec![false; rooms.len()];
+        if !place(w, &wanted, &rooms, &fits, &mut seen, &mut owner) {
+            missing.push(w);
         }
     }
     missing
@@ -324,5 +347,26 @@ mod tests {
         // Rooms of 9.5 and 12 m²; 10.5 and 9 asked for, within 15%: 9.5 is the
         // nearest to 10.5, but it alone fits 9, and 12 fits 10.5.
         assert!(missing_areas(&home, &[10.5, 9.0], 0.15).is_empty());
+    }
+
+    /// A 2.4 × 1.6 m bathroom drawn to the middle of 15 cm walls (3.26 m²
+    /// inside) is the bathroom asked for; one of 4 m² is not.
+    #[test]
+    fn a_room_measured_to_the_walls_middle_is_the_size_asked() {
+        let mut home = Home::new("t");
+        let id = home.new_room_id();
+        home.rooms.push(newera_core::Room::new(
+            id,
+            "Banheiro",
+            vec![
+                Point2::new(0.0, 0.0),
+                Point2::new(225.0, 0.0),
+                Point2::new(225.0, 145.0),
+                Point2::new(0.0, 145.0),
+            ],
+        ));
+        let range = |w: f64, d: f64| ((w - 0.3) * (d - 0.3), w * d * 1.05);
+        assert!(missing_ranges(&home, &[range(2.4, 1.6)]).is_empty());
+        assert_eq!(missing_ranges(&home, &[range(2.0, 1.4)]), vec![0]);
     }
 }

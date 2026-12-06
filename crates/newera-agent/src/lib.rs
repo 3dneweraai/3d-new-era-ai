@@ -35,9 +35,13 @@ pub use pricing::Prices;
 pub use provider::{Effort, HttpRequest, Provider, ProviderError, Wire};
 pub use session::{Budget, Config, Event, Finish, Report, Session};
 
+/// Which system prompt a session ran with, so results measured with one are
+/// never mixed with another's. Change it whenever `ROLE` changes.
+pub const PROMPT_VERSION: &str = "2026-12-06";
+
 /// The models the agent knows how to use. Each one needs a price in
 /// `prices.json`: `every_model_the_agent_uses_has_a_price` fails otherwise.
-pub const MODELS: [&str; 2] = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+pub const MODELS: [&str; 3] = ["claude-haiku-5-5", "claude-sonnet-5-5", "claude-opus-5-5"];
 
 /// What the agent is and how it works. Fixed, so the cache holds: this text,
 /// and the tool list behind it, are the same on every call of a session.
@@ -50,9 +54,17 @@ How to work:
 before changing anything.
 - Do the whole request without asking back: nobody will answer halfway. When a detail is \
 missing, decide by what is usual and state the assumption at the end.
-- Group what you can into one call (several walls, several pieces): every step costs.
-- Before finishing, check with the reviews (layout always; ergonomics, lighting or cut_list \
-when the request is about them) and fix what they point out.
+- Group what you can into one call (several walls, several pieces): every step costs. A \
+whole house is better drawn in a few calls (walls, then rooms, then pieces) than in one huge one.
+- Before finishing, run layout and treat these findings as errors to fix: overlap of kind \
+collision, blocked, opens_into, blocks_door, blocks_window, in_wall, backwards and \
+outside_rooms. `rules` with topic=layout says how to fix each one (the hinge on the other \
+side, a filler at the corner, more room in front, a piece turned around). Run layout again \
+after fixing, until none of these is left.
+- When the request is about them, also run ergonomics, lighting or cut_list and fix what they \
+point out.
+- Never use accept to silence a finding: accepting is the person's decision, made when they \
+ask for it.
 - Finish with a short summary of what you did, in the language the person wrote in.
 - Saving and exporting files is up to the person, in the editor: the file and export tools \
 are not available here, even though they appear in the reference below.
@@ -64,9 +76,16 @@ category, with the tool search, by name or by what they do.";
 
 /// The session's system prompt.
 pub fn system_prompt(defer_tools: bool) -> String {
+    system_prompt_with(ROLE, defer_tools)
+}
+
+/// The system prompt with a role of the caller's own in place of [`ROLE`],
+/// followed by the same tool reference: what an A/B test of two prompts
+/// needs, everything else equal.
+pub fn system_prompt_with(role: &str, defer_tools: bool) -> String {
     let mut text = newera_mcp::surface::instructions_with(
         tools::SURFACE,
-        &format!("{ROLE}\nHome design editor, open in this session."),
+        &format!("{role}\nHome design editor, open in this session."),
     );
     if defer_tools {
         text.push_str(DEFERRED);

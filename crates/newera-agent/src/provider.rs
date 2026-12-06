@@ -16,6 +16,7 @@ use crate::{Message, Reply};
 pub enum Effort {
     Low,
     Medium,
+    High,
 }
 
 impl Effort {
@@ -23,6 +24,7 @@ impl Effort {
         match self {
             Self::Low => "low",
             Self::Medium => "medium",
+            Self::High => "high",
         }
     }
 }
@@ -34,7 +36,8 @@ impl std::str::FromStr for Effort {
         match s {
             "low" => Ok(Self::Low),
             "medium" => Ok(Self::Medium),
-            other => Err(format!("effort {other}: low or medium")),
+            "high" => Ok(Self::High),
+            other => Err(format!("effort {other}: low, medium or high")),
         }
     }
 }

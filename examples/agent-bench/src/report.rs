@@ -15,6 +15,17 @@ pub(crate) struct Cell {
     pub(crate) effort: String,
     /// Tool search with `defer_loading`.
     pub(crate) defer: bool,
+    /// The system prompt: `current` or `baseline`.
+    #[serde(default = "current_prompt", skip_serializing_if = "is_current")]
+    pub(crate) prompt: String,
+}
+
+fn current_prompt() -> String {
+    "current".to_owned()
+}
+
+fn is_current(prompt: &String) -> bool {
+    prompt == "current"
 }
 
 impl Cell {
@@ -23,11 +34,16 @@ impl Cell {
             .model
             .trim_start_matches("claude-")
             .replace("-5-5", " 5.5");
-        format!(
+        let mut label = format!(
             "{model} · {} · {}",
             self.effort,
             if self.defer { "search" } else { "all" }
-        )
+        );
+        if !is_current(&self.prompt) {
+            label.push_str(" · ");
+            label.push_str(&self.prompt);
+        }
+        label
     }
 }
 
@@ -51,6 +67,14 @@ pub(crate) struct Run {
     pub(crate) seconds: f64,
     pub(crate) tools_used: Vec<String>,
     pub(crate) summary: String,
+    /// The system prompt the run used (`newera_agent::PROMPT_VERSION`).
+    #[serde(default = "first_prompt")]
+    pub(crate) prompt_version: String,
+}
+
+/// Runs recorded before the prompt carried a version ran with the first one.
+fn first_prompt() -> String {
+    "2026-12-05".to_owned()
 }
 
 /// The value at percentile `p` (0 to 100), by nearest rank.
@@ -365,6 +389,7 @@ mod tests {
                 model: model.into(),
                 effort: "low".into(),
                 defer: false,
+                prompt: current_prompt(),
             },
             rep: 1,
             passed,
@@ -385,6 +410,7 @@ mod tests {
             seconds: 1.0,
             tools_used: vec![],
             summary: String::new(),
+            prompt_version: first_prompt(),
         }
     }
 

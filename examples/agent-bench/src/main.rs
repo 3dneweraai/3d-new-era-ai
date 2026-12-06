@@ -16,6 +16,7 @@
 
 mod checks;
 mod fixtures;
+mod prompts;
 mod report;
 mod tasks;
 
@@ -59,6 +60,10 @@ struct Matrix {
     /// Only these tasks (ids).
     #[arg(long, value_delimiter = ',')]
     tasks: Vec<String>,
+    /// System prompts: `current` (the agent's own) and `baseline` (the one
+    /// the first matrix ran with).
+    #[arg(long, value_delimiter = ',', default_values_t = ["current".to_owned()])]
+    prompts: Vec<String>,
     /// Repetitions of each task in each configuration.
     #[arg(long, default_value_t = 3)]
     reps: u32,
@@ -88,6 +93,15 @@ enum Command {
         #[arg(long)]
         yes: bool,
     },
+    /// Checks every run again on the project it left (`projects/`), without
+    /// calling the API, and rewrites `runs.jsonl` and the report: what a
+    /// stricter or fairer check would have said of the same work.
+    Recheck {
+        #[arg(long)]
+        out: Option<PathBuf>,
+        #[arg(long, default_value_t = 30.0)]
+        max_usd: f64,
+    },
     /// Rebuilds the report from `runs.jsonl`.
     Report {
         #[arg(long)]
@@ -97,6 +111,10 @@ enum Command {
     },
 }
 
+/// The models the benchmark compares unless told otherwise: the two
+/// candidates for the default. Opus runs on request, as the ceiling.
+const BENCH_MODELS: [&str; 2] = ["claude-haiku-5-5", "claude-sonnet-5-5"];
+
 fn default_out() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("results")
 }
@@ -104,10 +122,7 @@ fn default_out() -> PathBuf {
 impl Matrix {
     fn cells(&self) -> anyhow::Result<Vec<Cell>> {
         let models: Vec<String> = if self.models.is_empty() {
-            newera_agent::MODELS
-                .iter()
-                .map(|m| (*m).to_owned())
-                .collect()
+            BENCH_MODELS.iter().map(|m| (*m).to_owned()).collect()
         } else {
             self.models.clone()
         };
@@ -122,11 +137,18 @@ impl Matrix {
                         mode == "all" || mode == "defer",
                         "mode {mode}: all or defer"
                     );
-                    cells.push(Cell {
-                        model: model.clone(),
-                        effort: effort.clone(),
-                        defer: mode == "defer",
-                    });
+                    for prompt in &self.prompts {
+                        anyhow::ensure!(
+                            prompt == "current" || prompt == "baseline",
+                            "prompt {prompt}: current or baseline"
+                        );
+                        cells.push(Cell {
+                            model: model.clone(),
+                            effort: effort.clone(),
+                            defer: mode == "defer",
+                            prompt: prompt.clone(),
+                        });
+                    }
                 }
             }
         }
@@ -169,9 +191,11 @@ impl Matrix {
     }
 }
 
-/// Approximate tokens of a JSON text (about 4 characters per token).
+/// Approximate tokens of a JSON text. Tool schemas are dense: the first real
+/// call (2026-12-05) cached 38,959 tokens of system and tools whose text is
+/// about 2.4 bytes per token, not the 4 of plain prose.
 fn tokens(text: &str) -> u64 {
-    (text.len() as u64).div_ceil(4)
+    (text.len() as u64 * 10).div_ceil(24)
 }
 
 /// The expected cost of a session, by a simple model: the first call writes
@@ -188,10 +212,12 @@ fn estimate_session(price: &ModelPrice, cell: &Cell) -> (u64, u64) {
         .collect();
     let prefix = tokens(&serde_json::to_string(&loaded).unwrap_or_default())
         + tokens(&newera_agent::system_prompt(cell.defer));
+    // Measured in the first round (2026-12-05): 6 to 8 steps a session, 300
+    // to 950 output tokens a step, thinking included; rounded up.
     let (steps, output) = if cell.effort == "low" {
-        (12, 1_200)
+        (8, 700)
     } else {
-        (16, 2_000)
+        (9, 1_000)
     };
     // With tool search, every tool found joins the conversation.
     let growth = if cell.defer { 3_500 } else { 2_500 };
@@ -305,16 +331,36 @@ impl Journal {
     }
 }
 
+/// Where the project a run left is kept, for `recheck` and for looking at it.
+fn project_path(out: &Path, task: &str, cell: &Cell, rep: u32) -> PathBuf {
+    out.join("projects").join(format!(
+        "{task}__{}-{}-{}-{}__{rep}.newera",
+        cell.model.trim_start_matches("claude-"),
+        cell.effort,
+        if cell.defer { "search" } else { "all" },
+        cell.prompt
+    ))
+}
+
+#[allow(clippy::too_many_arguments)]
 fn run_one(
     task: &Task,
     cell: &Cell,
+    rep: u32,
     shared: &Mutex<Shared>,
     prices: &Prices,
     journal: &Journal,
+    out: &Path,
 ) -> anyhow::Result<(Session, Vec<String>, f64)> {
     let effort: Effort = cell.effort.parse().map_err(anyhow::Error::msg)?;
     let mut config = Config::new(&cell.model, effort);
     config.defer_tools = cell.defer;
+    if cell.prompt == "baseline" {
+        config.role = Some((
+            "baseline-2026-12-05".to_owned(),
+            prompts::BASELINE_ROLE.to_owned(),
+        ));
+    }
     let mut session = Session::new(config, prices, task.request).map_err(anyhow::Error::msg)?;
     let mut provider = newera_agent::http::Http::new(
         newera_agent::anthropic::Anthropic::from_env().map_err(anyhow::Error::msg)?,
@@ -375,6 +421,12 @@ fn run_one(
         .flat_map(|c| c.tools.iter().cloned())
         .collect();
     let summary = session.report().summary;
+    let kept = project_path(out, task.id, cell, rep);
+    if let Some(dir) = kept.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    newera_core::save_project_report(&doc.read(), &kept)
+        .with_context(|| format!("could not keep {}", kept.display()))?;
     let failures = (task.check)(&Ctx {
         start: &start,
         end: &doc,
@@ -382,6 +434,50 @@ fn run_one(
         summary: &summary,
     });
     Ok((session, failures, seconds))
+}
+
+/// Checks every kept project again and rewrites the record. The old record
+/// stays beside it as `runs.jsonl.before-recheck`.
+fn recheck(out: &Path, cap: f64) -> anyhow::Result<()> {
+    let log = out.join("runs.jsonl");
+    let mut runs = read_runs(&log)?;
+    let (mut checked, mut changed) = (0, 0);
+    for run in &mut runs {
+        let Some(task) = TASKS.iter().find(|t| t.id == run.task) else {
+            continue;
+        };
+        let kept = project_path(out, &run.task, &run.cell, run.rep);
+        if !kept.exists() {
+            continue;
+        }
+        let mut doc = newera_core::Document::new(newera_core::Home::default());
+        newera_sh3d::open_file(&mut doc, &kept).map_err(anyhow::Error::msg)?;
+        let end = newera_core::SharedDocument::new(doc);
+        let start = task.start.document();
+        let failures = (task.check)(&Ctx {
+            start: &start,
+            end: &end,
+            tools_used: &run.tools_used,
+            summary: &run.summary,
+        });
+        let done = run.finish.get("kind").and_then(serde_json::Value::as_str) == Some("done");
+        let passed = failures.is_empty() && done;
+        checked += 1;
+        if passed != run.passed {
+            changed += 1;
+        }
+        run.passed = passed;
+        run.failures = failures;
+    }
+    std::fs::copy(&log, out.join("runs.jsonl.before-recheck"))?;
+    let mut text = String::new();
+    for run in &runs {
+        text.push_str(&serde_json::to_string(run)?);
+        text.push('\n');
+    }
+    std::fs::write(&log, text)?;
+    eprintln!("checked {checked} kept projects again; {changed} changed their verdict");
+    write_report(out, cap)
 }
 
 fn read_runs(path: &Path) -> anyhow::Result<Vec<Run>> {
@@ -484,7 +580,7 @@ fn run(matrix: &Matrix, max_usd: f64, jobs: usize, out: &Path) -> anyhow::Result
                         return;
                     }
                     let (session, failures, seconds) =
-                        match run_one(&task, &cell, &shared, &prices, &journal) {
+                        match run_one(&task, &cell, rep, &shared, &prices, &journal, out) {
                             Ok(done) => done,
                             Err(e) => {
                                 stop(format!("{} · {}: {e:#}", task.id, cell.label()));
@@ -510,7 +606,8 @@ fn run(matrix: &Matrix, max_usd: f64, jobs: usize, out: &Path) -> anyhow::Result
                         cost_micro: r.cost_micro,
                         seconds,
                         tools_used: r.calls.iter().flat_map(|c| c.tools.clone()).collect(),
-                        summary: r.summary.chars().take(600).collect(),
+                        summary: r.summary.chars().take(4000).collect(),
+                        prompt_version: r.prompt_version.clone(),
                     };
                     let written = serde_json::to_string(&record)
                         .map_err(anyhow::Error::from)
@@ -574,6 +671,7 @@ fn main() -> anyhow::Result<()> {
             );
             run(&matrix, max_usd, jobs, &out.unwrap_or_else(default_out))
         }
+        Command::Recheck { out, max_usd } => recheck(&out.unwrap_or_else(default_out), max_usd),
         Command::Report { out, max_usd } => write_report(&out.unwrap_or_else(default_out), max_usd),
     }
 }
@@ -620,6 +718,7 @@ mod tests {
             model: model.into(),
             effort: "low".into(),
             defer,
+            prompt: "current".into(),
         };
         let haiku = prices.get("claude-haiku-5-5").unwrap();
         let sonnet = prices.get("claude-sonnet-5-5").unwrap();

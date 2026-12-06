@@ -10,8 +10,8 @@
 use newera_core::{Home, SharedDocument};
 
 use crate::checks::{
-    count, count_in, cut_list_rows, ergonomics, is, layout_errors, lighting, missing_areas,
-    new_acceptances, pieces, room,
+    count, count_in, cut_list_rows, ergonomics, is, layout_errors, lighting, new_acceptances,
+    pieces, room,
 };
 use crate::fixtures::Start;
 
@@ -83,13 +83,24 @@ fn accepted_nothing(ctx: &Ctx<'_>, out: &mut Vec<String>) {
     );
 }
 
-fn areas(home: &Home, out: &mut Vec<String>, wanted: &[f64], tolerance: f64) {
-    let missing = missing_areas(home, wanted, tolerance);
+/// Rooms of the sizes asked for, `(width, depth)` in metres. "A 2.4 × 1.6 m
+/// bathroom" is read either way a person means it: inside the walls (the
+/// whole 3.84 m²) or to the middle of 15 to 30 cm walls (down to about
+/// 2.1 × 1.3 m); a room more than 5% bigger than asked is not it.
+fn areas(home: &Home, out: &mut Vec<String>, sizes: &[(f64, f64)]) {
+    let ranges: Vec<(f64, f64)> = sizes
+        .iter()
+        .map(|&(w, d)| ((w - 0.3) * (d - 0.3), w * d * 1.05))
+        .collect();
+    let missing: Vec<String> = crate::checks::missing_ranges(home, &ranges)
+        .into_iter()
+        .map(|i| format!("{} × {}", sizes[i].0, sizes[i].1))
+        .collect();
     need(
         out,
         missing.is_empty(),
         format!(
-            "rooms missing with area (m²) {missing:?}; there are {:?}",
+            "rooms missing of size (m) {missing:?}; there are (m²) {:?}",
             crate::checks::room_areas(home)
                 .iter()
                 .map(|(n, a)| format!("{n} {a:.1}"))
@@ -157,7 +168,7 @@ fn double_bedroom(ctx: &Ctx<'_>) -> Vec<String> {
     {
         let doc = ctx.end.read();
         let home = doc.home();
-        areas(home, &mut out, &[20.0], 0.1);
+        areas(home, &mut out, &[(4.0, 5.0)]);
         at_least(home, &mut out, DOUBLE_BED, 1, "double bed");
         at_least(home, &mut out, &["nightstand", "criado"], 2, "nightstands");
         at_least(home, &mut out, &["wardrobe", "guarda-roupa"], 1, "wardrobe");
@@ -173,7 +184,11 @@ fn two_bedroom_apartment(ctx: &Ctx<'_>) -> Vec<String> {
     {
         let doc = ctx.end.read();
         let home = doc.home();
-        areas(home, &mut out, &[24.0, 10.5, 9.0, 3.75, 3.0], 0.15);
+        areas(
+            home,
+            &mut out,
+            &[(6.0, 4.0), (3.5, 3.0), (3.0, 3.0), (2.5, 1.5), (2.0, 1.5)],
+        );
         at_least(home, &mut out, DOOR, 5, "doors");
         at_least(home, &mut out, WINDOW, 3, "windows");
     }
@@ -186,7 +201,7 @@ fn kitchen_cut_list(ctx: &Ctx<'_>) -> Vec<String> {
     {
         let doc = ctx.end.read();
         let home = doc.home();
-        areas(home, &mut out, &[7.5], 0.12);
+        areas(home, &mut out, &[(3.0, 2.5)]);
         at_least(home, &mut out, &["fridge", "geladeira"], 1, "fridge");
     }
     match cut_list_rows(ctx.end) {
@@ -321,7 +336,7 @@ fn bathroom(ctx: &Ctx<'_>) -> Vec<String> {
     {
         let doc = ctx.end.read();
         let home = doc.home();
-        areas(home, &mut out, &[3.84], 0.12);
+        areas(home, &mut out, &[(2.4, 1.6)]);
         at_least(home, &mut out, &["toilet", "vaso", "bacia"], 1, "toilet");
         at_least(
             home,
@@ -342,7 +357,11 @@ fn single_storey_house(ctx: &Ctx<'_>) -> Vec<String> {
     {
         let doc = ctx.end.read();
         let home = doc.home();
-        areas(home, &mut out, &[20.0, 12.0, 14.0, 14.0, 5.0], 0.15);
+        areas(
+            home,
+            &mut out,
+            &[(5.0, 4.0), (3.0, 4.0), (3.5, 4.0), (3.5, 4.0), (2.0, 2.5)],
+        );
         at_least(home, &mut out, DOOR, 5, "doors");
         at_least(home, &mut out, WINDOW, 4, "windows");
     }
@@ -471,7 +490,7 @@ fn laundry(ctx: &Ctx<'_>) -> Vec<String> {
     {
         let doc = ctx.end.read();
         let home = doc.home();
-        areas(home, &mut out, &[3.6], 0.12);
+        areas(home, &mut out, &[(2.0, 1.8)]);
         at_least(
             home,
             &mut out,
@@ -486,12 +505,19 @@ fn laundry(ctx: &Ctx<'_>) -> Vec<String> {
             1,
             "laundry sink",
         );
-        at_least(
-            home,
+        // A wall cabinet is the catalog's, or any cabinet hung 1.2 m or more
+        // off the floor (a row of joinery built with cabinet_run).
+        let hung = pieces(home)
+            .into_iter()
+            .filter(|p| {
+                is(p, &["wall-cabinet", "aéreo", "aereo"])
+                    || (p.elevation >= 120.0 && is(p, &["cabinet", "armário", "armario"]))
+            })
+            .count();
+        need(
             &mut out,
-            &["wall-cabinet", "aéreo", "aereo"],
-            1,
-            "wall cabinet",
+            hung >= 1,
+            format!("wall cabinet: {hung} (needs 1)"),
         );
         at_least(home, &mut out, DOOR, 1, "door");
     }
