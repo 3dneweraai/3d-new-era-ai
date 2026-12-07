@@ -354,10 +354,15 @@ fn with_welded(reply: &str, welded: &[String]) -> String {
     }
 }
 
+/// `rev` is the revision the `unchanged` rows were read at, so an agent can
+/// tell whether an earlier `home` read (which carries its own `rev`) saw the
+/// same plan: a room called "already so" here, with other `pts` there, was
+/// read from two different states, not drawn from two different polygons.
 fn with_unchanged(
     reply: &str,
     still: &[serde_json::Value],
     snapped: &[serde_json::Value],
+    rev: u64,
 ) -> String {
     let set_aside: std::collections::BTreeSet<&str> =
         snapped.iter().filter_map(|s| s["id"].as_str()).collect();
@@ -373,6 +378,7 @@ fn with_unchanged(
     if !still.is_empty() {
         extra.insert("unchanged".to_owned(), serde_json::json!(still));
         extra.insert("unchanged_note".to_owned(), serde_json::json!(note));
+        extra.insert("rev".to_owned(), serde_json::json!(rev));
     }
     if !snapped.is_empty() {
         extra.insert("overridden".to_owned(), serde_json::json!(snapped));
@@ -469,7 +475,10 @@ impl NewEraMcp {
             let answer = reply::preview_with(base, Dry::brief(p.dry.as_ref()), move |scratch| {
                 apply(scratch, items, rename.as_ref()).map(|_| ())
             })?;
-            let answer = with_welded(&with_unchanged(&answer, &still, &snapped), &welded);
+            let answer = with_welded(
+                &with_unchanged(&answer, &still, &snapped, doc.revision()),
+                &welded,
+            );
             return Ok(with_variant(&answer, v, doc.revision()));
         }
         let mut doc = self.document.write();
@@ -478,7 +487,7 @@ impl NewEraMcp {
         let updated = apply(&mut doc, p.items, p.rename.as_ref())?;
         let still = unchanged(&before, doc.home(), &asked, &updated.welded);
         let snapped = overridden(doc.home(), &elevs);
-        let mut reply = with_unchanged(&applied(&doc, &before), &still, &snapped);
+        let mut reply = with_unchanged(&applied(&doc, &before), &still, &snapped, doc.revision());
         if !updated.welded.is_empty() {
             reply.push_str(" welded=");
             reply.push_str(&updated.welded.join(","));
