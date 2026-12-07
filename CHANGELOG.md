@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows
   800 × 600 with the shape kept, and 45 s. The server gives renders one core shared by every
   account, and the client stops waiting after a minute. The answer says what was lowered and
   points to the desktop app, which renders good and best photos on your own machine.
+- On the hosted service, a render that would wait more than 10 s for other accounts' renders
+  is refused with "ask again in a minute", instead of answering after the client stopped
+  waiting.
 
 ### Fixed
 
