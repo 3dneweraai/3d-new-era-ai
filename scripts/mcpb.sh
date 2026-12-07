@@ -70,10 +70,10 @@ manifest = {
         "open later. Everything runs on your computer: no account, no cloud."
     ),
     "author": {"name": "Leandro Ferreira", "url": "https://3dneweraai.com"},
-    "repository": {"type": "git", "url": "https://github.com/leandrodaf/3d-new-era-ai"},
+    "repository": {"type": "git", "url": "https://github.com/3dneweraai/3d-new-era-ai"},
     "homepage": "https://3dneweraai.com",
-    "documentation": "https://github.com/leandrodaf/3d-new-era-ai#connect-your-ai",
-    "support": "https://github.com/leandrodaf/3d-new-era-ai/issues",
+    "documentation": "https://github.com/3dneweraai/3d-new-era-ai#connect-your-ai",
+    "support": "https://github.com/3dneweraai/3d-new-era-ai/issues",
     "icon": "icon.png",
     "server": {
         "type": "binary",

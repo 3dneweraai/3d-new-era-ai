@@ -55,7 +55,7 @@ pub async fn resource_metadata(State(state): State<AppState>) -> Response {
         "scopes_supported": [SCOPE],
         "bearer_methods_supported": ["header"],
         "resource_name": "3D New Era AI",
-        "resource_documentation": "https://github.com/leandrodaf/3d-new-era-ai#connect-your-ai",
+        "resource_documentation": "https://github.com/3dneweraai/3d-new-era-ai#connect-your-ai",
     })))
 }
 
@@ -77,7 +77,7 @@ pub async fn server_metadata(State(state): State<AppState>) -> Response {
         "scopes_supported": [SCOPE, OFFLINE],
         "client_id_metadata_document_supported": true,
         "authorization_response_iss_parameter_supported": true,
-        "service_documentation": "https://github.com/leandrodaf/3d-new-era-ai#connect-your-ai",
+        "service_documentation": "https://github.com/3dneweraai/3d-new-era-ai#connect-your-ai",
     })))
 }
 

@@ -20,7 +20,7 @@ cask "3d-new-era-ai" do
   sha256 arm:   "$arm",
          intel: "$intel"
 
-  url "https://github.com/leandrodaf/3d-new-era-ai/releases/download/v#{version}/newera-macos-#{arch}.zip"
+  url "https://github.com/3dneweraai/3d-new-era-ai/releases/download/v#{version}/newera-macos-#{arch}.zip"
   name "3D New Era AI"
   desc "Open-source home design editor with a built-in MCP server for AI agents"
   homepage "https://3dneweraai.com/"
@@ -44,7 +44,7 @@ cask "3d-new-era-ai" do
     The app is not notarized by Apple. If macOS refuses to open it the first time:
       xattr -dr com.apple.quarantine "#{appdir}/3D New Era AI.app"
 
-    Connect your AI: https://github.com/leandrodaf/3d-new-era-ai#connect-your-ai
+    Connect your AI: https://github.com/3dneweraai/3d-new-era-ai#connect-your-ai
   EOS
 end
 RUBY

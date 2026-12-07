@@ -1022,7 +1022,7 @@ fn bound_photo(args: &mut Value) -> Option<String> {
     args["max_s"] = json!(seconds.unwrap_or(PHOTO_S));
     (!lowered.is_empty()).then(|| {
         format!(
-            "the hosted service renders draft photos up to {PHOTO_W}×{PHOTO_H} in {PHOTO_S} s, so this one went from {}; for good or best photos at any size, use the desktop app, which renders on your own machine: https://github.com/leandrodaf/3d-new-era-ai/releases/latest",
+            "the hosted service renders draft photos up to {PHOTO_W}×{PHOTO_H} in {PHOTO_S} s, so this one went from {}; for good or best photos at any size, use the desktop app, which renders on your own machine: https://github.com/3dneweraai/3d-new-era-ai/releases/latest",
             lowered.join(" and ")
         )
     })

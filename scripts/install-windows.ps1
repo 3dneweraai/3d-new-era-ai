@@ -1,6 +1,6 @@
 # Installs 3D New Era AI on Windows, for your user only (no administrator).
 #
-#   irm https://raw.githubusercontent.com/leandrodaf/3d-new-era-ai/main/scripts/install-windows.ps1 | iex
+#   irm https://raw.githubusercontent.com/3dneweraai/3d-new-era-ai/main/scripts/install-windows.ps1 | iex
 #
 # Downloads the latest release into %LOCALAPPDATA%\Programs\3D New Era AI,
 # adds Start menu and desktop shortcuts, puts `newera` on your user PATH,
@@ -11,7 +11,7 @@
 # Temporary files are deleted at the end, success or failure.
 #
 # Uninstall: Settings > Apps > 3D New Era AI, or
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/leandrodaf/3d-new-era-ai/main/scripts/install-windows.ps1))) -Uninstall
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/3dneweraai/3d-new-era-ai/main/scripts/install-windows.ps1))) -Uninstall
 
 param([switch]$Uninstall, [switch]$Force)
 
@@ -61,7 +61,7 @@ function Install-NewEra {
     $ProgressPreference = 'SilentlyContinue'  # Invoke-WebRequest is much faster without it
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
-    $repo = 'leandrodaf/3d-new-era-ai'
+    $repo = '3dneweraai/3d-new-era-ai'
     $name = '3D New Era AI'
     $dir = Join-Path $env:LOCALAPPDATA "Programs\$name"
     $startMenu = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"

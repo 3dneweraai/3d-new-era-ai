@@ -12,7 +12,7 @@ version="${1:?version}"
 sha="$(printf '%s' "${2:?sha256 of newera-windows-x64.zip}" | tr 'a-f' 'A-F')"
 id="LeandroFerreira.3DNewEraAI"
 out="${3:-target/packaging/winget}/manifests/l/LeandroFerreira/3DNewEraAI/$version"
-url="https://github.com/leandrodaf/3d-new-era-ai/releases/download/v$version/newera-windows-x64.zip"
+url="https://github.com/3dneweraai/3d-new-era-ai/releases/download/v$version/newera-windows-x64.zip"
 mkdir -p "$out"
 
 cat > "$out/$id.yaml" <<YAML
@@ -50,12 +50,12 @@ PackageVersion: $version
 PackageLocale: en-US
 Publisher: Leandro Ferreira
 PublisherUrl: https://github.com/leandrodaf
-PublisherSupportUrl: https://github.com/leandrodaf/3d-new-era-ai/issues
+PublisherSupportUrl: https://github.com/3dneweraai/3d-new-era-ai/issues
 PrivacyUrl: https://3dneweraai.com/privacy/
 PackageName: 3D New Era AI
 PackageUrl: https://3dneweraai.com
 License: MIT OR Apache-2.0
-LicenseUrl: https://github.com/leandrodaf/3d-new-era-ai#license
+LicenseUrl: https://github.com/3dneweraai/3d-new-era-ai#license
 ShortDescription: Design your home by talking to your AI, and see every change on screen.
 Description: |-
   3D New Era AI is a free home design app. Draw the floor plan, furnish the rooms and plan kitchens
@@ -70,7 +70,7 @@ Tags:
   - home-design
   - interior-design
   - mcp
-ReleaseNotesUrl: https://github.com/leandrodaf/3d-new-era-ai/releases/tag/v$version
+ReleaseNotesUrl: https://github.com/3dneweraai/3d-new-era-ai/releases/tag/v$version
 ManifestType: defaultLocale
 ManifestVersion: 1.10.0
 YAML

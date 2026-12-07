@@ -30,7 +30,7 @@ a pull request there.
 
    ```yaml
    - type: git
-     url: https://github.com/leandrodaf/3d-new-era-ai.git
+     url: https://github.com/3dneweraai/3d-new-era-ai.git
      tag: v3.2.0
      commit: <the tag's commit>
    ```

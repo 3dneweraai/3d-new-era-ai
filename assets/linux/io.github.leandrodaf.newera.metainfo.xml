@@ -97,28 +97,28 @@
     <mediatype>application/x-newera</mediatype>
   </provides>
   <url type="homepage">https://3dneweraai.com/</url>
-  <url type="bugtracker">https://github.com/leandrodaf/3d-new-era-ai/issues</url>
-  <url type="vcs-browser">https://github.com/leandrodaf/3d-new-era-ai</url>
-  <url type="help">https://github.com/leandrodaf/3d-new-era-ai#readme</url>
+  <url type="bugtracker">https://github.com/3dneweraai/3d-new-era-ai/issues</url>
+  <url type="vcs-browser">https://github.com/3dneweraai/3d-new-era-ai</url>
+  <url type="help">https://github.com/3dneweraai/3d-new-era-ai#readme</url>
   <url type="donation">https://buymeacoffee.com/leandrodaf</url>
   <url type="contact">https://3dneweraai.com/#faq</url>
   <developer id="io.github.leandrodaf"><name>Leandro Ferreira</name></developer>
   <content_rating type="oars-1.1"/>
   <releases>
     <release version="3.2.0" date="2026-10-27">
-      <url type="details">https://github.com/leandrodaf/3d-new-era-ai/releases/tag/v3.2.0</url>
+      <url type="details">https://github.com/3dneweraai/3d-new-era-ai/releases/tag/v3.2.0</url>
       <description>
         <p>A Microsoft Store package, a notice when a newer release is out, and doors that can be turned to swing the other way.</p>
       </description>
     </release>
     <release version="3.1.0" date="2026-10-01">
-      <url type="details">https://github.com/leandrodaf/3d-new-era-ai/releases/tag/v3.1.0</url>
+      <url type="details">https://github.com/3dneweraai/3d-new-era-ai/releases/tag/v3.1.0</url>
     </release>
     <release version="3.0.0" date="2026-09-29">
-      <url type="details">https://github.com/leandrodaf/3d-new-era-ai/releases/tag/v3.0.0</url>
+      <url type="details">https://github.com/3dneweraai/3d-new-era-ai/releases/tag/v3.0.0</url>
     </release>
     <release version="2.0.0" date="2026-09-28">
-      <url type="details">https://github.com/leandrodaf/3d-new-era-ai/releases/tag/v2.0.0</url>
+      <url type="details">https://github.com/3dneweraai/3d-new-era-ai/releases/tag/v2.0.0</url>
     </release>
   </releases>
 </component>

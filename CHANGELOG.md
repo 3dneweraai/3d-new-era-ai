@@ -11,6 +11,12 @@ All notable changes to this project are documented here. The format follows
 - `newera-cloud` as a library: a `Remote` can also answer a tool at once, with no project and no
   job (`answers` and `answer`), for a read of the account such as what is left of it.
 
+### Changed
+
+- The repository moved to the `3dneweraai` organization: [github.com/3dneweraai/3d-new-era-ai](https://github.com/3dneweraai/3d-new-era-ai).
+  The old address redirects. Install scripts, release links, the update check, the MCP and
+  plugin manifests, the site and the docs point at the new one.
+
 ## [3.9.0] - 2026-12-07
 
 The hosted service no longer locks an account after a render the client gave up on, and it

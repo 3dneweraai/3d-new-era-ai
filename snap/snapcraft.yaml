@@ -21,8 +21,8 @@ description: |
   Connect an AI from a terminal with `newera mcp`, or point it at the editor's
   server at http://127.0.0.1:7878/mcp while the window is open.
 website: https://3dneweraai.com/
-source-code: https://github.com/leandrodaf/3d-new-era-ai
-issues: https://github.com/leandrodaf/3d-new-era-ai/issues
+source-code: https://github.com/3dneweraai/3d-new-era-ai
+issues: https://github.com/3dneweraai/3d-new-era-ai/issues
 contact: mailto:contato@3dneweraai.com
 license: MIT OR Apache-2.0
 icon: snap/gui/newera.png

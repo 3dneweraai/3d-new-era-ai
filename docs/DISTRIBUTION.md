@@ -59,7 +59,7 @@ apart.
 | Claude Code and Codex plugin marketplaces | [`plugin/`](../plugin) (hosted MCP), [`plugin-desktop/`](../plugin-desktop) (local app), [`.claude-plugin/`](../.claude-plugin), [`.agents/plugins/`](../.agents/plugins) | the repository itself |
 | Cursor Marketplace | [`.cursor-plugin/marketplace.json`](../.cursor-plugin/marketplace.json) | the repository itself |
 | Gemini CLI | [`gemini-extension.json`](../gemini-extension.json) | the repository itself |
-| [Glama](https://glama.ai/mcp/servers/leandrodaf/3d-new-era-ai) | [`glama.json`](../glama.json), [`Dockerfile`](../Dockerfile) | Glama rebuilds from the repository |
+| [Glama](https://glama.ai/mcp/servers/3dneweraai/3d-new-era-ai) | [`glama.json`](../glama.json), [`Dockerfile`](../Dockerfile) | Glama rebuilds from the repository |
 | [Smithery](https://smithery.ai/servers/leandro-daf4/new-era-3d) | the hosted URL | nothing to update |
 | mcp.so, awesome-mcp-servers | listing | nothing to update |
 | winget (`LeandroFerreira.3DNewEraAI`) | manifests in [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) | `release.yml` job `winget` (winget-releaser); [`scripts/winget.sh`](../scripts/winget.sh) wrote the first submission |
