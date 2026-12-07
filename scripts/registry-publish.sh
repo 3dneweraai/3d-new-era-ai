@@ -21,7 +21,7 @@ work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
 sha="$(sha256sum "$bundle" | cut -d' ' -f1)"
-url="https://github.com/leandrodaf/3d-new-era-ai/releases/download/v${version}/newera-mcp.mcpb"
+url="https://github.com/3dneweraai/3d-new-era-ai/releases/download/v${version}/newera-mcp.mcpb"
 # Live means the fixed MCP address answers its OAuth metadata.
 remote_live=0
 if curl -sf --max-time 10 https://mcp.3dneweraai.com/.well-known/oauth-protected-resource/mcp >/dev/null; then

@@ -7,7 +7,7 @@
 
 use std::time::Duration;
 
-const LATEST: &str = "https://api.github.com/repos/leandrodaf/3d-new-era-ai/releases/latest";
+const LATEST: &str = "https://api.github.com/repos/3dneweraai/3d-new-era-ai/releases/latest";
 
 /// The newer version, `3.2.0` style, when the latest release is ahead of this
 /// build. Blocks for up to a few seconds: call it off the window's thread.

@@ -2,7 +2,7 @@
   "use strict";
   document.documentElement.classList.add("js");
 
-  const REPO = "leandrodaf/3d-new-era-ai";
+  const REPO = "3dneweraai/3d-new-era-ai";
   const MCP = "http://127.0.0.1:7878/mcp";
   const RAW = `https://raw.githubusercontent.com/${REPO}/main/scripts`;
 

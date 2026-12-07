@@ -58,7 +58,9 @@ jobs:
       - name: Install
         # apt resolves the Depends: line, the way a double click in the App
         # Center or `apt install ./newera-linux-x64.deb` does.
-        run: sudo apt-get install -y ./newera-linux-x64.deb
+        # The runner's package index goes stale (a library moves on in the
+        # mirror and the old file is gone), so it is read fresh first.
+        run: sudo apt-get update -qq && sudo apt-get install -y ./newera-linux-x64.deb
       - name: Check
         run: |
           newera --version

@@ -91,9 +91,9 @@ const SETTINGS_KEY: &str = "newera-settings";
 /// Where the support button goes: a donation, which buys nothing.
 const SUPPORT_URL: &str = "https://buymeacoffee.com/leandrodaf";
 /// Where issues and pull requests go.
-const REPOSITORY_URL: &str = "https://github.com/leandrodaf/3d-new-era-ai";
+const REPOSITORY_URL: &str = "https://github.com/3dneweraai/3d-new-era-ai";
 /// Where a newer release is downloaded from.
-const RELEASES_URL: &str = "https://github.com/leandrodaf/3d-new-era-ai/releases/latest";
+const RELEASES_URL: &str = "https://github.com/3dneweraai/3d-new-era-ai/releases/latest";
 
 /// Counts what was done with the request for support — `shown`, `coffee`,
 /// `github` or `dismiss` — under the same switch as the rest of the usage

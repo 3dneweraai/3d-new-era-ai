@@ -2,8 +2,8 @@
 
 **English** · [Português (Brasil)](README.pt-BR.md) · **[Website](https://3dneweraai.com/?lang=en)** · **[Try it in the browser](https://3dneweraai.com/app/)**
 
-[![CI](https://github.com/leandrodaf/3d-new-era-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/leandrodaf/3d-new-era-ai/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/leandrodaf/3d-new-era-ai)](https://github.com/leandrodaf/3d-new-era-ai/releases/latest)
+[![CI](https://github.com/3dneweraai/3d-new-era-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/3dneweraai/3d-new-era-ai/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/3dneweraai/3d-new-era-ai)](https://github.com/3dneweraai/3d-new-era-ai/releases/latest)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 [![Sponsor on GitHub](https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/leandrodaf)
 [![Buy Me a Coffee](https://img.shields.io/badge/donate-Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/leandrodaf)
@@ -36,13 +36,13 @@ hosted connector is free too, with no limits.
 **Windows** — in PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/leandrodaf/3d-new-era-ai/main/scripts/install-windows.ps1 | iex
+irm https://raw.githubusercontent.com/3dneweraai/3d-new-era-ai/main/scripts/install-windows.ps1 | iex
 ```
 
 **macOS** (Apple Silicon and Intel) — in Terminal:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/leandrodaf/3d-new-era-ai/main/scripts/install-macos.sh | bash
+curl -fsSL https://raw.githubusercontent.com/3dneweraai/3d-new-era-ai/main/scripts/install-macos.sh | bash
 ```
 
 or with Homebrew: `brew install --cask leandrodaf/tap/3d-new-era-ai`.
@@ -58,7 +58,7 @@ On Windows, it is also in the Microsoft Store:
 
 Prefer a plain download?
 
-| [Windows (x64)](https://github.com/leandrodaf/3d-new-era-ai/releases/latest/download/newera-windows-x64.zip) | [macOS Apple Silicon](https://github.com/leandrodaf/3d-new-era-ai/releases/latest/download/newera-macos-apple-silicon.zip) | [macOS Intel](https://github.com/leandrodaf/3d-new-era-ai/releases/latest/download/newera-macos-intel.zip) | [Linux (x64)](https://github.com/leandrodaf/3d-new-era-ai/releases/latest/download/newera-linux-x64.tar.gz) |
+| [Windows (x64)](https://github.com/3dneweraai/3d-new-era-ai/releases/latest/download/newera-windows-x64.zip) | [macOS Apple Silicon](https://github.com/3dneweraai/3d-new-era-ai/releases/latest/download/newera-macos-apple-silicon.zip) | [macOS Intel](https://github.com/3dneweraai/3d-new-era-ai/releases/latest/download/newera-macos-intel.zip) | [Linux (x64)](https://github.com/3dneweraai/3d-new-era-ai/releases/latest/download/newera-linux-x64.tar.gz) |
 |:---:|:---:|:---:|:---:|
 
 <details>
@@ -127,15 +127,15 @@ One click, with the app installed:
 [![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_newera-24bfa5?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=newera&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22newera%22%2C%22args%22%3A%5B%22mcp%22%5D%7D&quality=insiders)
 
 **Claude Desktop:** download `newera-mcp.mcpb` from the
-[latest release](https://github.com/leandrodaf/3d-new-era-ai/releases/latest) and open it.
+[latest release](https://github.com/3dneweraai/3d-new-era-ai/releases/latest) and open it.
 
 **Plugins with skills:**
 
 | Client | Command |
 |---|---|
-| Claude Code | `/plugin marketplace add leandrodaf/3d-new-era-ai`, then `/plugin install 3d-new-era-ai-desktop@3d-new-era-ai` (the app on your screen) or `/plugin install 3d-new-era-ai@3d-new-era-ai` (hosted) |
-| Codex | `codex plugin marketplace add leandrodaf/3d-new-era-ai` |
-| Gemini CLI | `gemini extensions install https://github.com/leandrodaf/3d-new-era-ai` |
+| Claude Code | `/plugin marketplace add 3dneweraai/3d-new-era-ai`, then `/plugin install 3d-new-era-ai-desktop@3d-new-era-ai` (the app on your screen) or `/plugin install 3d-new-era-ai@3d-new-era-ai` (hosted) |
+| Codex | `codex plugin marketplace add 3dneweraai/3d-new-era-ai` |
+| Gemini CLI | `gemini extensions install https://github.com/3dneweraai/3d-new-era-ai` |
 
 <details>
 <summary>Manual setup for each client</summary>
@@ -353,7 +353,7 @@ You need Rust 1.95 or newer ([rustup](https://rustup.rs)). On Linux, also
 `libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev`.
 
 ```sh
-git clone https://github.com/leandrodaf/3d-new-era-ai
+git clone https://github.com/3dneweraai/3d-new-era-ai
 cd 3d-new-era-ai
 make run          # editor + HTTP + MCP, with a sample house
 make release      # optimized binary in target/release/newera

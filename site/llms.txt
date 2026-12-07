@@ -44,8 +44,8 @@ The interface speaks Portuguese, English, Spanish and French.
 
 ## Install
 
-- Windows: `irm https://raw.githubusercontent.com/leandrodaf/3d-new-era-ai/main/scripts/install-windows.ps1 | iex`
-- macOS: `curl -fsSL https://raw.githubusercontent.com/leandrodaf/3d-new-era-ai/main/scripts/install-macos.sh | bash`, or `brew install --cask leandrodaf/tap/3d-new-era-ai`
+- Windows: `irm https://raw.githubusercontent.com/3dneweraai/3d-new-era-ai/main/scripts/install-windows.ps1 | iex`
+- macOS: `curl -fsSL https://raw.githubusercontent.com/3dneweraai/3d-new-era-ai/main/scripts/install-macos.sh | bash`, or `brew install --cask leandrodaf/tap/3d-new-era-ai`
 - Linux: download `newera-linux-x64.tar.gz` from the releases page and run `./newera/newera`
 
 The Windows and macOS installers register the MCP server with Claude Code and
@@ -58,11 +58,11 @@ Codex when they are installed. For other clients:
 - [Editor in the browser](https://3dneweraai.com/app/): the full editor as WebAssembly, no install.
 - [Hosted connector](https://3dneweraai.com/connector/): connect Claude or ChatGPT without installing anything.
 - [Support](https://3dneweraai.com/pricing/): everything is free with no limits; no paid plan, donations only.
-- [Repository](https://github.com/leandrodaf/3d-new-era-ai): source, issues, releases.
-- [README](https://github.com/leandrodaf/3d-new-era-ai#readme): install, MCP tools, architecture.
-- [Roadmap](https://github.com/leandrodaf/3d-new-era-ai/blob/main/docs/ROADMAP.md): what is done and what is next.
-- [Changelog](https://github.com/leandrodaf/3d-new-era-ai/blob/main/CHANGELOG.md): every release.
-- [Releases](https://github.com/leandrodaf/3d-new-era-ai/releases/latest): the builds to download.
+- [Repository](https://github.com/3dneweraai/3d-new-era-ai): source, issues, releases.
+- [README](https://github.com/3dneweraai/3d-new-era-ai#readme): install, MCP tools, architecture.
+- [Roadmap](https://github.com/3dneweraai/3d-new-era-ai/blob/main/docs/ROADMAP.md): what is done and what is next.
+- [Changelog](https://github.com/3dneweraai/3d-new-era-ai/blob/main/CHANGELOG.md): every release.
+- [Releases](https://github.com/3dneweraai/3d-new-era-ai/releases/latest): the builds to download.
 
 ## Also known as
 

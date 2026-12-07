@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installs 3D New Era AI on a Mac, for your user only (no sudo).
 #
-#   curl -fsSL https://raw.githubusercontent.com/leandrodaf/3d-new-era-ai/main/scripts/install-macos.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/3dneweraai/3d-new-era-ai/main/scripts/install-macos.sh | bash
 #   ... | bash -s -- --uninstall
 #
 # By default it downloads the app from the latest release (Apple Silicon or
@@ -21,7 +21,7 @@
 # NEWERA_APPS (default ~/Applications), NEWERA_FORCE=1 to reinstall anyway.
 set -euo pipefail
 
-OWNER_REPO="leandrodaf/3d-new-era-ai"
+OWNER_REPO="3dneweraai/3d-new-era-ai"
 NEWERA_APPS="${NEWERA_APPS:-$HOME/Applications}"
 APP="$NEWERA_APPS/3D New Era AI.app"
 BIN_DIR="$HOME/.local/bin"

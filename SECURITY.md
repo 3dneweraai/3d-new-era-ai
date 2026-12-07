@@ -5,7 +5,7 @@
 Please report security issues privately, not in a public issue:
 
 - through GitHub: **Security → Report a vulnerability** on this repository
-  ([private vulnerability reporting](https://github.com/leandrodaf/3d-new-era-ai/security/advisories/new)), or
+  ([private vulnerability reporting](https://github.com/3dneweraai/3d-new-era-ai/security/advisories/new)), or
 - by email to **<contato@3dneweraai.com>**.
 
 Include what is affected (desktop app, browser editor, relay or the hosted service at

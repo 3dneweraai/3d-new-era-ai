@@ -20,7 +20,7 @@ private="$(openssl pkey -in "$work/key.pem" -noout -text | grep -A3 'priv:' | ta
 
 mkdir -p "$root/site/.well-known"
 printf 'v=MCPv1; k=ed25519; p=%s\n' "$public" > "$root/site/.well-known/mcp-registry-auth"
-printf '%s' "$private" | gh secret set MCP_REGISTRY_PRIVATE_KEY --repo leandrodaf/3d-new-era-ai
+printf '%s' "$private" | gh secret set MCP_REGISTRY_PRIVATE_KEY --repo 3dneweraai/3d-new-era-ai
 
 echo "public key written to site/.well-known/mcp-registry-auth — commit and deploy the site"
 echo "private key stored as the MCP_REGISTRY_PRIVATE_KEY secret"
