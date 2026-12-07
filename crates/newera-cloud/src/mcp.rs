@@ -115,6 +115,20 @@ fn hosted_tools() -> Vec<Value> {
             "required": ["rows", "columns", "used_kb", "limits"],
         },
     }));
+    tools.push(json!({
+        "name": newera_mcp::surface::HOSTED_ONLY[1],
+        "title": "Render status",
+        "description": "How a render or an export that outlived its call stands: a call that takes longer than about 45 s answers a job id instead of waiting; this gives that job's result once it ends (the image or the link), says it is still running, or with cancel=true stops it and lets the account render again. Without job, says whether one is running.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "job": {"type": "string", "description": "The job id the render answered"},
+                "cancel": {"type": "boolean", "description": "Stop the job and free the account for another render"},
+            },
+            "additionalProperties": false,
+        },
+        "annotations": {"title": "Render status", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false},
+    }));
     // Every tool here works on the account: say so per tool, the way the
     // OpenAI Apps SDK reads it, so ChatGPT signs the person in first.
     for tool in &mut tools {
@@ -178,17 +192,17 @@ async fn answer(
                 .get("name")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
-            if name != "projects" && !newera_mcp::Transport::Cloud.offers(name) {
+            let own = newera_mcp::surface::HOSTED_ONLY.contains(&name);
+            if !own && !newera_mcp::Transport::Cloud.offers(name) {
                 return Some(result(
                     &id,
                     json!({"content": [{"type": "text", "text": format!("{name} runs only in the desktop app")}], "isError": true}),
                 ));
             }
             // The person's own editor, when it is open and signed in; the
-            // cloud project otherwise. `projects` is always the cloud's.
-            if name != "projects"
-                && let Some(room) = app.rooms.owned_by(&account.id)
-            {
+            // cloud project otherwise. `projects` and `render_status` are
+            // always the cloud's.
+            if !own && let Some(room) = app.rooms.owned_by(&account.id) {
                 // The tab may run an editor older than this service: its
                 // answer gets its fields here, as the engine's do.
                 let mut answer = newera_relay::answer_in(&app.rooms, &room, message).await;

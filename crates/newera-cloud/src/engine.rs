@@ -26,8 +26,20 @@ use crate::accounts::Plan;
 use crate::secret;
 
 /// Tools that run for minutes of CPU: one at a time per account, and no more
-/// at once than the machine has cores to spare.
+/// at once than the machine has cores to spare. Each runs as a job
+/// (`jobs.rs`): a call that would outlast the client's minute answers the
+/// job's id, and `render_status` gives the result.
 const HEAVY: [&str; 4] = ["render_photo", "render_3d", "render_plan", "export"];
+
+/// How long a heavy tool may run, waiting for a slot included, before its
+/// work is told to stop.
+fn time_limit(name: &str) -> Duration {
+    Duration::from_secs(match name {
+        "render_photo" | "render_plan" => 60,
+        "render_3d" => 120,
+        _ => 300,
+    })
+}
 
 /// The biggest photo the service renders: the machine is shared by every
 /// account, and the client stops waiting after a minute. Good and best
@@ -55,7 +67,24 @@ pub struct Engine {
     root: PathBuf,
     loaded: Mutex<HashMap<String, Arc<Loaded>>>,
     gate: Gate,
+    jobs: crate::jobs::Jobs,
     reads: HashSet<String>,
+}
+
+/// One tool call on a loaded project, and what follows it, owned so a job
+/// can finish it after the request is gone.
+struct Run {
+    db: PgPool,
+    public_url: String,
+    editor_url: String,
+    account: String,
+    plan: Plan,
+    name: String,
+    args: Value,
+    loaded: Arc<Loaded>,
+    export: Option<(PathBuf, String, String)>,
+    photo: Option<&'static str>,
+    bounded: Option<String>,
 }
 
 /// Heavy work: one at a time per account, and no more at once than the
@@ -222,6 +251,7 @@ impl Engine {
             root,
             loaded: Mutex::new(HashMap::new()),
             gate: Gate::new(cores.saturating_sub(1), SLOT_WAIT),
+            jobs: crate::jobs::Jobs::default(),
             reads,
         })
     }
@@ -234,6 +264,8 @@ impl Engine {
     pub fn sweep(&self, idle: Duration) {
         let mut loaded = self.loaded.lock().expect("loaded");
         loaded.retain(|_, l| l.touched.lock().expect("touched").elapsed() < idle);
+        drop(loaded);
+        self.jobs.sweep();
     }
 
     /// Runs one tool for an account, on its active project.
@@ -248,7 +280,7 @@ impl Engine {
     /// If another thread panicked while holding the engine's state.
     #[allow(clippy::too_many_arguments, reason = "each is one fact about the call")]
     pub async fn call(
-        &self,
+        self: &Arc<Self>,
         db: &PgPool,
         public_url: &str,
         editor_url: &str,
@@ -259,6 +291,11 @@ impl Engine {
     ) -> anyhow::Result<Value> {
         match name {
             "projects" => return self.list(db, account, plan).await,
+            "render_status" => {
+                return Ok(self
+                    .jobs
+                    .status(account, args["job"].as_str(), args["cancel"] == true));
+            }
             "file" if args["action"] == "new" => {
                 return self.create(db, account, plan, args["name"].as_str()).await;
             }
@@ -339,6 +376,58 @@ impl Engine {
             _ => None,
         };
 
+        let run = Run {
+            db: db.clone(),
+            public_url: public_url.to_owned(),
+            editor_url: editor_url.to_owned(),
+            account: account.to_owned(),
+            plan: plan.clone(),
+            name: name.to_owned(),
+            args,
+            loaded,
+            export,
+            photo,
+            bounded,
+        };
+        if !HEAVY.contains(&name) {
+            return self.run(run).await;
+        }
+        if let Some(job) = self.jobs.running_for(account) {
+            return Ok(refused(format!(
+                "another render is running for this account (job {job}): render_status job={job} gives its result when it ends, and cancel=true stops it"
+            )));
+        }
+        let engine = self.clone();
+        Ok(self
+            .jobs
+            .run(
+                account,
+                name,
+                time_limit(name),
+                crate::jobs::WAIT,
+                async move { engine.run(run).await },
+            )
+            .await)
+    }
+
+    /// Runs a tool on the account's project and does what follows: counts a
+    /// photo, keeps a change, links an export. Heavy work takes the account's
+    /// turn and a slot here.
+    async fn run(&self, call: Run) -> anyhow::Result<Value> {
+        let Run {
+            db,
+            public_url,
+            editor_url,
+            account,
+            plan,
+            name,
+            args,
+            loaded,
+            export,
+            photo,
+            bounded,
+        } = call;
+        let (db, account, name) = (&db, account.as_str(), name.as_str());
         let doc = loaded.doc.clone();
         let tool = name.to_owned();
         // The revision is read where the work starts, after any wait for a
@@ -382,7 +471,7 @@ impl Engine {
         }
         if !self.reads.contains(name)
             && loaded.doc.read().revision() != before
-            && let Some(why) = self.save(db, account, plan, &loaded).await?
+            && let Some(why) = self.save(db, account, &plan, &loaded).await?
         {
             return Ok(refused(why));
         }
@@ -392,7 +481,7 @@ impl Engine {
             result["structuredContent"]["editor"] = json!(format!(
                 "{editor_url}?project={}&relay={}",
                 crate::login::url_encode(&file),
-                crate::login::url_encode(public_url)
+                crate::login::url_encode(&public_url)
             ));
             return Ok(result);
         }
@@ -404,7 +493,7 @@ impl Engine {
             if bytes.is_empty() {
                 return Ok(refused("the export wrote nothing"));
             }
-            let url = keep_file(db, public_url, account, &file_name, &ext, bytes).await?;
+            let url = keep_file(db, &public_url, account, &file_name, &ext, bytes).await?;
             return Ok(said(format!(
                 "ok {url} (the link works for {FILE_HOURS} hours)"
             )));
@@ -875,6 +964,49 @@ mod tests {
         running(&gate, "a").await;
         assert!(!gate.stop("a"), "no photo is running");
         export.abort();
+    }
+
+    /// A job cancelled through `render_status` stops its render, and the
+    /// account gets its turn back once the render has stopped.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cancelling_a_job_stops_its_render() {
+        let gate = Arc::new(gate(1));
+        let jobs = crate::jobs::Jobs::default();
+        let g = gate.clone();
+        let out = jobs
+            .run(
+                "a",
+                "render_photo",
+                Duration::from_secs(60),
+                Duration::from_millis(10),
+                async move {
+                    let ran = g.run("a", "render_photo", until_stopped).await?;
+                    Ok(serde_json::json!(format!("{ran:?}")))
+                },
+            )
+            .await;
+        let text = out["content"][0]["text"].as_str().unwrap_or_default();
+        let id = text
+            .split("job ")
+            .nth(1)
+            .and_then(|s| s.split(':').next())
+            .expect("the render outlasts the wait");
+        running(&gate, "a").await;
+        assert_eq!(
+            jobs.status("a", Some(id), true)["isError"],
+            false,
+            "cancelled"
+        );
+        let again = tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if let Ok(ran) = gate.run("a", "render_photo", || 1).await.unwrap() {
+                    return ran;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert_eq!(again.expect("the render must stop"), 1);
     }
 
     /// Work that would wait past the client's minute for another account's
