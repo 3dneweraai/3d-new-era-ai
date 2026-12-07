@@ -4413,7 +4413,7 @@ mod variant_tests {
         };
         let sizes = |h: &Harness<'static, NewEraApp>| {
             let mut sizes: Vec<egui::Vec2> = TOOLS.iter().map(|t| toolbar(h, t.1).size()).collect();
-            sizes.push(h.get_by_label_contains("IA").rect().size());
+            sizes.push(h.get_by_label_contains("Conectar sua IA").rect().size());
             sizes
         };
         let at_rest = sizes(&h);
@@ -4425,7 +4425,7 @@ mod variant_tests {
         h.hover_at(toolbar(&h, TOOLS[0].1).center());
         h.run_steps(2);
         assert_eq!(sizes(&h), at_rest);
-        h.hover_at(h.get_by_label_contains("IA").rect().center());
+        h.hover_at(h.get_by_label_contains("Conectar sua IA").rect().center());
         h.run_steps(2);
         assert_eq!(sizes(&h), at_rest);
     }
