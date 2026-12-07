@@ -31,6 +31,13 @@ tracing.workspace = true
 tracing-subscriber.workspace = true
 url = "2"
 
+[features]
+default = ["hosted-ai"]
+# The assistant on prepaid credits (`/ai/v1/*`, the ledger, the daily
+# reconciliation). A service that builds on this library with its own turns
+# it off.
+hosted-ai = []
+
 [dev-dependencies]
 futures-util.workspace = true
 base64.workspace = true

@@ -3,6 +3,7 @@
 //! (I1 to I9) has here the case that would break it.
 //!
 //! Needs `TEST_DATABASE_URL`, like `flow.rs`; without it, says so and passes.
+#![cfg(feature = "hosted-ai")]
 
 use std::sync::{Arc, Mutex};
 
