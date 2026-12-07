@@ -70,13 +70,32 @@ pub struct Engine {
 #[derive(Debug)]
 struct Gate {
     slots: Arc<tokio::sync::Semaphore>,
-    /// The accounts with heavy work running, and the flag that stops it.
-    busy: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    /// How long work waits for a slot another account holds: with the
+    /// photo's own [`PHOTO_S`], the answer still comes within the client's
+    /// minute.
+    wait: Duration,
+    /// The accounts with heavy work running: the tool, and the flag that
+    /// stops it.
+    busy: Busy,
 }
+
+type Busy = Arc<Mutex<HashMap<String, (String, Arc<AtomicBool>)>>>;
+
+/// Why heavy work did not run.
+#[derive(Debug, PartialEq, Eq)]
+enum NotRun {
+    /// The account has heavy work running already.
+    Busy,
+    /// Other accounts held every slot for longer than [`Gate::wait`].
+    Full,
+}
+
+/// How long heavy work waits for a slot on the service.
+const SLOT_WAIT: Duration = Duration::from_secs(10);
 
 /// An account's turn, given back when dropped.
 struct Turn {
-    busy: Arc<Mutex<HashMap<String, Arc<AtomicBool>>>>,
+    busy: Busy,
     account: String,
 }
 
@@ -109,32 +128,35 @@ impl newera_core::progress::Watcher for Stop {
 }
 
 impl Gate {
-    fn new(slots: usize) -> Self {
+    fn new(slots: usize, wait: Duration) -> Self {
         Self {
             slots: Arc::new(tokio::sync::Semaphore::new(slots.max(1))),
+            wait,
             busy: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
-    /// Stops the account's heavy work; whether there was any.
+    /// Stops the account's photo; whether one was running. Other heavy work
+    /// (an export) has no point to stop at, and is left to finish.
     fn stop(&self, account: &str) -> bool {
         self.busy
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .get(account)
-            .is_some_and(|stop| {
+            .filter(|(tool, _)| tool == "render_photo")
+            .is_some_and(|(_, stop)| {
                 stop.store(true, Ordering::SeqCst);
                 true
             })
     }
 
-    /// Runs `work` as the account's heavy work, or `None` when the account
-    /// has some running already.
+    /// Runs `work`, the account's `tool`, as its heavy work.
     async fn run<T: Send + 'static>(
         &self,
         account: &str,
+        tool: &str,
         work: impl FnOnce() -> T + Send + 'static,
-    ) -> anyhow::Result<Option<T>> {
+    ) -> anyhow::Result<Result<T, NotRun>> {
         let stop = Arc::new(AtomicBool::new(false));
         {
             let mut busy = self
@@ -142,23 +164,27 @@ impl Gate {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner);
             if busy.contains_key(account) {
-                return Ok(None);
+                return Ok(Err(NotRun::Busy));
             }
-            busy.insert(account.to_owned(), stop.clone());
+            busy.insert(account.to_owned(), (tool.to_owned(), stop.clone()));
         }
         let turn = Turn {
             busy: self.busy.clone(),
             account: account.to_owned(),
         };
         let _stop_on_drop = StopOnDrop(stop.clone());
-        let permit = self.slots.clone().acquire_owned().await?;
+        let Ok(permit) = tokio::time::timeout(self.wait, self.slots.clone().acquire_owned()).await
+        else {
+            return Ok(Err(NotRun::Full));
+        };
+        let permit = permit?;
         let ran = tokio::task::spawn_blocking(move || {
             let (_turn, _permit) = (turn, permit);
             let watcher: Arc<dyn newera_core::progress::Watcher> = Arc::new(Stop(stop));
             newera_core::progress::watched(&watcher, work)
         })
         .await?;
-        Ok(Some(ran))
+        Ok(Ok(ran))
     }
 }
 
@@ -195,7 +221,7 @@ impl Engine {
         Ok(Self {
             root,
             loaded: Mutex::new(HashMap::new()),
-            gate: Gate::new(cores.saturating_sub(1)),
+            gate: Gate::new(cores.saturating_sub(1), SLOT_WAIT),
             reads,
         })
     }
@@ -313,16 +339,25 @@ impl Engine {
             _ => None,
         };
 
-        let before = loaded.doc.read().revision();
         let doc = loaded.doc.clone();
         let tool = name.to_owned();
-        let work = move || newera_mcp::call(doc, &tool, args);
-        let ran = if HEAVY.contains(&name) {
-            match self.gate.run(account, work).await? {
-                Some(ran) => ran,
-                None => {
+        // The revision is read where the work starts, after any wait for a
+        // slot: an edit saved meanwhile is not taken for one this call made.
+        let work = move || {
+            let before = doc.read().revision();
+            (before, newera_mcp::call(doc, &tool, args))
+        };
+        let (before, ran) = if HEAVY.contains(&name) {
+            match self.gate.run(account, name, work).await? {
+                Ok(ran) => ran,
+                Err(NotRun::Busy) => {
                     return Ok(refused(
                         "another render is running for this account: wait for it to finish, or stop it with render_photo cancel=true",
+                    ));
+                }
+                Err(NotRun::Full) => {
+                    return Ok(refused(
+                        "the server is rendering for other accounts now: ask again in a minute, or render on your own machine with the desktop app",
                     ));
                 }
             }
@@ -756,14 +791,22 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use super::Gate;
+    use super::{Gate, NotRun};
 
-    /// Heavy work that runs until it is told to stop.
+    /// Heavy work that runs until it is told to stop, or gives up after a
+    /// while so a broken stop fails the test instead of hanging it.
     fn until_stopped() -> &'static str {
-        while !newera_core::progress::cancelled() {
+        for _ in 0..2000 {
+            if newera_core::progress::cancelled() {
+                return "stopped";
+            }
             std::thread::sleep(Duration::from_millis(5));
         }
-        "stopped"
+        "never stopped"
+    }
+
+    fn gate(slots: usize) -> Gate {
+        Gate::new(slots, Duration::from_secs(5))
     }
 
     /// Waits for the account to have heavy work running.
@@ -782,13 +825,16 @@ mod tests {
     /// stayed refused with "another render is running" until a restart.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn a_request_given_up_on_gives_the_account_its_turn_back() {
-        let gate = Gate::new(1);
-        let waited =
-            tokio::time::timeout(Duration::from_millis(100), gate.run("a", until_stopped)).await;
+        let gate = gate(1);
+        let waited = tokio::time::timeout(
+            Duration::from_millis(100),
+            gate.run("a", "render_photo", until_stopped),
+        )
+        .await;
         assert!(waited.is_err(), "the work must outlast the wait");
         let again = tokio::time::timeout(Duration::from_secs(5), async {
             loop {
-                if let Some(ran) = gate.run("a", || 1).await.unwrap() {
+                if let Ok(ran) = gate.run("a", "render_photo", || 1).await.unwrap() {
                     return ran;
                 }
                 tokio::time::sleep(Duration::from_millis(10)).await;
@@ -802,19 +848,53 @@ mod tests {
     /// exactly when the account is busy.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn cancel_stops_the_render_of_its_own_account() {
-        let gate = Arc::new(Gate::new(2));
+        let gate = Arc::new(gate(2));
         let g = gate.clone();
-        let render = tokio::spawn(async move { g.run("a", until_stopped).await.unwrap() });
+        let render =
+            tokio::spawn(async move { g.run("a", "render_photo", until_stopped).await.unwrap() });
         running(&gate, "a").await;
-        assert!(
-            gate.run("a", || 0).await.unwrap().is_none(),
+        assert_eq!(
+            gate.run("a", "render_photo", || 0).await.unwrap(),
+            Err(NotRun::Busy),
             "one at a time"
         );
         assert!(!gate.stop("b"), "b has nothing running");
         assert!(gate.stop("a"));
         let ran = tokio::time::timeout(Duration::from_secs(5), render).await;
-        assert_eq!(ran.expect("the render must stop").unwrap(), Some("stopped"));
-        assert_eq!(gate.run("a", || 2).await.unwrap(), Some(2));
+        assert_eq!(ran.expect("the render must stop").unwrap(), Ok("stopped"));
+        assert_eq!(gate.run("a", "render_photo", || 2).await.unwrap(), Ok(2));
+    }
+
+    /// Cancelling a photo does not stop an export, which has no point to
+    /// stop at and would answer as if it had.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cancel_leaves_an_export_alone() {
+        let gate = Arc::new(gate(1));
+        let g = gate.clone();
+        let export = tokio::spawn(async move { g.run("a", "export", until_stopped).await });
+        running(&gate, "a").await;
+        assert!(!gate.stop("a"), "no photo is running");
+        export.abort();
+    }
+
+    /// Work that would wait past the client's minute for another account's
+    /// slot is refused instead of answering nobody.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_full_server_refuses_instead_of_queuing_past_the_minute() {
+        let gate = Arc::new(Gate::new(1, Duration::from_millis(50)));
+        let g = gate.clone();
+        let first = tokio::spawn(async move { g.run("a", "render_photo", until_stopped).await });
+        running(&gate, "a").await;
+        assert_eq!(
+            gate.run("b", "render_photo", || 1).await.unwrap(),
+            Err(NotRun::Full)
+        );
+        assert!(
+            gate.busy.lock().unwrap().get("b").is_none(),
+            "b's turn is given back"
+        );
+        assert!(gate.stop("a"));
+        let _ = first.await;
     }
 
     /// The shared server renders drafts only, small and quick: a good photo
