@@ -129,8 +129,13 @@ pub fn router(state: &AppState) -> Router {
 
 /// Every route of the service, and `extra` beside them: what a service
 /// built on this library adds.
+///
+/// The site's pages may call the token endpoints and `extra` (the production
+/// service's assistant on credits and its credits) from the browser, with a
+/// bearer token and never a cookie: the editor signs in to its own credits
+/// with OAuth (PKCE) and calls them itself.
 pub fn router_with(state: &AppState, extra: Router<AppState>) -> Router {
-    use axum::http::{HeaderValue, Method, header};
+    use axum::http::{HeaderName, HeaderValue, Method, header};
     use axum::routing::post;
     use tower_http::cors::CorsLayer;
 
@@ -148,12 +153,32 @@ pub fn router_with(state: &AppState, extra: Router<AppState>) -> Router {
         .route("/account/projects/{id}", get(account::download))
         .layer(
             CorsLayer::new()
-                .allow_origin(origins)
+                .allow_origin(origins.clone())
                 .allow_credentials(true)
                 .allow_methods([Method::GET, Method::POST])
                 .allow_headers([header::CONTENT_TYPE])
                 // The editor names a cloud project by the file name it comes with.
                 .expose_headers([header::CONTENT_DISPOSITION]),
+        );
+    // The same origins, without credentials: these routes take a bearer
+    // token, so a page reading their answer learns nothing its token does not
+    // already give it. The assistant's calls carry the Messages API headers.
+    let bearer = Router::new()
+        .route("/oauth/register", post(oauth::register))
+        .route("/oauth/token", post(oauth::token))
+        .route("/oauth/revoke", post(oauth::revoke))
+        .merge(extra)
+        .layer(
+            CorsLayer::new()
+                .allow_origin(origins)
+                .allow_methods([Method::GET, Method::POST])
+                .allow_headers([
+                    header::AUTHORIZATION,
+                    header::CONTENT_TYPE,
+                    HeaderName::from_static("anthropic-version"),
+                    HeaderName::from_static("anthropic-beta"),
+                ])
+                .max_age(std::time::Duration::from_mins(10)),
         );
     let cloud = Router::new()
         .route("/", get(home))
@@ -174,13 +199,10 @@ pub fn router_with(state: &AppState, extra: Router<AppState>) -> Router {
             "/.well-known/openid-configuration",
             get(oauth::server_metadata),
         )
-        .route("/oauth/register", post(oauth::register))
         .route(
             "/oauth/authorize",
             get(oauth::authorize).post(oauth::decide),
         )
-        .route("/oauth/token", post(oauth::token))
-        .route("/oauth/revoke", post(oauth::revoke))
         .route("/login", get(login::form).post(login::send))
         .route("/login/link", get(login::confirm).post(login::redeem))
         .route("/login/google", get(login::google))
@@ -193,7 +215,7 @@ pub fn router_with(state: &AppState, extra: Router<AppState>) -> Router {
         .route("/files/{token}", get(files::get))
         .route("/interest/ai", get(interest::ai))
         .merge(site)
-        .merge(extra)
+        .merge(bearer)
         .with_state(state.clone());
     newera_relay::router_with(state.rooms.clone()).merge(cloud)
 }

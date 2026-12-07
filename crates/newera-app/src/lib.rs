@@ -25,6 +25,8 @@ mod files;
 mod furniture_list;
 #[cfg(not(target_arch = "wasm32"))]
 mod gpu;
+mod hosted;
+mod hosted_account;
 mod i18n;
 mod icon;
 mod jobs;

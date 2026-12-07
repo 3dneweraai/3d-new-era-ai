@@ -9,8 +9,11 @@ repository.workspace = true
 authors.workspace = true
 
 [dependencies]
+# The assistant's sign-in to the project's credits (OAuth with PKCE S256).
+base64.workspace = true
 bytemuck.workspace = true
 eframe = { workspace = true, features = ["persistence"] }
+getrandom = "0.4"
 # egui 0.37 leaves its emoji fonts out by default; the window writes ⚠ and
 # other symbols in plain text, which would otherwise show as boxes.
 egui = { version = "0.38.0", features = ["monochrome_emoji_fonts"] }
@@ -28,7 +31,9 @@ newera-render.workspace = true
 serde_json.workspace = true
 rfd = "0.18"
 serde.workspace = true
+sha2 = "0.11"
 tracing.workspace = true
+url = "2"
 web-time = "1.1"
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
@@ -37,6 +42,8 @@ web-time = "1.1"
 keyring = "4.2"
 newera-plugins.workspace = true
 newera-telemetry.workspace = true
+# The sign-in and the credits, from a thread that can wait on the network.
+ureq = { version = "3.4.2", default-features = false, features = ["rustls"] }
 
 # The window through X11 when Wayland's OpenGL finds no surface (`gpu.rs`):
 # eframe's own winit, with its features.
@@ -46,7 +53,6 @@ winit = { version = "0.30.13", default-features = false }
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # The tab can close at any moment: the project is mirrored into the browser's
 # own storage, and that storage takes text.
-base64.workspace = true
 js-sys = "0.3"
 wasm-bindgen = "0.2.128"
 wasm-bindgen-futures = "0.4.78"
@@ -59,6 +65,8 @@ web-sys = { version = "0.3", features = [
 # In a browser the tools are called straight, with no session and no socket of
 # their own: the protocol is spoken by the relay in front of the tab.
 newera-mcp.workspace = true
+# The sign-in's randomness comes from the page.
+getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [lints]
 workspace = true

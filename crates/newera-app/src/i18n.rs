@@ -5371,6 +5371,235 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Записано. Повідомимо, коли з'явиться.",
         ],
         "Me avise" => ["Let me know", "Avísame", "Prévenez-moi", "Повідомте мене"],
+        "Assistente de IA" => [
+            "AI assistant",
+            "Asistente de IA",
+            "Assistant IA",
+            "ШІ-асистент",
+        ],
+        "Créditos concedidos" => [
+            "Credits granted",
+            "Créditos concedidos",
+            "Crédits accordés",
+            "Нараховані кредити",
+        ],
+        "Compra de créditos" => [
+            "Credit purchase",
+            "Compra de créditos",
+            "Achat de crédits",
+            "Купівля кредитів",
+        ],
+        "Créditos vencidos" => [
+            "Expired credits",
+            "Créditos vencidos",
+            "Crédits expirés",
+            "Прострочені кредити",
+        ],
+        "Foto renderizada" => [
+            "Rendered photo",
+            "Foto renderizada",
+            "Photo rendue",
+            "Відрендерене фото",
+        ],
+        "Vídeo renderizado" => [
+            "Rendered video",
+            "Vídeo renderizado",
+            "Vidéo rendue",
+            "Відрендерене відео",
+        ],
+        "Ajuste" => ["Adjustment", "Ajuste", "Ajustement", "Коригування"],
+        "Foto" => ["Photo", "Foto", "Photo", "Фото"],
+        "Vídeo, por segundo" => [
+            "Video, per second",
+            "Vídeo, por segundo",
+            "Vidéo, par seconde",
+            "Відео, за секунду",
+        ],
+        "rascunho" => ["draft", "borrador", "brouillon", "чернетка"],
+        "boa" => ["good", "buena", "bonne", "добра"],
+        "máxima" => ["maximum", "máxima", "maximale", "максимальна"],
+        "Não foi possível guardar a sessão: {}" => [
+            "Could not keep the session: {}",
+            "No se pudo guardar la sesión: {}",
+            "Impossible d'enregistrer la session : {}",
+            "Не вдалося зберегти сеанс: {}",
+        ],
+        "O tempo para entrar acabou. Tente de novo." => [
+            "Signing in took too long. Try again.",
+            "Se agotó el tiempo para iniciar sesión. Inténtalo de nuevo.",
+            "Le délai de connexion est écoulé. Réessayez.",
+            "Час на вхід минув. Спробуйте ще раз.",
+        ],
+        "Não foi possível ler os créditos: {}" => [
+            "Could not read the credits: {}",
+            "No se pudieron leer los créditos: {}",
+            "Impossible de lire les crédits : {}",
+            "Не вдалося прочитати кредити: {}",
+        ],
+        "A sessão terminou. Entre de novo com a sua conta." => [
+            "Your session ended. Sign in to your account again.",
+            "Tu sesión terminó. Vuelve a iniciar sesión con tu cuenta.",
+            "Votre session a pris fin. Reconnectez-vous à votre compte.",
+            "Сеанс завершився. Увійдіть до облікового запису ще раз.",
+        ],
+        "Esta página não consegue receber a entrada." => [
+            "This page cannot receive the sign-in.",
+            "Esta página no puede recibir el inicio de sesión.",
+            "Cette page ne peut pas recevoir la connexion.",
+            "Ця сторінка не може прийняти вхід.",
+        ],
+        "Não foi possível entrar: {}" => [
+            "Could not sign in: {}",
+            "No se pudo iniciar sesión: {}",
+            "Connexion impossible : {}",
+            "Не вдалося увійти: {}",
+        ],
+        "A entrada foi recusada no navegador." => [
+            "Sign-in was denied in the browser.",
+            "El inicio de sesión se rechazó en el navegador.",
+            "La connexion a été refusée dans le navigateur.",
+            "Вхід відхилено в браузері.",
+        ],
+        "Pronto. Pode fechar esta aba e voltar ao 3D New Era AI." => [
+            "Done. You can close this tab and go back to 3D New Era AI.",
+            "Listo. Puedes cerrar esta pestaña y volver a 3D New Era AI.",
+            "C'est fait. Vous pouvez fermer cet onglet et revenir à 3D New Era AI.",
+            "Готово. Можете закрити цю вкладку й повернутися до 3D New Era AI.",
+        ],
+        "Não foi possível entrar. Volte ao 3D New Era AI e tente de novo." => [
+            "Could not sign in. Go back to 3D New Era AI and try again.",
+            "No se pudo iniciar sesión. Vuelve a 3D New Era AI e inténtalo de nuevo.",
+            "Connexion impossible. Revenez à 3D New Era AI et réessayez.",
+            "Не вдалося увійти. Поверніться до 3D New Era AI і спробуйте ще раз.",
+        ],
+        "Sem créditos para este pedido. Veja o saldo em Créditos, ou use a sua própria chave." => {
+            [
+                "Not enough credits for this request. See your balance under Credits, or use your own key.",
+                "No tienes créditos para esta solicitud. Consulta el saldo en Créditos o usa tu propia clave.",
+                "Pas assez de crédits pour cette demande. Consultez le solde dans Crédits, ou utilisez votre propre clé.",
+                "Недостатньо кредитів для цього запиту. Перегляньте баланс у розділі «Кредити» або використайте власний ключ.",
+            ]
+        }
+        "O assistente hospedado está desligado agora. Use a sua própria chave enquanto isso." => {
+            [
+                "The hosted assistant is switched off right now. Use your own key in the meantime.",
+                "El asistente alojado está desactivado ahora. Mientras tanto, usa tu propia clave.",
+                "L'assistant hébergé est désactivé pour le moment. Utilisez votre propre clé en attendant.",
+                "Розміщений асистент зараз вимкнений. Тим часом використайте власний ключ.",
+            ]
+        }
+        "O assistente hospedado chegou ao limite de hoje. Tente amanhã, ou use a sua própria chave." => {
+            [
+                "The hosted assistant reached today's limit. Try tomorrow, or use your own key.",
+                "El asistente alojado alcanzó el límite de hoy. Inténtalo mañana o usa tu propia clave.",
+                "L'assistant hébergé a atteint sa limite du jour. Réessayez demain, ou utilisez votre propre clé.",
+                "Розміщений асистент досяг сьогоднішнього ліміту. Спробуйте завтра або використайте власний ключ.",
+            ]
+        }
+        "A sessão foi renovada no meio do pedido. Envie de novo para continuar." => [
+            "The session was renewed in the middle of the request. Send it again to continue.",
+            "La sesión se renovó a mitad de la solicitud. Envíala de nuevo para continuar.",
+            "La session a été renouvelée en cours de demande. Renvoyez-la pour continuer.",
+            "Сеанс оновлено посеред запиту. Надішліть його ще раз, щоб продовжити.",
+        ],
+        "Saldo: {} créditos" => [
+            "Balance: {} credits",
+            "Saldo: {} créditos",
+            "Solde : {} crédits",
+            "Баланс: {} кредитів",
+        ],
+        "Saldo: …" => ["Balance: …", "Saldo: …", "Solde : …", "Баланс: …"],
+        "Créditos" => ["Credits", "Créditos", "Crédits", "Кредити"],
+        "Saldo, extrato e preços" => [
+            "Balance, statement and prices",
+            "Saldo, extracto y precios",
+            "Solde, relevé et prix",
+            "Баланс, виписка й ціни",
+        ],
+        "créditos da sua conta" => [
+            "your account's credits",
+            "créditos de tu cuenta",
+            "crédits de votre compte",
+            "кредити вашого облікового запису",
+        ],
+        "Sair da conta" => [
+            "Sign out",
+            "Cerrar sesión",
+            "Se déconnecter",
+            "Вийти з облікового запису",
+        ],
+        "Esperando a entrada no navegador…" => [
+            "Waiting for the sign-in in the browser…",
+            "Esperando el inicio de sesión en el navegador…",
+            "En attente de la connexion dans le navigateur…",
+            "Очікування входу в браузері…",
+        ],
+        "Abrir a página de entrada" => [
+            "Open the sign-in page",
+            "Abrir la página de inicio de sesión",
+            "Ouvrir la page de connexion",
+            "Відкрити сторінку входу",
+        ],
+        "O assistente sem conta em provedor: entre com a sua conta do 3D New Era e use os créditos dela. Durante o teste os créditos são concedidos; ainda não há compra." => {
+            [
+                "The assistant without a provider account: sign in to your 3D New Era account and use its credits. During the test, credits are granted; nothing is on sale yet.",
+                "El asistente sin cuenta en un proveedor: inicia sesión con tu cuenta de 3D New Era y usa sus créditos. Durante la prueba los créditos se conceden; todavía no hay compra.",
+                "L'assistant sans compte chez un fournisseur : connectez-vous à votre compte 3D New Era et utilisez ses crédits. Pendant le test, les crédits sont accordés ; rien n'est encore en vente.",
+                "Асистент без облікового запису в постачальника: увійдіть до свого облікового запису 3D New Era й використовуйте його кредити. Під час тестування кредити нараховуються; купівлі поки немає.",
+            ]
+        }
+        "Usar créditos do 3D New Era — entrar" => [
+            "Use 3D New Era credits — sign in",
+            "Usar créditos de 3D New Era — iniciar sesión",
+            "Utiliser les crédits 3D New Era — se connecter",
+            "Використати кредити 3D New Era — увійти",
+        ],
+        "{} créditos" => ["{} credits", "{} créditos", "{} crédits", "{} кредитів"],
+        "Do plano: {} · De pacotes: {}" => [
+            "From the plan: {} · From packages: {}",
+            "Del plan: {} · De paquetes: {}",
+            "Du forfait : {} · Des packs : {}",
+            "З плану: {} · З пакетів: {}",
+        ],
+        "Durante o teste os créditos são concedidos pelo 3D New Era; ainda não há compra." => [
+            "During the test, credits are granted by 3D New Era; nothing is on sale yet.",
+            "Durante la prueba, 3D New Era concede los créditos; todavía no hay compra.",
+            "Pendant le test, les crédits sont accordés par 3D New Era ; rien n'est encore en vente.",
+            "Під час тестування кредити нараховує 3D New Era; купівлі поки немає.",
+        ],
+        "Extrato" => ["Statement", "Extracto", "Relevé", "Виписка"],
+        "Nada no extrato ainda." => [
+            "Nothing in the statement yet.",
+            "Todavía no hay nada en el extracto.",
+            "Rien dans le relevé pour l'instant.",
+            "У виписці поки нічого немає.",
+        ],
+        "Preço de cada render" => [
+            "Price of each render",
+            "Precio de cada render",
+            "Prix de chaque rendu",
+            "Ціна кожного рендеру",
+        ],
+        "até {} MP" => ["up to {} MP", "hasta {} MP", "jusqu'à {} MP", "до {} МП"],
+        "Tabela de preços de {}" => [
+            "Price table of {}",
+            "Tabla de precios del {}",
+            "Grille tarifaire du {}",
+            "Таблиця цін від {}",
+        ],
+        "Atualizar" => ["Refresh", "Actualizar", "Actualiser", "Оновити"],
+        "Entre com a sua conta do 3D New Era para usar os créditos." => [
+            "Sign in to your 3D New Era account to use the credits.",
+            "Inicia sesión con tu cuenta de 3D New Era para usar los créditos.",
+            "Connectez-vous à votre compte 3D New Era pour utiliser les crédits.",
+            "Увійдіть до свого облікового запису 3D New Era, щоб використовувати кредити.",
+        ],
+        "Não foi possível renovar a sessão: {}" => [
+            "Could not renew the session: {}",
+            "No se pudo renovar la sesión: {}",
+            "Impossible de renouveler la session : {}",
+            "Не вдалося оновити сеанс: {}",
+        ],
         "Escolha um modelo antes." => [
             "Choose a model first.",
             "Elige un modelo primero.",
