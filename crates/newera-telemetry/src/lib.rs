@@ -179,8 +179,12 @@ pub fn set_outdated() {
 /// locked-down temporary folder), which is expected there and harmless.
 #[cfg(not(target_arch = "wasm32"))]
 fn unwanted(event: &sentry::protocol::Event<'static>) -> bool {
-    let is_note = event.tags.contains_key("note.kind");
-    if OUTDATED.load(Ordering::Relaxed) && !is_note {
+    // A note is someone telling us something on purpose: it always goes,
+    // whatever it quotes.
+    if event.tags.contains_key("note.kind") {
+        return false;
+    }
+    if OUTDATED.load(Ordering::Relaxed) {
         return true;
     }
     let says = |text: &str| text.contains("CreateServer: Failed to create server");
@@ -189,11 +193,14 @@ fn unwanted(event: &sentry::protocol::Event<'static>) -> bool {
             .logentry
             .as_ref()
             .is_some_and(|entry| says(&entry.message))
-        || event
-            .exception
-            .values
-            .iter()
-            .any(|e| e.value.as_deref().is_some_and(says))
+        // As `capture_error` sends it: the error's type, and its text apart.
+        || event.exception.values.iter().any(|e| {
+            e.ty == "CreateServer"
+                && e.value
+                    .as_deref()
+                    .is_some_and(|v| v.starts_with("Failed to create server"))
+                || e.value.as_deref().is_some_and(says)
+        })
 }
 
 /// Whether this process is the crash reporter.
@@ -394,7 +401,8 @@ pub fn init(mode: &str) -> Guard {
         ENABLED.load(Ordering::Relaxed).then_some(crumb)
     }));
     options.before_send_log = Some(std::sync::Arc::new(move |mut log| {
-        if !ENABLED.load(Ordering::Relaxed) {
+        // An outdated build's logs go the way of its errors.
+        if !ENABLED.load(Ordering::Relaxed) || outdated() {
             return None;
         }
         clean(&mut log.body, secret.as_deref());
@@ -977,12 +985,23 @@ mod tests {
         let mut note = error.clone();
         note.tags.insert("note.kind".into(), "bug".into());
         let socket = sentry::protocol::Event {
-            message: Some(
-                "CreateServer: Failed to create server with socket name Path(\"C:\\\\Temp\\\\temp-socket-1\")"
-                    .into(),
-            ),
+            exception: vec![sentry::protocol::Exception {
+                ty: "CreateServer".into(),
+                value: Some(
+                    "Failed to create server with socket name Path(\"C:\\\\Temp\\\\temp-socket-1\")"
+                        .into(),
+                ),
+                ..Default::default()
+            }]
+            .into(),
             ..Default::default()
         };
+        let mut quoted = sentry::protocol::Event {
+            message: Some("got: CreateServer: Failed to create server …".into()),
+            ..Default::default()
+        };
+        quoted.tags.insert("note.kind".into(), "bug".into());
+        assert!(!unwanted(&quoted), "a note quoting it still goes");
         assert!(unwanted(&socket), "the sandboxed socket is never sent");
         let was = OUTDATED.swap(false, Ordering::Relaxed);
         assert!(!unwanted(&error));
