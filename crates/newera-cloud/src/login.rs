@@ -165,16 +165,7 @@ pub async fn send(
         return (StatusCode::BAD_REQUEST, page(lang, "Sign in", &body)).into_response();
     }
     let hour = Duration::from_secs(3600);
-    let who = headers
-        .get("cf-connecting-ip")
-        .or_else(|| headers.get("x-forwarded-for"))
-        .and_then(|v| v.to_str().ok())
-        .unwrap_or("unknown")
-        .split(',')
-        .next()
-        .unwrap_or("unknown")
-        .trim()
-        .to_owned();
+    let who = crate::limits::client(&headers);
     if !state
         .limits
         .allow(&format!("mail:{}", email.to_lowercase()), 5, hour)
@@ -290,15 +281,55 @@ pub async fn redeem(
         );
         return (StatusCode::GONE, page(lang, "Sign in", &body)).into_response();
     };
-    finish(&state, &email, &return_to).await
+    finish(&state, &headers, &email, &return_to).await
 }
 
 /// An address is proven: its account, a session, and on to where it was going.
-async fn finish(state: &AppState, email: &str, return_to: &str) -> Response {
+/// A new account counts against its network's [`NEW_ACCOUNTS_PER_DAY`].
+///
+/// [`NEW_ACCOUNTS_PER_DAY`]: crate::limits::NEW_ACCOUNTS_PER_DAY
+async fn finish(state: &AppState, headers: &HeaderMap, email: &str, return_to: &str) -> Response {
+    let known = match accounts::find(&state.db, email).await {
+        Ok(known) => known.is_some(),
+        Err(err) => {
+            tracing::error!("account for a sign-in: {err}");
+            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+        }
+    };
+    let who = crate::limits::client(headers);
+    let key = format!("new-account:{who}");
+    // Behind Cloudflare every request says where it came from; one that does
+    // not (a test, a local run) is not counted.
+    let counted = !known && who != "unknown";
+    if counted
+        && !state.limits.allow(
+            &key,
+            crate::limits::NEW_ACCOUNTS_PER_DAY,
+            Duration::from_hours(24),
+        )
+        // Two links for one new address redeemed at once: the other may have
+        // made the account meanwhile, and then this is a sign-in.
+        && !matches!(accounts::find(&state.db, email).await, Ok(Some(_)))
+    {
+        let lang = Lang::of(headers);
+        let body = format!(
+            "<h1>{}</h1><p class=\"muted\">{}</p>",
+            lang.pick("Contas novas demais", "Too many new accounts"),
+            lang.pick(
+                "Esta rede abriu contas novas demais nas últimas 24 horas. Tente de novo mais tarde, ou entre com uma conta que já existe.",
+                "This network has opened too many new accounts in the last 24 hours. Try again later, or sign in with an account that already exists."
+            )
+        );
+        return (StatusCode::TOO_MANY_REQUESTS, page(lang, "Sign in", &body)).into_response();
+    }
     let account = match accounts::find_or_create(&state.db, email).await {
         Ok(account) => account,
         Err(err) => {
             tracing::error!("account for a sign-in: {err}");
+            // No account was made: the network's count goes back.
+            if counted {
+                state.limits.give_back(&key);
+            }
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
@@ -430,7 +461,7 @@ pub async fn google_callback(
     .await;
     match email {
         Ok(email) => {
-            let mut response = finish(&state, &email, &return_to).await;
+            let mut response = finish(&state, &headers, &email, &return_to).await;
             response
                 .headers_mut()
                 .append(header::SET_COOKIE, set_cookie(&state, GOOGLE_STATE, "", 0));
