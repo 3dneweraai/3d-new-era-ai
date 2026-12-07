@@ -30,6 +30,65 @@ impl log::Log for ConsoleLog {
     fn flush(&self) {}
 }
 
+/// A panic as the error report names it: what, then where.
+///
+/// In a browser a panic ends in a wasm `unreachable` trap, and that trap is
+/// all the page's error handler saw (`RuntimeError: unreachable`), with the
+/// panic's own words left in the console. The report now carries them.
+pub fn panic_text(message: &str, location: Option<(&str, u32, u32)>) -> String {
+    let message = message.trim();
+    let message = if message.is_empty() {
+        "panic with no message"
+    } else {
+        message
+    };
+    match location {
+        Some((file, line, column)) => format!("{message} (at {file}:{line}:{column})"),
+        None => message.to_owned(),
+    }
+}
+
+/// Sends every panic to the console, as before, and to the page's Sentry as
+/// an error of type `panic` with [`panic_text`]. It also marks the page, so
+/// the `unreachable` trap right after it is not reported a second time
+/// (`site/sentry-init.js`).
+#[cfg(target_arch = "wasm32")]
+fn report_panics() {
+    std::panic::set_hook(Box::new(|info| {
+        console_error_panic_hook::hook(info);
+        let payload = info.payload();
+        let message = payload
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+            .unwrap_or_default();
+        let location = info.location().map(|l| (l.file(), l.line(), l.column()));
+        report_panic(&panic_text(message, location));
+    }));
+}
+
+#[cfg(target_arch = "wasm32")]
+fn report_panic(text: &str) {
+    use wasm_bindgen::JsCast;
+    let Some(window) = web_sys::window() else {
+        return;
+    };
+    let _ = js_sys::Reflect::set(&window, &"__neweraPanicked".into(), &JsValue::TRUE);
+    let error = js_sys::Error::new(text);
+    error.set_name("panic");
+    let Ok(sentry) = js_sys::Reflect::get(&window, &"Sentry".into()) else {
+        return;
+    };
+    if sentry.is_undefined() || sentry.is_null() {
+        return;
+    }
+    if let Ok(capture) = js_sys::Reflect::get(&sentry, &"captureException".into())
+        && let Some(capture) = capture.dyn_ref::<js_sys::Function>()
+    {
+        let _ = capture.call1(&sentry, &error);
+    }
+}
+
 /// Starts the editor in the canvas with id `canvas_id`, opening `bytes`
 /// (a `.newera` project named `name`) when given.
 #[cfg(target_arch = "wasm32")]
@@ -41,7 +100,7 @@ pub async fn start(
     asked: Option<bool>,
 ) -> Result<(), JsValue> {
     use wasm_bindgen::JsCast;
-    console_error_panic_hook::set_once();
+    report_panics();
     if log::set_logger(&ConsoleLog).is_ok() {
         log::set_max_level(log::LevelFilter::Warn);
     }
@@ -59,4 +118,25 @@ pub async fn start(
 #[wasm_bindgen]
 pub fn render_worker(request: &str, assets: &JsValue) -> Result<Vec<u8>, JsValue> {
     newera_app::render_web::render(request, assets).map_err(|e| JsValue::from_str(&e))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::panic_text;
+
+    /// The panic that stopped the editor at /app/ when an AI called
+    /// `sessions`: reported as "RuntimeError: unreachable", while what
+    /// happened was only in the console.
+    #[test]
+    fn a_panic_is_reported_with_its_own_words_and_place() {
+        assert_eq!(
+            panic_text(
+                "time not implemented on this platform",
+                Some(("library/std/src/sys/time/unsupported.rs", 35, 9))
+            ),
+            "time not implemented on this platform (at library/std/src/sys/time/unsupported.rs:35:9)"
+        );
+        assert_eq!(panic_text("  boom\n", None), "boom");
+        assert_eq!(panic_text("", None), "panic with no message");
+    }
 }

@@ -14,6 +14,8 @@ crate-type = ["cdylib", "rlib"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 console_error_panic_hook = "0.1"
+# A panic goes to the page's Sentry with its message (`report_panics`).
+js-sys = "0.3"
 log = "0.4"
 newera-app.workspace = true
 # The finished products' models and textures are fetched beside the page:

@@ -94,6 +94,23 @@
     };
     document.head.appendChild(script);
   }
+  /**
+   * The wasm trap a Rust panic ends in. The editor reports the panic itself,
+   * with its message, and marks the page (`window.__neweraPanicked`); the
+   * trap after it says only "unreachable" and is not sent again.
+   */
+  function isTrapAfterPanic(event) {
+    if (!window.__neweraPanicked) return false;
+    var values = (event.exception && event.exception.values) || [];
+    return values.some(function (value) {
+      return value.type === 'RuntimeError' && /unreachable/i.test(value.value || '');
+    });
+  }
+  /** What every event goes through before it is sent. */
+  function beforeSend(event) {
+    if (isTrapAfterPanic(event)) return null;
+    return withoutQuery(event);
+  }
   var host = location.hostname;
   if (!window.Sentry || (host !== '3dneweraai.com' && !/\.3dneweraai\.com$/.test(host))) return;
   var path = location.pathname;
@@ -157,7 +174,7 @@
       tracesSampleRate: 1.0,
       replaysSessionSampleRate: carriesALink ? 0 : 0.1,
       replaysOnErrorSampleRate: carriesALink ? 0 : 1.0,
-      beforeSend: withoutQuery,
+      beforeSend: beforeSend,
       beforeSendTransaction: withoutQuery,
       beforeBreadcrumb: function (crumb) {
         if (crumb.data) {

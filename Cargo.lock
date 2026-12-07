@@ -3791,6 +3791,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "web-time",
  "zip",
 ]
 
@@ -3814,6 +3815,7 @@ name = "newera-editor-web"
 version = "3.9.0"
 dependencies = [
  "console_error_panic_hook",
+ "js-sys",
  "log",
  "newera-app",
  "newera-catalog",
@@ -3874,6 +3876,7 @@ dependencies = [
  "tokio-util",
  "tower",
  "uuid",
+ "web-time",
 ]
 
 [[package]]
