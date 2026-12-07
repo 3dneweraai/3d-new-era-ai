@@ -46,6 +46,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// Whether reports go out, read once from the settings file and then kept in
 /// memory so a switch in the menu applies to the very next event.
 static ENABLED: AtomicBool = AtomicBool::new(true);
+
+/// A newer release is out: what goes wrong in this build has been fixed, or
+/// is being fixed, in a later one, so errors and crashes from it are not
+/// sent. Notes are: they are someone telling us something on purpose.
+static OUTDATED: AtomicBool = AtomicBool::new(false);
 static LOADED: std::sync::Once = std::sync::Once::new();
 
 /// A settings directory set by a test, so it never flips the switch of the
@@ -155,6 +160,41 @@ fn off_marker() -> PathBuf {
 /// turned off; a crash captured with it is dropped there, never sent.
 #[cfg(not(target_arch = "wasm32"))]
 const OFF_IN_THE_APP: &str = "telemetry.off";
+
+/// Whether this build is behind the latest release (checked once a run, in
+/// the background, see [`init`]).
+#[must_use]
+pub fn outdated() -> bool {
+    OUTDATED.load(Ordering::Relaxed)
+}
+
+/// Says this build is behind the latest release.
+pub fn set_outdated() {
+    OUTDATED.store(true, Ordering::Relaxed);
+}
+
+/// Whether an event is one this build should not send: an error or crash
+/// from a build a newer release replaced, or the crash reporter failing to
+/// open its socket where the system does not allow one (a sandbox, a
+/// locked-down temporary folder), which is expected there and harmless.
+#[cfg(not(target_arch = "wasm32"))]
+fn unwanted(event: &sentry::protocol::Event<'static>) -> bool {
+    let is_note = event.tags.contains_key("note.kind");
+    if OUTDATED.load(Ordering::Relaxed) && !is_note {
+        return true;
+    }
+    let says = |text: &str| text.contains("CreateServer: Failed to create server");
+    event.message.as_deref().is_some_and(says)
+        || event
+            .logentry
+            .as_ref()
+            .is_some_and(|entry| says(&entry.message))
+        || event
+            .exception
+            .values
+            .iter()
+            .any(|e| e.value.as_deref().is_some_and(says))
+}
 
 /// Whether this process is the crash reporter.
 #[cfg(not(target_arch = "wasm32"))]
@@ -344,7 +384,7 @@ pub fn init(mode: &str) -> Guard {
     options.attach_stacktrace = true;
     let event_secret = secret.clone();
     options.before_send = Some(std::sync::Arc::new(move |mut event| {
-        if !sending() || event.tags.contains_key(OFF_IN_THE_APP) {
+        if !sending() || event.tags.contains_key(OFF_IN_THE_APP) || unwanted(&event) {
             return None;
         }
         scrub(&mut event, event_secret.as_deref());
@@ -381,6 +421,16 @@ pub fn init(mode: &str) -> Guard {
         if enabled() || is_crash_reporter() {
             options = options.add_integration(crash_reporter());
         }
+    }
+    // Whether a newer release is out, asked once in the background: from then
+    // on this build's errors stay here. The crash reporter asks too, before
+    // it settles down to wait for a crash.
+    if !cfg!(test) {
+        std::thread::spawn(|| {
+            if update::newer_release().is_some() {
+                set_outdated();
+            }
+        });
     }
     let client = sentry::init((dsn, options));
     // Only the app's process gets here; a reporter that did is an error.
@@ -914,6 +964,33 @@ fn send(_note: &Note) -> Delivery {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A build a newer release replaced keeps its errors, but still sends
+    /// notes; the crash reporter's socket failing in a sandbox is never sent.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn old_builds_and_sandboxed_sockets_send_nothing() {
+        let error = sentry::protocol::Event {
+            message: Some("panic: something".into()),
+            ..Default::default()
+        };
+        let mut note = error.clone();
+        note.tags.insert("note.kind".into(), "bug".into());
+        let socket = sentry::protocol::Event {
+            message: Some(
+                "CreateServer: Failed to create server with socket name Path(\"C:\\\\Temp\\\\temp-socket-1\")"
+                    .into(),
+            ),
+            ..Default::default()
+        };
+        assert!(unwanted(&socket), "the sandboxed socket is never sent");
+        let was = OUTDATED.swap(false, Ordering::Relaxed);
+        assert!(!unwanted(&error));
+        OUTDATED.store(true, Ordering::Relaxed);
+        assert!(unwanted(&error), "an outdated build keeps its errors");
+        assert!(!unwanted(&note), "a note is still sent");
+        OUTDATED.store(was, Ordering::Relaxed);
+    }
 
     /// Settings and notes go to a directory of the test's own.
     fn isolated() -> PathBuf {
