@@ -131,7 +131,6 @@ pub fn run(document: SharedDocument, options: AppOptions) -> eframe::Result {
                     "A placa de vídeo parou e o editor foi reaberto. O que não estava salvo foi guardado.",
                 ));
             }
-            app.ask_support();
             app.check_for_update(&cc.egui_ctx);
             if let Some(path) = options.open {
                 app.open_path(&path);
@@ -274,7 +273,6 @@ pub async fn start_web(
                     let _ = body.set_attribute("data-editor-backend", &backend);
                 }
                 let mut app = app::NewEraApp::new(cc, document, None);
-                app.ask_support();
                 wasm_bindgen_futures::spawn_local(fetch_bundled(cc.egui_ctx.clone()));
                 // The demo home is what a first visit opens on; someone who
                 // was already drawing here gets their own work back instead —

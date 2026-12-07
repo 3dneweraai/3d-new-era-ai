@@ -333,30 +333,42 @@ impl Assistant {
     }
 }
 
-/// The toolbar button that opens and closes the panel.
-pub(crate) fn button(app: &mut NewEraApp, ui: &mut egui::Ui) {
+/// The assistant's button, at the right end of the tool bar, in the accent
+/// colour: the one thing there that is not a drawing tool, and the way into
+/// the editor's AI. It opens and closes the panel; on a narrow window it is
+/// the wand alone, its name still there for a screen reader and a hover.
+pub(crate) fn call_to_action(app: &mut NewEraApp, ui: &mut egui::Ui, narrow: bool) {
     let t = crate::theme::of(ui.visuals());
     let on = app.assistant.open;
-    let busy = app.assistant.running();
-    let ink = if busy {
-        t.accent_strong
-    } else if on {
-        t.accent
+    let words = crate::i18n::tr("Assistente IA");
+    let ink = if t.dark { t.deep } else { t.raised };
+    let label = if narrow {
+        RichText::new(icon::MAGIC_WAND).size(17.0).color(ink)
     } else {
-        t.ink
+        RichText::new(format!("{} {}", icon::MAGIC_WAND, words)).color(ink)
     };
-    let response = ui
-        .add(
-            egui::Button::new(RichText::new(icon::MAGIC_WAND).size(17.0).color(ink)).fill(if on {
-                t.accent_soft
+    let fill = if app.assistant.running() {
+        t.accent_strong
+    } else {
+        t.accent
+    };
+    let response = ui.add(
+        egui::Button::new(label)
+            .fill(fill)
+            .stroke(if on {
+                Stroke::new(1.5, t.ink)
             } else {
-                t.raised
-            }),
-        )
+                Stroke::NONE
+            })
+            .corner_radius(egui::CornerRadius::same(7)),
+    );
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, on, words));
+    if response
         .on_hover_text(crate::i18n::tr(
             "Assistente de IA: peça em texto e ele desenha",
-        ));
-    if response.clicked() {
+        ))
+        .clicked()
+    {
         app.assistant.open = !app.assistant.open;
     }
 }
@@ -1093,6 +1105,17 @@ fn empty(ui: &mut egui::Ui, a: &mut Assistant, asked: &mut Asked) {
             RichText::new(crate::i18n::tr(
                 "Peça em palavras: o assistente desenha, mobilia e gera imagens no projeto aberto. Cada pedido se desfaz com um Ctrl+Z.",
             ))
+            .color(t.ink_dim),
+        )
+        .wrap(),
+    );
+    ui.add_space(6.0);
+    ui.add(
+        egui::Label::new(
+            RichText::new(crate::i18n::tr(
+                "O 3D New Era AI é grátis e aberto. O assistente com créditos é o que paga o desenvolvimento: cada pedido ajuda o projeto a seguir.",
+            ))
+            .small()
             .color(t.ink_dim),
         )
         .wrap(),

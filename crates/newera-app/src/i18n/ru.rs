@@ -349,6 +349,10 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "MCP desligado" => "MCP выключен",
         "Manter proporções" => "Сохранять пропорции",
         "Marca" => "Марка",
+        "Assistente IA" => "ИИ-ассистент",
+        "O 3D New Era AI é grátis e aberto. O assistente com créditos é o que paga o desenvolvimento: cada pedido ajuda o projeto a seguir." => {
+            "3D New Era AI бесплатен и открыт. Ассистент на кредитах оплачивает разработку: каждый запрос помогает проекту двигаться дальше."
+        }
         "Me paga um café" => "Buy Me a Coffee",
         "Medida" => "Размер",
         "Minha biblioteca" => "Моя библиотека",
