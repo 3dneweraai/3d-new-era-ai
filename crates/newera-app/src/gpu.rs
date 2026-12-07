@@ -280,21 +280,49 @@ fn rescue() {
     if RESCUED.swap(true, Ordering::Relaxed) {
         return;
     }
+    keep_project();
+}
+
+/// Set once the project was copied after the loss, or had nothing unsaved.
+static KEPT: AtomicBool = AtomicBool::new(false);
+
+/// Copies the project where the next window offers it back, unless that was
+/// done already. True once it is kept.
+fn keep_project() -> bool {
+    if KEPT.load(Ordering::Relaxed) {
+        return true;
+    }
     let Some(document) = DOCUMENT.get() else {
-        return;
+        KEPT.store(true, Ordering::Relaxed);
+        return true;
     };
     for _ in 0..50 {
         if let Some(doc) = document.try_read() {
             match crate::autosave::rescue(&doc) {
-                Ok(Some(path)) => tracing::info!("project kept in {}", path.display()),
-                Ok(None) => {}
+                Ok(Some(path)) => {
+                    tracing::info!("project kept in {}", path.display());
+                    KEPT.store(true, Ordering::Relaxed);
+                }
+                Ok(None) => KEPT.store(true, Ordering::Relaxed),
                 Err(err) => tracing::warn!("project not kept after the GPU was lost: {err}"),
             }
-            return;
+            return KEPT.load(Ordering::Relaxed);
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     tracing::warn!("project not kept after the GPU was lost: it stayed locked");
+    false
+}
+
+/// Before the window closes on a lost GPU: the copy of the project once more
+/// when the first try failed, which the frame that lost the device may have
+/// caused by holding the project. A frame that draws nothing holds nothing.
+/// A window that cannot draw cannot ask about unsaved changes either, so it
+/// closes even when this fails; the failure is in the log.
+pub(crate) fn keep_before_closing() {
+    if !keep_project() {
+        tracing::error!("the GPU was lost and the project could not be copied before closing");
+    }
 }
 
 /// Marks a crash report as a lost GPU when it is one, and keeps the project.

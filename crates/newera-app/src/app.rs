@@ -3297,6 +3297,7 @@ impl eframe::App for NewEraApp {
     #[cfg(not(target_arch = "wasm32"))]
     fn output_hook(&mut self, _ctx: &egui::Context, output: &mut egui::FullOutput) {
         if crate::gpu::device_lost() {
+            crate::gpu::keep_before_closing();
             self.allow_close = true;
             crate::gpu::stop_drawing(output);
         }
