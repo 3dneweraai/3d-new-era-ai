@@ -884,7 +884,14 @@ mod tests {
         let gate = Arc::new(Gate::new(1, Duration::from_millis(50)));
         let g = gate.clone();
         let first = tokio::spawn(async move { g.run("a", "render_photo", until_stopped).await });
-        running(&gate, "a").await;
+        // a is busy before it holds the slot: wait for the slot itself.
+        for _ in 0..500 {
+            if gate.slots.available_permits() == 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(gate.slots.available_permits(), 0, "a holds the slot");
         assert_eq!(
             gate.run("b", "render_photo", || 1).await.unwrap(),
             Err(NotRun::Full)
