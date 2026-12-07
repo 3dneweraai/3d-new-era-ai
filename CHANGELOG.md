@@ -30,6 +30,14 @@ All notable changes to this project are documented here. The format follows
   language version wgpu asks for there (`metal3.2`); the error met wgpu's default handler,
   which panics, where a panic cannot unwind. On a Mac the device is now made before the window,
   with the editor's own error handler, and egui's pipeline is tried on it first.
+- The editor in the browser no longer stops when an AI calls `sessions`, or `render_photo`
+  with `max_s`. Both read the system clock, which a browser does not give a program
+  (`wasm32-unknown-unknown` panics with "time not implemented on this platform"). They now
+  read the page's clock. A CI lint checks the browser builds of `newera-core`, `newera-mcp` and
+  `newera-app` for std's clock.
+- A panic in the browser editor reaches the error reports with its own message and place
+  instead of only "RuntimeError: unreachable". The wasm trap that follows it is not reported a
+  second time.
 
 - The assistant's panel reads as a chat and opens with the editor, on the desktop and in the
   browser; closing it lasts until the next launch. Requests are bubbles on the right, replies

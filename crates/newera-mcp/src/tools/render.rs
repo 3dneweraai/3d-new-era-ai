@@ -141,7 +141,7 @@ pub(crate) struct Render3dParams {
 /// cancellation on.
 struct Deadline {
     inner: Option<Arc<dyn newera_core::progress::Watcher>>,
-    until: std::time::Instant,
+    until: web_time::Instant,
     /// What stopped the render first: [`RUNNING`], [`LATE`] or [`STOPPED`].
     stop: std::sync::atomic::AtomicU8,
 }
@@ -155,7 +155,7 @@ const STOPPED: u8 = 2;
 impl Deadline {
     fn new(
         inner: Option<Arc<dyn newera_core::progress::Watcher>>,
-        until: std::time::Instant,
+        until: web_time::Instant,
     ) -> Self {
         Self {
             inner,
@@ -169,7 +169,7 @@ impl Deadline {
         use std::sync::atomic::Ordering;
         let now = if self.inner.as_ref().is_some_and(|w| w.cancelled()) {
             STOPPED
-        } else if std::time::Instant::now() >= self.until {
+        } else if web_time::Instant::now() >= self.until {
             LATE
         } else {
             RUNNING
@@ -647,7 +647,7 @@ impl NewEraMcp {
         // A deadline too far to be counted is none.
         let until = p.max_s.and_then(|seconds| {
             let span = std::time::Duration::try_from_secs_f64(seconds).ok()?;
-            Some((seconds, std::time::Instant::now().checked_add(span)?))
+            Some((seconds, web_time::Instant::now().checked_add(span)?))
         });
         let image = match until {
             None => render(),
@@ -792,10 +792,10 @@ mod tests {
                 true
             }
         }
-        let later = std::time::Instant::now() + std::time::Duration::from_secs(3600);
+        let later = web_time::Instant::now() + std::time::Duration::from_secs(3600);
         let outside = Deadline::new(Some(Arc::new(Cancelled)), later);
         assert_eq!(outside.stopped(), STOPPED);
-        let late = Deadline::new(None, std::time::Instant::now());
+        let late = Deadline::new(None, web_time::Instant::now());
         assert_eq!(late.stopped(), LATE);
         // Decided at the first look that saw it, not later.
         let running = Deadline::new(None, later);

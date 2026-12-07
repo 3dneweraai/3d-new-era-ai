@@ -79,6 +79,9 @@ large_enum_variant = "allow"
 # Clippy 1.99: `assert!(x.is_empty())` is how the tests read; `assert_eq!(x, "")`
 # needs a different empty value per type and says no more on failure.
 assert_is_empty = "allow"
+# std's clock (clippy.toml), which panics in a browser: checked only in the
+# browser build of the crates the editor runs, where their lib.rs turns it on.
+disallowed_methods = "allow"
 
 # Stripped. The released binaries are built with debug line tables on top
 # (release.yml), whose debug files go to Sentry and not into the download.

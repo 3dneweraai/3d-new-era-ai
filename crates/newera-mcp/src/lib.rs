@@ -5,8 +5,12 @@
 //! that the desktop UI is also rendering. Whatever an agent does shows up on
 //! screen immediately and can be undone with Ctrl+Z.
 
+// std's clock panics in a browser: see clippy.toml.
+#![cfg_attr(target_arch = "wasm32", warn(clippy::disallowed_methods))]
+
 pub mod app;
 mod args;
+mod clock;
 mod compact;
 mod edit;
 mod hints;

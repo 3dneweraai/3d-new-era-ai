@@ -7,6 +7,9 @@
 //!
 //! All lengths are in **centimeters**, matching architectural drawings.
 
+// std's clock panics in a browser: see clippy.toml.
+#![cfg_attr(target_arch = "wasm32", warn(clippy::disallowed_methods))]
+
 mod analysis;
 mod annotations;
 pub mod arrange;

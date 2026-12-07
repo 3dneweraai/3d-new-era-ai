@@ -338,7 +338,7 @@ impl NewEraMcp {
     )]
     pub(crate) fn sessions(&self) -> String {
         let mut doc = self.document.write();
-        doc.sessions_mut().expire(newera_core::collab::now_ms());
+        doc.sessions_mut().expire(crate::clock::now_ms());
         let rows: Vec<serde_json::Value> = doc
             .sessions()
             .list()

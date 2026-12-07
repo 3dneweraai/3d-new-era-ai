@@ -295,6 +295,17 @@ impl Agents {
 }
 
 /// Milliseconds since the Unix epoch.
+///
+/// Not for code that runs in a browser: `std::time::SystemTime::now` is not
+/// implemented on `wasm32-unknown-unknown` and panics, which stopped the
+/// editor at /app/ when an AI called `sessions`. This crate also goes into
+/// the viewer, a wasm with no JavaScript glue, so it cannot read the page's
+/// clock either; code that runs in a browser passes the time in from its own
+/// clock (the tools' `clock::now_ms` in `newera-mcp`).
+#[allow(
+    clippy::disallowed_methods,
+    reason = "desktop and server callers only; the browser passes its own time"
+)]
 pub fn now_ms() -> u64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)

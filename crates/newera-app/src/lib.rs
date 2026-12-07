@@ -3,6 +3,9 @@
 //! Layout follows classic home design tools: catalog and home contents on the
 //! left, the 2D floor plan on top and the native 3D view below it.
 
+// std's clock panics in a browser: see clippy.toml.
+#![cfg_attr(target_arch = "wasm32", warn(clippy::disallowed_methods))]
+
 mod ai;
 #[cfg(target_arch = "wasm32")]
 mod ai_web;
