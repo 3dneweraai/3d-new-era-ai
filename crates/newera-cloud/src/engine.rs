@@ -58,9 +58,10 @@ const FILE_HOURS: i32 = 24;
 /// as a job, so a render of minutes answers a job id and `render_status`
 /// gives the result.
 pub trait Remote: Send + Sync + std::fmt::Debug {
-    /// Whether it renders `tool` now. Off (its switch, its caps), the tool
+    /// Whether it renders this call of `tool` now (a draft photo may stay
+    /// here, a good one go there). Off (its switch, its caps), the tool
     /// renders here as before, or is not offered.
-    fn renders(&self, tool: &str) -> bool;
+    fn renders(&self, tool: &str, args: &Value) -> bool;
 
     /// Tools it adds to the service's list (as `tools/list` has them), for
     /// what renders only there, such as a video.
@@ -302,16 +303,17 @@ impl Engine {
         let _ = self.remote.set(remote);
     }
 
-    /// The renderer elsewhere, when it renders `tool` now.
-    fn remote_for(&self, tool: &str) -> Option<&Arc<dyn Remote>> {
-        self.remote.get().filter(|r| r.renders(tool))
+    /// The renderer elsewhere, when it renders this call now.
+    fn remote_for(&self, tool: &str, args: &Value) -> Option<&Arc<dyn Remote>> {
+        self.remote.get().filter(|r| r.renders(tool, args))
     }
 
     /// Whether `tool` is the remote renderer's: always the service's own,
     /// never the open editor tab's.
     #[must_use]
     pub fn remote_only(&self, tool: &str) -> bool {
-        self.remote_for(tool).is_some() && !newera_mcp::tools().iter().any(|t| t.name == tool)
+        self.remote_for(tool, &Value::Null).is_some()
+            && !newera_mcp::tools().iter().any(|t| t.name == tool)
     }
 
     /// The tools the remote renderer adds to the list.
@@ -385,7 +387,7 @@ impl Engine {
             }
             _ => {}
         }
-        if let Some(remote) = self.remote_for(name)
+        if let Some(remote) = self.remote_for(name, &args)
             && args["cancel"] != true
             && args["estimate"] != true
         {
@@ -915,8 +917,13 @@ fn clean_name(raw: &str) -> String {
         .to_owned()
 }
 
-/// Keeps an export for a day and answers its link.
-async fn keep_file(
+/// Keeps a file for a day (an export, a render done elsewhere) and answers
+/// its link.
+///
+/// # Errors
+///
+/// When the database fails.
+pub async fn keep_file(
     db: &PgPool,
     public_url: &str,
     account: &str,
@@ -928,6 +935,8 @@ async fn keep_file(
         "pdf" => "application/pdf",
         "svg" => "image/svg+xml",
         "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "avi" => "video/x-msvideo",
         "glb" => "model/gltf-binary",
         "obj" => "text/plain",
         "csv" => "text/csv",
