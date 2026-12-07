@@ -3198,7 +3198,7 @@ impl eframe::App for NewEraApp {
         }
         // The assistant hears from its session whether or not its panel is
         // open; the panel docks on the right, or floats on a phone.
-        crate::assistant::tick(self);
+        crate::assistant::tick(self, ui.ctx());
         crate::assistant::show(self, ui, narrow);
         // Docked beside the 3D view when there is room for it, floating over
         // the one pane on a phone: the menu's tick opens it either way.

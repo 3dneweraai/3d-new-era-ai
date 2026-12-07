@@ -799,3 +799,79 @@ async fn interest_in_hosted_credits_is_noted_once_per_account() {
     }
     assert_eq!(newera_cloud::interest::count(&state.db).await.unwrap(), 1);
 }
+
+/// The editor signs in to its credits and calls them from the page: the site
+/// may read the token endpoints, the assistant and the routes a service adds,
+/// with a bearer token and no cookie. Another site may not. No database: a
+/// preflight never reaches a handler.
+#[tokio::test]
+async fn the_site_may_call_the_bearer_routes_from_the_page() {
+    use axum::routing::get;
+    let db = sqlx::postgres::PgPoolOptions::new()
+        .connect_lazy("postgres://nobody@127.0.0.1:1/none")
+        .expect("a lazy pool");
+    let config = Config {
+        public_url: "http://127.0.0.1".into(),
+        database_url: String::new(),
+        site_origins: vec![SITE.to_owned()],
+        mail: Mail::Log,
+        google: None,
+        editor_url: format!("{SITE}/app/"),
+        port: 0,
+        ai: newera_cloud::config::Ai::default(),
+    };
+    let state = AppState::new(config, db);
+    // What the production service mounts: the assistant on credits and the
+    // credits themselves.
+    let extra = axum::Router::new()
+        .route("/ai/v1/messages", axum::routing::post(|| async { "{}" }))
+        .route("/credits/v1", get(|| async { "{}" }));
+    let app = newera_cloud::router_with(&state, extra);
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let http = client();
+    let preflight = |path: &str, origin: &str, headers: &str| {
+        http.request(reqwest::Method::OPTIONS, format!("{base}{path}"))
+            .header("origin", origin)
+            .header("access-control-request-method", "POST")
+            .header("access-control-request-headers", headers)
+            .send()
+    };
+    for (path, headers) in [
+        ("/oauth/register", "content-type"),
+        ("/oauth/token", "content-type"),
+        ("/oauth/revoke", "content-type"),
+        (
+            "/ai/v1/messages",
+            "authorization,content-type,anthropic-version,anthropic-beta",
+        ),
+        ("/credits/v1", "authorization"),
+    ] {
+        let allowed = preflight(path, SITE, headers).await.unwrap();
+        assert!(
+            allowed.status().is_success(),
+            "{path}: {}",
+            allowed.status()
+        );
+        assert_eq!(
+            allowed.headers()["access-control-allow-origin"],
+            SITE,
+            "{path}"
+        );
+        assert!(
+            allowed
+                .headers()
+                .get("access-control-allow-credentials")
+                .is_none(),
+            "{path}: a bearer route never takes the cookie"
+        );
+        let other = preflight(path, "https://evil.example", headers)
+            .await
+            .unwrap();
+        assert!(
+            other.headers().get("access-control-allow-origin").is_none(),
+            "{path}: only the site"
+        );
+    }
+}

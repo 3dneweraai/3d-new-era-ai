@@ -1494,6 +1494,74 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         }
         "Anotado. Avisamos quando existir." => "Записано. Сообщим, когда появится.",
         "Me avise" => "Сообщите мне",
+        "Assistente de IA" => "ИИ-ассистент",
+        "Créditos concedidos" => "Начисленные кредиты",
+        "Compra de créditos" => "Покупка кредитов",
+        "Créditos vencidos" => "Сгоревшие кредиты",
+        "Foto renderizada" => "Отрендеренное фото",
+        "Vídeo renderizado" => "Отрендеренное видео",
+        "Ajuste" => "Корректировка",
+        "Foto" => "Фото",
+        "Vídeo, por segundo" => "Видео, за секунду",
+        "rascunho" => "черновик",
+        "boa" => "хорошее",
+        "máxima" => "максимальное",
+        "Não foi possível guardar a sessão: {}" => "Не удалось сохранить сеанс: {}",
+        "O tempo para entrar acabou. Tente de novo." => {
+            "Время на вход истекло. Попробуйте ещё раз."
+        }
+        "Não foi possível ler os créditos: {}" => "Не удалось прочитать кредиты: {}",
+        "A sessão terminou. Entre de novo com a sua conta." => {
+            "Сеанс завершён. Войдите в аккаунт снова."
+        }
+        "Esta página não consegue receber a entrada." => "Эта страница не может принять вход.",
+        "Não foi possível entrar: {}" => "Не удалось войти: {}",
+        "A entrada foi recusada no navegador." => "Вход отклонён в браузере.",
+        "Pronto. Pode fechar esta aba e voltar ao 3D New Era AI." => {
+            "Готово. Можно закрыть эту вкладку и вернуться в 3D New Era AI."
+        }
+        "Não foi possível entrar. Volte ao 3D New Era AI e tente de novo." => {
+            "Не удалось войти. Вернитесь в 3D New Era AI и попробуйте ещё раз."
+        }
+        "Sem créditos para este pedido. Veja o saldo em Créditos, ou use a sua própria chave." => {
+            "Недостаточно кредитов для этого запроса. Посмотрите баланс в разделе «Кредиты» или используйте собственный ключ."
+        }
+        "O assistente hospedado está desligado agora. Use a sua própria chave enquanto isso." => {
+            "Размещённый ассистент сейчас выключен. Пока используйте собственный ключ."
+        }
+        "O assistente hospedado chegou ao limite de hoje. Tente amanhã, ou use a sua própria chave." => {
+            "Размещённый ассистент исчерпал лимит на сегодня. Попробуйте завтра или используйте собственный ключ."
+        }
+        "A sessão foi renovada no meio do pedido. Envie de novo para continuar." => {
+            "Сеанс обновлён посреди запроса. Отправьте его снова, чтобы продолжить."
+        }
+        "Saldo: {} créditos" => "Баланс: {} кредитов",
+        "Saldo: …" => "Баланс: …",
+        "Créditos" => "Кредиты",
+        "Saldo, extrato e preços" => "Баланс, выписка и цены",
+        "créditos da sua conta" => "кредиты вашего аккаунта",
+        "Sair da conta" => "Выйти из аккаунта",
+        "Esperando a entrada no navegador…" => "Ожидание входа в браузере…",
+        "Abrir a página de entrada" => "Открыть страницу входа",
+        "O assistente sem conta em provedor: entre com a sua conta do 3D New Era e use os créditos dela. Durante o teste os créditos são concedidos; ainda não há compra." => {
+            "Ассистент без аккаунта у провайдера: войдите в свой аккаунт 3D New Era и используйте его кредиты. Во время теста кредиты начисляются; покупки пока нет."
+        }
+        "Usar créditos do 3D New Era — entrar" => "Использовать кредиты 3D New Era — войти",
+        "{} créditos" => "{} кредитов",
+        "Do plano: {} · De pacotes: {}" => "Из плана: {} · Из пакетов: {}",
+        "Durante o teste os créditos são concedidos pelo 3D New Era; ainda não há compra." => {
+            "Во время теста кредиты начисляет 3D New Era; покупки пока нет."
+        }
+        "Extrato" => "Выписка",
+        "Nada no extrato ainda." => "В выписке пока ничего нет.",
+        "Preço de cada render" => "Цена каждого рендера",
+        "até {} MP" => "до {} МП",
+        "Tabela de preços de {}" => "Таблица цен от {}",
+        "Atualizar" => "Обновить",
+        "Entre com a sua conta do 3D New Era para usar os créditos." => {
+            "Войдите в свой аккаунт 3D New Era, чтобы использовать кредиты."
+        }
+        "Não foi possível renovar a sessão: {}" => "Не удалось обновить сеанс: {}",
         "Escolha um modelo antes." => "Сначала выберите модель.",
         "Falta a chave de API." => "Не хватает ключа API.",
         "o provedor não respondeu a esta página (rede, ou ele não aceita chamadas do navegador)" => {

@@ -30,12 +30,39 @@ All notable changes to this project are documented here. The format follows
   (a video, say), and renders a call from the project as it is. Those calls run as jobs too, with
   the remote's own time limit, and its tools always run on the service, never in an open editor
   tab.
+- The assistant can run on the project's own credits. In its panel, "Usar créditos do 3D New
+  Era — entrar" signs in to the 3D New Era account with OAuth 2.1 and PKCE (S256), and the
+  assistant then calls the hosted service with the account's token instead of a provider key.
+  - On the desktop the editor registers once as a public client, opens the system browser and
+    takes the code on `127.0.0.1` at a free port. In the browser the consent page opens in a
+    new tab and comes back to the editor's page, which hands the code to the tab that asked.
+  - The refresh token and the client id are kept like the providers' keys: in the system
+    keychain, a file only its owner reads when there is none, or the page's storage in the
+    browser. The access token is renewed before it ends, and once more after a 401. "Sair da
+    conta" forgets the session and revokes it on the service.
+  - There is no key and no model to choose: Haiku answers, and "Pensar mais" picks Opus. The
+    request is the same one the app always sends. The per-request spending cap does not apply,
+    because the service reserves the credits before each call.
+  - Running out of credits (402), a session that is gone (401), and the hosted assistant
+    switched off or at its daily limit (503) each get a message that says what to do.
+  - The telemetry counts these sessions as `hosted` with the provider `newera-hosted`. It still
+    carries numbers only.
+- A Credits panel, opened from the assistant, shows the balance, the statement (newest first,
+  with names for AI requests, grants, purchases, expired credit and renders) and the price of
+  each render. Nothing is sold: during the test, credits are granted. The assistant's header
+  shows the balance while it runs on credits.
 
 ### Changed
 
 - The assistant with your own key starts from a basic prompt (`PROMPT_VERSION`
   `2026-12-07.basic`): read the project first, do the whole request, check the layout after
   placing furniture, and sum up at the end.
+
+- On the hosted service, the site's own origins may call the token endpoints and the routes
+  added through `router_with` (the production service's assistant on credits and its credits)
+  from the browser (CORS). These calls use a bearer token and never the cookie, so the answers
+  do not allow credentials. This is what the editor in the browser needs to sign in and use the
+  credits.
 
 - `newera-cloud` can also be used as a library by a service that adds routes of its own.
   - `router_with` mounts extra routes beside the service's own, and `connect` opens the

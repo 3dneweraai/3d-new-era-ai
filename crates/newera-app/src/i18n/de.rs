@@ -1489,6 +1489,80 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         }
         "Anotado. Avisamos quando existir." => "Notiert. Wir melden uns, wenn es das gibt.",
         "Me avise" => "Benachrichtigen",
+        "Assistente de IA" => "KI-Assistent",
+        "Créditos concedidos" => "Gutgeschriebenes Guthaben",
+        "Compra de créditos" => "Guthabenkauf",
+        "Créditos vencidos" => "Verfallenes Guthaben",
+        "Foto renderizada" => "Gerendertes Foto",
+        "Vídeo renderizado" => "Gerendertes Video",
+        "Ajuste" => "Korrektur",
+        "Foto" => "Foto",
+        "Vídeo, por segundo" => "Video, pro Sekunde",
+        "rascunho" => "Entwurf",
+        "boa" => "gut",
+        "máxima" => "maximal",
+        "Não foi possível guardar a sessão: {}" => {
+            "Die Sitzung konnte nicht gespeichert werden: {}"
+        }
+        "O tempo para entrar acabou. Tente de novo." => {
+            "Die Zeit für die Anmeldung ist abgelaufen. Versuchen Sie es erneut."
+        }
+        "Não foi possível ler os créditos: {}" => "Das Guthaben konnte nicht gelesen werden: {}",
+        "A sessão terminou. Entre de novo com a sua conta." => {
+            "Ihre Sitzung ist beendet. Melden Sie sich erneut mit Ihrem Konto an."
+        }
+        "Esta página não consegue receber a entrada." => {
+            "Diese Seite kann die Anmeldung nicht empfangen."
+        }
+        "Não foi possível entrar: {}" => "Anmeldung nicht möglich: {}",
+        "A entrada foi recusada no navegador." => "Die Anmeldung wurde im Browser abgelehnt.",
+        "Pronto. Pode fechar esta aba e voltar ao 3D New Era AI." => {
+            "Fertig. Sie können diesen Tab schließen und zu 3D New Era AI zurückkehren."
+        }
+        "Não foi possível entrar. Volte ao 3D New Era AI e tente de novo." => {
+            "Anmeldung nicht möglich. Kehren Sie zu 3D New Era AI zurück und versuchen Sie es erneut."
+        }
+        "Sem créditos para este pedido. Veja o saldo em Créditos, ou use a sua própria chave." => {
+            "Nicht genug Guthaben für diese Anfrage. Sehen Sie den Stand unter Guthaben ein oder verwenden Sie Ihren eigenen Schlüssel."
+        }
+        "O assistente hospedado está desligado agora. Use a sua própria chave enquanto isso." => {
+            "Der gehostete Assistent ist gerade ausgeschaltet. Verwenden Sie in der Zwischenzeit Ihren eigenen Schlüssel."
+        }
+        "O assistente hospedado chegou ao limite de hoje. Tente amanhã, ou use a sua própria chave." => {
+            "Der gehostete Assistent hat sein Tageslimit erreicht. Versuchen Sie es morgen oder verwenden Sie Ihren eigenen Schlüssel."
+        }
+        "A sessão foi renovada no meio do pedido. Envie de novo para continuar." => {
+            "Die Sitzung wurde mitten in der Anfrage erneuert. Senden Sie sie erneut, um fortzufahren."
+        }
+        "Saldo: {} créditos" => "Guthaben: {} Credits",
+        "Saldo: …" => "Guthaben: …",
+        "Créditos" => "Guthaben",
+        "Saldo, extrato e preços" => "Guthaben, Auszug und Preise",
+        "créditos da sua conta" => "Guthaben Ihres Kontos",
+        "Sair da conta" => "Abmelden",
+        "Esperando a entrada no navegador…" => "Warten auf die Anmeldung im Browser …",
+        "Abrir a página de entrada" => "Anmeldeseite öffnen",
+        "O assistente sem conta em provedor: entre com a sua conta do 3D New Era e use os créditos dela. Durante o teste os créditos são concedidos; ainda não há compra." => {
+            "Der Assistent ohne Konto bei einem Anbieter: Melden Sie sich mit Ihrem 3D-New-Era-Konto an und nutzen Sie dessen Guthaben. Während des Tests wird Guthaben gutgeschrieben; noch wird nichts verkauft."
+        }
+        "Usar créditos do 3D New Era — entrar" => "3D-New-Era-Guthaben verwenden — anmelden",
+        "{} créditos" => "{} Credits",
+        "Do plano: {} · De pacotes: {}" => "Aus dem Tarif: {} · Aus Paketen: {}",
+        "Durante o teste os créditos são concedidos pelo 3D New Era; ainda não há compra." => {
+            "Während des Tests schreibt 3D New Era das Guthaben gut; noch wird nichts verkauft."
+        }
+        "Extrato" => "Auszug",
+        "Nada no extrato ainda." => "Noch nichts im Auszug.",
+        "Preço de cada render" => "Preis pro Rendering",
+        "até {} MP" => "bis {} MP",
+        "Tabela de preços de {}" => "Preisliste vom {}",
+        "Atualizar" => "Aktualisieren",
+        "Entre com a sua conta do 3D New Era para usar os créditos." => {
+            "Melden Sie sich mit Ihrem 3D-New-Era-Konto an, um das Guthaben zu nutzen."
+        }
+        "Não foi possível renovar a sessão: {}" => {
+            "Die Sitzung konnte nicht erneuert werden: {}"
+        }
         "Escolha um modelo antes." => "Wählen Sie zuerst ein Modell.",
         "Falta a chave de API." => "Der API-Schlüssel fehlt.",
         "o provedor não respondeu a esta página (rede, ou ele não aceita chamadas do navegador)" => {
