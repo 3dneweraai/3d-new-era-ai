@@ -6,16 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Added
-
-- `newera-cloud` as a library: a `Remote` can also answer a tool at once, with no project and no
-  job (`answers` and `answer`), for a read of the account such as what is left of it.
-
 ### Changed
+
+- A build a newer release has replaced no longer sends its errors and crashes to the
+  developers. It asks GitHub for the latest release once a run, in the background, and from
+  then on keeps what goes wrong to itself; notes sent on purpose still go. What breaks in an
+  old build is fixed, or being fixed, in the newer one, and its reports only buried new ones.
+- The crash reporter failing to open its socket where the system does not allow one (a
+  sandbox, a locked-down temporary folder) is no longer reported: it is expected there.
 
 - The repository moved to the `3dneweraai` organization: [github.com/3dneweraai/3d-new-era-ai](https://github.com/3dneweraai/3d-new-era-ai).
   The old address redirects. Install scripts, release links, the update check, the MCP and
   plugin manifests, the site and the docs point at the new one.
+
+### Added
+
+- `newera-cloud` as a library: a `Remote` can also answer a tool at once, with no project and no
+  job (`answers` and `answer`), for a read of the account such as what is left of it.
 
 ### Fixed
 
