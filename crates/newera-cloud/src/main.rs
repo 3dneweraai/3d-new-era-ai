@@ -65,6 +65,7 @@ async fn main() -> anyhow::Result<()> {
 
     // The hosted assistant's books, checked against Anthropic's once a day
     // (I7): only with the hosted assistant on and an admin key to read with.
+    #[cfg(feature = "hosted-ai")]
     if state.config.ai.on() && state.config.ai.admin_key.is_some() {
         let app = state.clone();
         tokio::spawn(async move {

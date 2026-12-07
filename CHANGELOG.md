@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `newera-cloud` can also be used as a library by a service that adds routes of its own.
+  - `router_with` mounts extra routes beside the service's own, and `connect` opens the
+    database without migrating.
+  - `MIGRATOR` exposes the service's migrations, so one migrator can run them together with
+    the other service's.
+  - `database` now leaves alone migrations applied by such a service that it does not know.
+  - The assistant on prepaid credits (`/ai/v1/*`, its ledger and the daily reconciliation) is
+    the `hosted-ai` feature, on by default. The public service works as before.
+
 - On the hosted service, `render_photo` renders small, quick drafts: quality draft, at most
   800 × 600 with the shape kept, and 45 s. The server gives renders one core shared by every
   account, and the client stops waiting after a minute. The answer says what was lowered and
