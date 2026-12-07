@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `newera-cloud` as a library: a `Remote` can also answer a tool at once, with no project and no
+  job (`answers` and `answer`), for a read of the account such as what is left of it.
+
 ## [3.9.0] - 2026-12-07
 
 The hosted service no longer locks an account after a render the client gave up on, and it

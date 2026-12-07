@@ -77,6 +77,23 @@ pub trait Remote: Send + Sync + std::fmt::Debug {
         &self,
         call: RemoteCall,
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = anyhow::Result<Value>> + Send>>;
+
+    /// Whether it answers `tool` at once, with no project and no job: a
+    /// read of the account (what is left of it, say). None by default.
+    fn answers(&self, _tool: &str) -> bool {
+        false
+    }
+
+    /// Answers such a tool for `account`, as the tool would.
+    fn answer(
+        &self,
+        _db: PgPool,
+        _account: String,
+        _tool: String,
+        _args: Value,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = anyhow::Result<Value>> + Send>> {
+        Box::pin(async { Ok(refused("not answered here")) })
+    }
 }
 
 /// One render handed to a [`Remote`].
@@ -312,7 +329,8 @@ impl Engine {
     /// never the open editor tab's.
     #[must_use]
     pub fn remote_only(&self, tool: &str) -> bool {
-        self.remote_for(tool, &Value::Null).is_some()
+        let remote = self.remote.get();
+        (self.remote_for(tool, &Value::Null).is_some() || remote.is_some_and(|r| r.answers(tool)))
             && !newera_mcp::tools().iter().any(|t| t.name == tool)
     }
 
@@ -386,6 +404,11 @@ impl Engine {
                 }));
             }
             _ => {}
+        }
+        if let Some(remote) = self.remote.get().filter(|r| r.answers(name)) {
+            return remote
+                .answer(db.clone(), account.to_owned(), name.to_owned(), args)
+                .await;
         }
         if let Some(remote) = self.remote_for(name, &args)
             && args["cancel"] != true
