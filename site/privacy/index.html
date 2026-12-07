@@ -81,9 +81,11 @@
   próprio Google.</p>
   <p>O site, o editor e o visualizador enviam ao Sentry os erros da página, quanto tempo ela levou
   para carregar e, em uma visita a cada dez e em toda visita com erro, uma <em>gravação da
-  sessão</em>: a reconstrução do que aconteceu na página (cliques, rolagem, mudanças na tela),
-  não um vídeo. Todo campo de formulário é mascarado, e no editor e no visualizador todo texto e
-  toda imagem também, então nomes de cômodos e anotações da planta não saem do navegador. Tudo
+  sessão</em>: a reconstrução do que aconteceu na página (cliques, rolagem, mudanças na tela).
+  Todo campo de formulário é mascarado. No editor e no visualizador, a gravação também registra a
+  área de desenho algumas vezes por segundo, então mostra o programa como você o viu, inclusive a
+  planta aberta nele (nomes de cômodos, anotações, o que você digita no programa). O endereço do
+  MCP, que dá acesso ao projeto, não é gravado enquanto aparece na tela. Tudo
   passa por um endereço nosso (<code>3dneweraai.com/ping/sentry</code>), e o Sentry não recebe
   seu endereço IP. Não usa cookies; a gravação guarda um identificador no armazenamento da aba,
   que some quando ela fecha.</p>
@@ -189,9 +191,11 @@
   counts visits with Google Analytics, which sets Google's cookies.</p>
   <p>The site, the editor and the viewer send Sentry the page's errors, how long it took to
   load and, for one visit in ten and every visit with an error, a <em>session replay</em>: a
-  reconstruction of what happened on the page (clicks, scrolling, changes on screen), not a
-  video. Every form field is masked, and in the editor and the viewer every text and image too,
-  so a plan's room names and notes never leave the browser. It all goes through an address of
+  reconstruction of what happened on the page (clicks, scrolling, changes on screen). Every form
+  field is masked. In the editor and the viewer the replay also records the drawing area a few
+  times a second, so it shows the program as you saw it, including the plan open in it (room
+  names, notes, what you type into the program). The MCP address, which gives access to the
+  project, is not recorded while it is on screen. It all goes through an address of
   ours (<code>3dneweraai.com/ping/sentry</code>), and Sentry never gets your IP address. No
   cookies; the replay keeps an id in the tab's storage, gone when the tab closes.</p>
   <p>In the editor and the viewer, the <em>Report a problem</em> button sends Sentry what you

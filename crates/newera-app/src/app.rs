@@ -3091,6 +3091,7 @@ impl NewEraApp {
 
 impl eframe::App for NewEraApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
+        let _secrets = crate::ai::FrameSecrets;
         let ctx = ui.ctx().clone();
         // A browser canvas starts at 300×150 until the page lays it out; panel
         // sizes chosen then would stick, so wait for the real size.

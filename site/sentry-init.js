@@ -8,11 +8,13 @@
 // address never reaches Sentry. The SDK itself is served from here too
 // (scripts/site-build.sh fetches it at a pinned version and checks its hash).
 //
-// Replays record what happened on the page, not a video: every field is
-// masked, and in the editor and the viewer every text too, so a plan's room
-// names and notes never leave the browser. One visit in ten is recorded, and
-// every visit that hits an error. Copies of the site served from elsewhere — a
-// local build, the end-to-end checks — report nothing.
+// Replays record what happened on the page: every form field is masked. The
+// editor draws on a canvas, which a replay of the page alone shows empty, so
+// there the canvas is recorded too, a few frames a second; the viewer's 3D
+// view is an image it keeps as a data URL, which the replay holds. In both,
+// texts are not masked: the replay shows the program as the person saw it. One visit in ten is recorded, and every visit that hits an error.
+// Copies of the site served from elsewhere — a local build, the end-to-end
+// checks — report nothing.
 //
 // The editor and the viewer also show a small "report a problem" button: what
 // the person writes goes to Sentry's user feedback, with the replay of what
@@ -28,6 +30,70 @@
     if (typeof event.transaction === 'string') event.transaction = event.transaction.split('?')[0];
     return event;
   }
+  /**
+   * Copies the editor's canvas into the replay. A WebGPU canvas holds its
+   * picture only until the task that drew it ends, so the integration's own
+   * timer would copy blank frames: a frame is copied right after the program
+   * paints it, in the same animation frame, at most four times a second and
+   * only while a replay records. Animation frames that paint nothing are
+   * skipped, and so are frames that show a credential (the editor sets
+   * `data-replay-private` on <body> while the MCP address is on screen).
+   */
+  function copyFrames(integration) {
+    var FRAME_MS = 250;
+    var last = 0;
+    var painted = false;
+    var canvas = null;
+    function paints(proto, names) {
+      if (!proto) return;
+      names.forEach(function (name) {
+        var original = proto[name];
+        if (typeof original !== 'function') return;
+        proto[name] = function () {
+          painted = true;
+          return original.apply(this, arguments);
+        };
+      });
+    }
+    paints(window.GPUQueue && window.GPUQueue.prototype, ['submit']);
+    paints(window.WebGL2RenderingContext && window.WebGL2RenderingContext.prototype, ['drawElements', 'drawArrays']);
+    paints(window.WebGLRenderingContext && window.WebGLRenderingContext.prototype, ['drawElements', 'drawArrays']);
+    var frame = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = function (draw) {
+      return frame(function (time) {
+        painted = false;
+        draw(time);
+        if (!painted) return;
+        var now = performance.now();
+        if (now - last < FRAME_MS) return;
+        if (document.body && document.body.hasAttribute('data-replay-private')) return;
+        var replay = window.Sentry.getReplay && window.Sentry.getReplay();
+        if (!replay || !replay.getReplayId()) return;
+        canvas = canvas && canvas.isConnected ? canvas : document.querySelector('canvas');
+        if (!canvas) return;
+        last = now;
+        integration.snapshot(canvas, { skipRequestAnimationFrame: true });
+      });
+    };
+  }
+  /**
+   * The canvas piece, from this site at the SDK's version (scripts/site-build.sh
+   * checks its hash). Replay reads it once, while Sentry starts, so it is
+   * loaded first; without it the page's replay still runs.
+   */
+  function withCanvas(start) {
+    var version = window.Sentry.SDK_VERSION;
+    if (!version) return start(null);
+    var script = document.createElement('script');
+    script.src = '/' + version + '/replay-canvas.min.js';
+    script.onload = function () {
+      start(window.Sentry.replayCanvasIntegration ? window.Sentry.replayCanvasIntegration({ enableManualSnapshot: true, quality: 'medium' }) : null);
+    };
+    script.onerror = function () {
+      start(null);
+    };
+    document.head.appendChild(script);
+  }
   var host = location.hostname;
   if (!window.Sentry || (host !== '3dneweraai.com' && !/\.3dneweraai\.com$/.test(host))) return;
   var path = location.pathname;
@@ -38,72 +104,78 @@
   // opened with one is never replayed.
   var carriesALink = location.search.length > 1;
   var pt = /^pt\b/i.test(navigator.language || '');
-  window.Sentry.init({
-    // A placeholder: /ping/sentry takes it out and signs with the real one.
-    dsn: 'https://tunnel@3dneweraai.com/0',
-    tunnel: '/ping/sentry',
-    // The pieces the SDK loads later (the feedback form) come from this site
-    // too, never from Sentry's CDN.
-    cdnBaseUrl: location.origin,
-    release: 'newera-web@__RELEASE__',
-    environment: 'production',
-    sendDefaultPii: false,
-    dataCollection: { urlQueryParams: false },
-    integrations: [
-      window.Sentry.browserTracingIntegration(),
-      window.Sentry.replayIntegration({
-        maskAllText: privateText,
-        maskAllInputs: true,
-        blockAllMedia: privateText,
-      }),
-    ].concat(
-      privateText
-        ? [
-            window.Sentry.feedbackIntegration({
-              colorScheme: 'system',
-              showBranding: false,
-              showName: false,
-              showEmail: true,
-              isEmailRequired: false,
-              enableScreenshot: true,
-              triggerLabel: pt ? 'Relatar problema' : 'Report a problem',
-              formTitle: pt ? 'Relatar um problema' : 'Report a problem',
-              messageLabel: pt ? 'O que aconteceu?' : 'What happened?',
-              messagePlaceholder: pt
-                ? 'O que você fez, o que esperava e o que viu.'
-                : 'What you did, what you expected and what you saw.',
-              emailLabel: pt ? 'E-mail (opcional, para respondermos)' : 'Email (optional, so we can reply)',
-              submitButtonLabel: pt ? 'Enviar' : 'Send',
-              cancelButtonLabel: pt ? 'Cancelar' : 'Cancel',
-              addScreenshotButtonLabel: pt ? 'Anexar captura da tela' : 'Attach a screenshot',
-              removeScreenshotButtonLabel: pt ? 'Remover captura' : 'Remove screenshot',
-              successMessageText: pt ? 'Obrigado! Recebemos o relato.' : 'Thank you! We got your report.',
-            }),
-          ]
-        : []
-    ),
-    tracesSampleRate: 1.0,
-    replaysSessionSampleRate: carriesALink ? 0 : 0.1,
-    replaysOnErrorSampleRate: carriesALink ? 0 : 1.0,
-    beforeSend: withoutQuery,
-    beforeSendTransaction: withoutQuery,
-    beforeBreadcrumb: function (crumb) {
-      if (crumb.data) {
-        ['url', 'from', 'to'].forEach(function (key) {
-          if (typeof crumb.data[key] === 'string') crumb.data[key] = crumb.data[key].split('?')[0];
-        });
-      }
-      return crumb;
-    },
-    initialScope: { tags: { surface: surface } },
-  });
-  // Feedback is sent without passing through beforeSend: cut its URLs here.
-  var client = window.Sentry.getClient && window.Sentry.getClient();
-  if (client && client.on) {
-    client.on('beforeSendFeedback', function (event) {
-      var feedback = event.contexts && event.contexts.feedback;
-      if (feedback && typeof feedback.url === 'string') feedback.url = feedback.url.split('?')[0];
-      withoutQuery(event);
+  if (privateText) withCanvas(start);
+  else start(null);
+  function start(canvasIntegration) {
+    window.Sentry.init({
+      // A placeholder: /ping/sentry takes it out and signs with the real one.
+      dsn: 'https://tunnel@3dneweraai.com/0',
+      tunnel: '/ping/sentry',
+      // The pieces the SDK loads later (the feedback form) come from this site
+      // too, never from Sentry's CDN.
+      cdnBaseUrl: location.origin,
+      release: 'newera-web@__RELEASE__',
+      environment: 'production',
+      sendDefaultPii: false,
+      dataCollection: { urlQueryParams: false },
+      integrations: [
+        window.Sentry.browserTracingIntegration(),
+        window.Sentry.replayIntegration({
+          maskAllText: false,
+          maskAllInputs: true,
+          blockAllMedia: false,
+        }),
+      ].concat(
+        canvasIntegration ? [canvasIntegration] : [],
+        privateText
+          ? [
+              window.Sentry.feedbackIntegration({
+                colorScheme: 'system',
+                showBranding: false,
+                showName: false,
+                showEmail: true,
+                isEmailRequired: false,
+                enableScreenshot: true,
+                triggerLabel: pt ? 'Relatar problema' : 'Report a problem',
+                formTitle: pt ? 'Relatar um problema' : 'Report a problem',
+                messageLabel: pt ? 'O que aconteceu?' : 'What happened?',
+                messagePlaceholder: pt
+                  ? 'O que você fez, o que esperava e o que viu.'
+                  : 'What you did, what you expected and what you saw.',
+                emailLabel: pt ? 'E-mail (opcional, para respondermos)' : 'Email (optional, so we can reply)',
+                submitButtonLabel: pt ? 'Enviar' : 'Send',
+                cancelButtonLabel: pt ? 'Cancelar' : 'Cancel',
+                addScreenshotButtonLabel: pt ? 'Anexar captura da tela' : 'Attach a screenshot',
+                removeScreenshotButtonLabel: pt ? 'Remover captura' : 'Remove screenshot',
+                successMessageText: pt ? 'Obrigado! Recebemos o relato.' : 'Thank you! We got your report.',
+              }),
+            ]
+          : []
+      ),
+      tracesSampleRate: 1.0,
+      replaysSessionSampleRate: carriesALink ? 0 : 0.1,
+      replaysOnErrorSampleRate: carriesALink ? 0 : 1.0,
+      beforeSend: withoutQuery,
+      beforeSendTransaction: withoutQuery,
+      beforeBreadcrumb: function (crumb) {
+        if (crumb.data) {
+          ['url', 'from', 'to'].forEach(function (key) {
+            if (typeof crumb.data[key] === 'string') crumb.data[key] = crumb.data[key].split('?')[0];
+          });
+        }
+        return crumb;
+      },
+      initialScope: { tags: { surface: surface } },
     });
+    if (canvasIntegration) copyFrames(canvasIntegration);
+    // Feedback is sent without passing through beforeSend: cut its URLs here.
+    var client = window.Sentry.getClient && window.Sentry.getClient();
+    if (client && client.on) {
+      client.on('beforeSendFeedback', function (event) {
+        var feedback = event.contexts && event.contexts.feedback;
+        if (feedback && typeof feedback.url === 'string') feedback.url = feedback.url.split('?')[0];
+        withoutQuery(event);
+      });
+    }
   }
 })();
