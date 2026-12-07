@@ -239,7 +239,8 @@ way it looks, or wall=<id> puts its back on a wall; layout lists pieces turned t
 backwards. Spots, panels and pendants are kept on the ceiling for you: a pendant takes elev (shade \
 height) or h (drop). render_plan shows the plan to you, show_plan to the person. A project can hold \
 several plan versions; tools act on the active one. Finishes are short strings: `#rrggbb` paint, a \
-pattern like `tiles #ffffff 60x60 r45` (tint, tile cm, rotation) or `img:path 90x90`; `none` clears.",
+pattern like `tiles #ffffff 60x60 r45` (tint, tile cm, rotation; at r0 wood grain runs level on \
+walls and piece sides) or `img:path 90x90`; `none` clears.",
         map.join("; ")
     );
     if transport.offers("feedback") {

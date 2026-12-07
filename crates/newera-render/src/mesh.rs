@@ -1226,7 +1226,7 @@ impl Mesh {
             }
         }
         // Material overrides and texture layers, resolved once per material:
-        // `(color, layer, alpha, planar tile size)`. An override texture on a
+        // `(color, layer, alpha, planar texture)`. An override texture on a
         // material without texture coordinates is laid flat at its real size.
         let looks: Vec<Look> = local
             .materials
@@ -1250,7 +1250,7 @@ impl Mesh {
                 };
                 let planar = over_texture
                     .filter(|_| !has_uv.get(i).copied().unwrap_or(false))
-                    .map(newera_core::Material::tile_size);
+                    .cloned();
                 #[allow(clippy::cast_possible_truncation)]
                 let repeat = over
                     .and_then(|o| o.repeat)
@@ -1259,7 +1259,11 @@ impl Mesh {
                 (color, layer, m.alpha, planar, repeat)
             })
             .collect();
-        let planar_uv = |position: &[f32; 3], normal: &[f32; 3], [w, h]: [f64; 2]| {
+        // Planar mapping on the face's dominant axis: tops take plan x and z,
+        // sides their horizontal axis and the height. At angle 0 a pattern's
+        // `u` (wood grain, plank length) runs horizontally on every side;
+        // the material angle turns it in that plane, as on walls and floors.
+        let planar_uv = |position: &[f32; 3], normal: &[f32; 3], texture: &Material| {
             let n = normal.map(f32::abs);
             let (u, v) = if n[1] >= n[0] && n[1] >= n[2] {
                 (position[0], position[2])
@@ -1268,6 +1272,10 @@ impl Mesh {
             } else {
                 (position[0], position[1])
             };
+            let [w, h] = texture.tile_size();
+            #[allow(clippy::cast_possible_truncation)]
+            let (sin, cos) = (texture.angle.to_radians() as f32).sin_cos();
+            let (u, v) = (u * cos + v * sin, v * cos - u * sin);
             #[allow(clippy::cast_possible_truncation)]
             [u / w as f32, v / h as f32]
         };
@@ -1300,7 +1308,7 @@ impl Mesh {
             {
                 color = c;
             } else if let Some((texture, pattern)) = piece_pattern.filter(|_| finishable) {
-                uv = planar_uv(position, normal, texture.tile_size());
+                uv = planar_uv(position, normal, texture);
                 color = srgb_to_linear(
                     texture
                         .color
@@ -1328,7 +1336,7 @@ impl Mesh {
                         [position[0] / w.max(0.01) + 0.5, position[1] / h.max(0.01)]
                     }
                 } else {
-                    planar_uv(position, normal, texture.tile_size())
+                    planar_uv(position, normal, texture)
                 };
                 color = [1.0; 3];
                 kind = layer;
@@ -1340,7 +1348,7 @@ impl Mesh {
                         kind = masked(kind, cutoff);
                     }
                     uv = match planar {
-                        Some(size) => tiled(planar_uv(position, normal, *size), *repeat),
+                        Some(texture) => tiled(planar_uv(position, normal, texture), *repeat),
                         // The shader flips v, matching OBJ's bottom-up convention.
                         None => local
                             .uvs
@@ -1471,7 +1479,7 @@ impl Mesh {
 
 /// How one model material is painted: `(color, image layer, alpha, planar
 /// tile size)`.
-type Look = (Option<[f32; 3]>, Option<u32>, f32, Option<[f64; 2]>, f32);
+type Look = (Option<[f32; 3]>, Option<u32>, f32, Option<Material>, f32);
 
 /// The part of the polygon `points` lying between `lo` and `hi` along a wall,
 /// as `along` measures it.
@@ -2031,6 +2039,56 @@ mod material_tests {
     use newera_core::{Material, ModelMaterial};
 
     use super::*;
+
+    #[test]
+    fn finish_rotation_turns_the_grain_on_the_vertical_faces_of_solids() {
+        // A wall-mounted wood panel, 25 cm wide and 263.9 cm tall, 2 cm thick.
+        let piece = Furniture {
+            width: 25.0,
+            depth: 2.0,
+            height: 263.9,
+            shape: Some(newera_core::SolidShape::Outline(vec![
+                [-12.5, -1.0],
+                [12.5, -1.0],
+                [12.5, 1.0],
+                [-12.5, 1.0],
+            ])),
+            ..Furniture::default()
+        };
+        let model = newera_catalog::piece_mesh(&piece);
+        // (model position, mapped uv) of the front and back faces.
+        let fronts = |mat: &str| {
+            let mut piece = piece.clone();
+            piece.texture = Some(mat.parse().unwrap());
+            let mesh = Mesh::piece_alone(&piece, &model);
+            let found: Vec<([f32; 3], [f32; 2])> = model
+                .positions
+                .iter()
+                .zip(&model.normals)
+                .zip(&mesh.vertices)
+                .filter(|((_, n), _)| n[2].abs() > 0.9)
+                .map(|((p, _), v)| (*p, v.uv))
+                .collect();
+            assert!(found.len() >= 6, "{mat}: no front face");
+            found
+        };
+        let close = |a: f32, b: f32| (a - b).abs() < 1e-3;
+        // At angle 0 the grain runs across the face: `u` along the width,
+        // `v` up the height.
+        for (p, uv) in fronts("wood #6e5038 270x25") {
+            assert!(
+                close(uv[0], p[0] / 270.0) && close(uv[1], p[1] / 25.0),
+                "{p:?} {uv:?}"
+            );
+        }
+        // Turned 90°, the grain and the plank length run up the panel.
+        for (p, uv) in fronts("wood #6e5038 270x25 r90") {
+            assert!(
+                close(uv[0], p[1] / 270.0) && close(uv[1], -p[0] / 25.0),
+                "{p:?} {uv:?}"
+            );
+        }
+    }
 
     #[test]
     fn catalog_finishes_preserve_secondary_surfaces_for_patterns_and_images() {

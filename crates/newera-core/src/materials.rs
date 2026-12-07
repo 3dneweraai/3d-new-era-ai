@@ -11,6 +11,11 @@
 //! parquet r45          rotated 45°
 //! img:tex/piso.jpg 90x90
 //! ```
+//!
+//! The rotation, in degrees, turns the pattern in the plane of each
+//! face. At `r0` the tile width runs level on walls and on the sides of
+//! pieces, so wood grain and plank length are horizontal there and `r90`
+//! stands them up; on floors and tops it runs along plan x.
 
 use std::fmt;
 use std::str::FromStr;

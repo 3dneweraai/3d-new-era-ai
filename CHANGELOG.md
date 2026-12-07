@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- A finish's rotation (`r90`) now turns the pattern or image on the sides of furniture and
+  solids, not only on floors and walls. A wall-mounted wood panel with `wood 270x25 r90` showed
+  horizontal grain and plank joints on its front whatever the angle; its grain now runs up the
+  panel. The server instructions say which way the grain runs at `r0`.
+
 ## [3.8.0] - 2026-12-06
 
 The assistant now catches chairs turned away from their table and pieces standing in an
