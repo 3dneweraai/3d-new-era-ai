@@ -14,6 +14,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -27,6 +28,14 @@ use crate::secret;
 /// Tools that run for minutes of CPU: one at a time per account, and no more
 /// at once than the machine has cores to spare.
 const HEAVY: [&str; 4] = ["render_photo", "render_3d", "render_plan", "export"];
+
+/// The biggest photo the service renders: the machine is shared by every
+/// account, and the client stops waiting after a minute. Good and best
+/// photos are the desktop app's, on the person's own machine.
+const PHOTO_W: u64 = 800;
+const PHOTO_H: u64 = 600;
+/// Seconds a photo may take here, well inside the client's minute.
+const PHOTO_S: f64 = 45.0;
 
 /// How long an export's link works.
 const FILE_HOURS: i32 = 24;
@@ -45,9 +54,138 @@ struct Loaded {
 pub struct Engine {
     root: PathBuf,
     loaded: Mutex<HashMap<String, Arc<Loaded>>>,
-    heavy: Arc<tokio::sync::Semaphore>,
-    busy: Mutex<HashSet<String>>,
+    gate: Gate,
     reads: HashSet<String>,
+}
+
+/// Heavy work: one at a time per account, and no more at once than the
+/// machine has slots for.
+///
+/// An account's turn lasts as long as its work really runs, not as long as
+/// someone waits for the answer. A client that gives up (a connector that
+/// stops waiting after a minute drops the request) stops the work at its next
+/// safe point, and the turn is given back when the work ends, however it
+/// ends; before, the turn was given back only after the answer was awaited,
+/// so a dropped request kept the account refused until the service restarted.
+#[derive(Debug)]
+struct Gate {
+    slots: Arc<tokio::sync::Semaphore>,
+    /// How long work waits for a slot another account holds: with the
+    /// photo's own [`PHOTO_S`], the answer still comes within the client's
+    /// minute.
+    wait: Duration,
+    /// The accounts with heavy work running: the tool, and the flag that
+    /// stops it.
+    busy: Busy,
+}
+
+type Busy = Arc<Mutex<HashMap<String, (String, Arc<AtomicBool>)>>>;
+
+/// Why heavy work did not run.
+#[derive(Debug, PartialEq, Eq)]
+enum NotRun {
+    /// The account has heavy work running already.
+    Busy,
+    /// Other accounts held every slot for longer than [`Gate::wait`].
+    Full,
+}
+
+/// How long heavy work waits for a slot on the service.
+const SLOT_WAIT: Duration = Duration::from_secs(10);
+
+/// An account's turn, given back when dropped.
+struct Turn {
+    busy: Busy,
+    account: String,
+}
+
+impl Drop for Turn {
+    fn drop(&mut self) {
+        self.busy
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(&self.account);
+    }
+}
+
+/// Stops the work when whoever waits for it goes away.
+struct StopOnDrop(Arc<AtomicBool>);
+
+impl Drop for StopOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// What the work asks to know whether to stop.
+struct Stop(Arc<AtomicBool>);
+
+impl newera_core::progress::Watcher for Stop {
+    fn step(&self, _: &str, _: u64, _: u64) {}
+    fn cancelled(&self) -> bool {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+impl Gate {
+    fn new(slots: usize, wait: Duration) -> Self {
+        Self {
+            slots: Arc::new(tokio::sync::Semaphore::new(slots.max(1))),
+            wait,
+            busy: Arc::new(Mutex::new(HashMap::new())),
+        }
+    }
+
+    /// Stops the account's photo; whether one was running. Other heavy work
+    /// (an export) has no point to stop at, and is left to finish.
+    fn stop(&self, account: &str) -> bool {
+        self.busy
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(account)
+            .filter(|(tool, _)| tool == "render_photo")
+            .is_some_and(|(_, stop)| {
+                stop.store(true, Ordering::SeqCst);
+                true
+            })
+    }
+
+    /// Runs `work`, the account's `tool`, as its heavy work.
+    async fn run<T: Send + 'static>(
+        &self,
+        account: &str,
+        tool: &str,
+        work: impl FnOnce() -> T + Send + 'static,
+    ) -> anyhow::Result<Result<T, NotRun>> {
+        let stop = Arc::new(AtomicBool::new(false));
+        {
+            let mut busy = self
+                .busy
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if busy.contains_key(account) {
+                return Ok(Err(NotRun::Busy));
+            }
+            busy.insert(account.to_owned(), (tool.to_owned(), stop.clone()));
+        }
+        let turn = Turn {
+            busy: self.busy.clone(),
+            account: account.to_owned(),
+        };
+        let _stop_on_drop = StopOnDrop(stop.clone());
+        let Ok(permit) = tokio::time::timeout(self.wait, self.slots.clone().acquire_owned()).await
+        else {
+            return Ok(Err(NotRun::Full));
+        };
+        let permit = permit?;
+        let ran = tokio::task::spawn_blocking(move || {
+            let (_turn, _permit) = (turn, permit);
+            let watcher: Arc<dyn newera_core::progress::Watcher> = Arc::new(Stop(stop));
+            newera_core::progress::watched(&watcher, work)
+        })
+        .await?;
+        Ok(Ok(ran))
+    }
 }
 
 /// A tool's answer, as the protocol has it (`CallToolResult` as JSON).
@@ -83,8 +221,7 @@ impl Engine {
         Ok(Self {
             root,
             loaded: Mutex::new(HashMap::new()),
-            heavy: Arc::new(tokio::sync::Semaphore::new(cores.saturating_sub(1).max(1))),
-            busy: Mutex::new(HashSet::new()),
+            gate: Gate::new(cores.saturating_sub(1), SLOT_WAIT),
             reads,
         })
     }
@@ -137,8 +274,22 @@ impl Engine {
                 return self.keep(db, account, plan, args["path"].as_str()).await;
             }
             "file" => return Ok(refused("file: action is new, open or save")),
+            // Stopping is never refused for being busy: it is what busy is for.
+            "render_photo" if args["cancel"] == true => {
+                return Ok(said(if self.gate.stop(account) {
+                    "cancelled: the render running stops at its next row; nothing in the project changed"
+                } else {
+                    "no render is running"
+                }));
+            }
             _ => {}
         }
+        let mut args = args;
+        let bounded = if name == "render_photo" {
+            bound_photo(&mut args)
+        } else {
+            None
+        };
         // A photo counts against the plan by the quality asked for.
         let photo = (name == "render_photo").then(|| {
             if args["quality"].as_str().unwrap_or("draft") == "draft" {
@@ -157,7 +308,6 @@ impl Engine {
         *loaded.touched.lock().expect("touched") = Instant::now();
 
         // Files go where the engine says, and come back as a link.
-        let mut args = args;
         let export = match name {
             "export" => {
                 let asked = args["path"].as_str().unwrap_or("export");
@@ -189,26 +339,32 @@ impl Engine {
             _ => None,
         };
 
-        let heavy = HEAVY.contains(&name);
-        if heavy && !self.busy.lock().expect("busy").insert(account.to_owned()) {
-            return Ok(refused(
-                "another render is running for this account: wait for it to finish, then ask again",
-            ));
-        }
-        let permit = if heavy {
-            Some(self.heavy.clone().acquire_owned().await?)
-        } else {
-            None
-        };
-        let before = loaded.doc.read().revision();
         let doc = loaded.doc.clone();
         let tool = name.to_owned();
-        let ran = tokio::task::spawn_blocking(move || newera_mcp::call(doc, &tool, args)).await;
-        drop(permit);
-        if heavy {
-            self.busy.lock().expect("busy").remove(account);
-        }
-        let result = match ran? {
+        // The revision is read where the work starts, after any wait for a
+        // slot: an edit saved meanwhile is not taken for one this call made.
+        let work = move || {
+            let before = doc.read().revision();
+            (before, newera_mcp::call(doc, &tool, args))
+        };
+        let (before, ran) = if HEAVY.contains(&name) {
+            match self.gate.run(account, name, work).await? {
+                Ok(ran) => ran,
+                Err(NotRun::Busy) => {
+                    return Ok(refused(
+                        "another render is running for this account: wait for it to finish, or stop it with render_photo cancel=true",
+                    ));
+                }
+                Err(NotRun::Full) => {
+                    return Ok(refused(
+                        "the server is rendering for other accounts now: ask again in a minute, or render on your own machine with the desktop app",
+                    ));
+                }
+            }
+        } else {
+            tokio::task::spawn_blocking(work).await?
+        };
+        let result = match ran {
             Ok(result) => serde_json::to_value(result)?,
             Err(why) => refused(why),
         };
@@ -218,6 +374,12 @@ impl Engine {
         {
             count(db, account, kind).await?;
         }
+        let mut result = result;
+        if let Some(note) = bounded
+            && let Some(content) = result["content"].as_array_mut()
+        {
+            content.push(json!({"type": "text", "text": note}));
+        }
         if !self.reads.contains(name)
             && loaded.doc.read().revision() != before
             && let Some(why) = self.save(db, account, plan, &loaded).await?
@@ -226,7 +388,6 @@ impl Engine {
         }
         // "Open in the editor" opens this very project there.
         if name == "show_plan" && result["isError"] != true {
-            let mut result = result;
             let file = format!("{public_url}/account/projects/{}", loaded.project);
             result["structuredContent"]["editor"] = json!(format!(
                 "{editor_url}?project={}&relay={}",
@@ -583,8 +744,200 @@ async fn keep_file(
     Ok(format!("{public_url}/files/{token}"))
 }
 
+/// Brings a photo within what the service renders: draft, at most
+/// [`PHOTO_W`] × [`PHOTO_H`] (the shape kept) and [`PHOTO_S`] seconds. What
+/// to tell the caller when anything was lowered, `None` when nothing was.
+fn bound_photo(args: &mut Value) -> Option<String> {
+    if args["cancel"] == true || args["estimate"] == true {
+        return None;
+    }
+    if !args.is_object() {
+        *args = json!({});
+    }
+    let mut lowered = Vec::new();
+    if let Some(quality) = args["quality"].as_str()
+        && quality != "draft"
+    {
+        lowered.push(format!("quality {quality} to draft"));
+    }
+    args["quality"] = json!("draft");
+    let (w, h) = (
+        args["w"].as_u64().unwrap_or(480).max(1),
+        args["h"].as_u64().unwrap_or(360).max(1),
+    );
+    if w > PHOTO_W || h > PHOTO_H {
+        // The largest size of the same shape that fits.
+        let (fw, fh) = if w * PHOTO_H > h * PHOTO_W {
+            (PHOTO_W, (h * PHOTO_W / w).max(64))
+        } else {
+            ((w * PHOTO_H / h).max(64), PHOTO_H)
+        };
+        args["w"] = json!(fw);
+        args["h"] = json!(fh);
+        lowered.push(format!("{w}×{h} to {fw}×{fh}"));
+    }
+    let seconds = args["max_s"].as_f64().filter(|s| *s > 0.0 && *s < PHOTO_S);
+    args["max_s"] = json!(seconds.unwrap_or(PHOTO_S));
+    (!lowered.is_empty()).then(|| {
+        format!(
+            "the hosted service renders draft photos up to {PHOTO_W}×{PHOTO_H} in {PHOTO_S} s, so this one went from {}; for good or best photos at any size, use the desktop app, which renders on your own machine: https://github.com/leandrodaf/3d-new-era-ai/releases/latest",
+            lowered.join(" and ")
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    use super::{Gate, NotRun};
+
+    /// Heavy work that runs until it is told to stop, or gives up after a
+    /// while so a broken stop fails the test instead of hanging it.
+    fn until_stopped() -> &'static str {
+        for _ in 0..2000 {
+            if newera_core::progress::cancelled() {
+                return "stopped";
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        "never stopped"
+    }
+
+    fn gate(slots: usize) -> Gate {
+        Gate::new(slots, Duration::from_secs(5))
+    }
+
+    /// Waits for the account to have heavy work running.
+    async fn running(gate: &Gate, account: &str) {
+        for _ in 0..500 {
+            if gate.busy.lock().unwrap().contains_key(account) {
+                return;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        panic!("{account} never started");
+    }
+
+    /// A connector stops waiting after a minute and drops the request: the
+    /// render stops, and the account may render again. Before, the account
+    /// stayed refused with "another render is running" until a restart.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_request_given_up_on_gives_the_account_its_turn_back() {
+        let gate = gate(1);
+        let waited = tokio::time::timeout(
+            Duration::from_millis(100),
+            gate.run("a", "render_photo", until_stopped),
+        )
+        .await;
+        assert!(waited.is_err(), "the work must outlast the wait");
+        let again = tokio::time::timeout(Duration::from_secs(5), async {
+            loop {
+                if let Ok(ran) = gate.run("a", "render_photo", || 1).await.unwrap() {
+                    return ran;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await;
+        assert_eq!(again.expect("the account must get its turn back"), 1);
+    }
+
+    /// `render_photo cancel=true` stops the account's own render, which is
+    /// exactly when the account is busy.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cancel_stops_the_render_of_its_own_account() {
+        let gate = Arc::new(gate(2));
+        let g = gate.clone();
+        let render =
+            tokio::spawn(async move { g.run("a", "render_photo", until_stopped).await.unwrap() });
+        running(&gate, "a").await;
+        assert_eq!(
+            gate.run("a", "render_photo", || 0).await.unwrap(),
+            Err(NotRun::Busy),
+            "one at a time"
+        );
+        assert!(!gate.stop("b"), "b has nothing running");
+        assert!(gate.stop("a"));
+        let ran = tokio::time::timeout(Duration::from_secs(5), render).await;
+        assert_eq!(ran.expect("the render must stop").unwrap(), Ok("stopped"));
+        assert_eq!(gate.run("a", "render_photo", || 2).await.unwrap(), Ok(2));
+    }
+
+    /// Cancelling a photo does not stop an export, which has no point to
+    /// stop at and would answer as if it had.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn cancel_leaves_an_export_alone() {
+        let gate = Arc::new(gate(1));
+        let g = gate.clone();
+        let export = tokio::spawn(async move { g.run("a", "export", until_stopped).await });
+        running(&gate, "a").await;
+        assert!(!gate.stop("a"), "no photo is running");
+        export.abort();
+    }
+
+    /// Work that would wait past the client's minute for another account's
+    /// slot is refused instead of answering nobody.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_full_server_refuses_instead_of_queuing_past_the_minute() {
+        let gate = Arc::new(Gate::new(1, Duration::from_millis(50)));
+        let g = gate.clone();
+        let first = tokio::spawn(async move { g.run("a", "render_photo", until_stopped).await });
+        // a is busy before it holds the slot: wait for the slot itself.
+        for _ in 0..500 {
+            if gate.slots.available_permits() == 0 {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(gate.slots.available_permits(), 0, "a holds the slot");
+        assert_eq!(
+            gate.run("b", "render_photo", || 1).await.unwrap(),
+            Err(NotRun::Full)
+        );
+        assert!(
+            gate.busy.lock().unwrap().get("b").is_none(),
+            "b's turn is given back"
+        );
+        assert!(gate.stop("a"));
+        let _ = first.await;
+    }
+
+    /// The shared server renders drafts only, small and quick: a good photo
+    /// at 1200 × 800 ran past the client's minute on one core.
+    #[test]
+    fn a_hosted_photo_is_a_small_quick_draft() {
+        let mut args = serde_json::json!({"quality": "good", "w": 1200, "h": 800, "cam": 0});
+        let note = super::bound_photo(&mut args).expect("it says what it lowered");
+        assert_eq!(args["quality"], "draft");
+        assert_eq!(
+            (args["w"].as_u64(), args["h"].as_u64()),
+            (Some(800), Some(533))
+        );
+        assert_eq!(args["max_s"], 45.0);
+        assert_eq!(args["cam"], 0);
+        assert!(note.contains("good to draft") && note.contains("1200×800 to 800×533"));
+
+        let mut small = serde_json::json!({"w": 480, "h": 360, "max_s": 10.0});
+        assert!(super::bound_photo(&mut small).is_none());
+        assert_eq!(
+            (small["quality"].as_str(), small["max_s"].as_f64()),
+            (Some("draft"), Some(10.0))
+        );
+
+        let mut tall = serde_json::json!({"w": 600, "h": 1200});
+        super::bound_photo(&mut tall);
+        assert_eq!(
+            (tall["w"].as_u64(), tall["h"].as_u64()),
+            (Some(300), Some(600))
+        );
+
+        let mut cancel = serde_json::json!({"cancel": true});
+        assert!(super::bound_photo(&mut cancel).is_none());
+        assert_eq!(cancel, serde_json::json!({"cancel": true}));
+    }
+
     #[test]
     fn a_name_is_never_a_path() {
         assert_eq!(
