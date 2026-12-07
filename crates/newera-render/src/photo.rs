@@ -853,20 +853,28 @@ fn finish_photo(
     image
 }
 
-/// Worker threads for a photo: `NEWERA_RENDER_THREADS` when set, otherwise
-/// half the cores. Every core flat out for minutes has tripped a desktop's
-/// power protection, and the machine stays usable while it renders.
-/// The threads a photo may use: half the cores, at most four, fewer when
-/// `NEWERA_RENDER_THREADS` says so.
+/// Worker threads for a photo: half the cores, at most four. Every core flat
+/// out for minutes has tripped a desktop's power protection, and the machine
+/// stays usable while it renders.
+///
+/// `NEWERA_RENDER_THREADS` sets another number, from one up to every core: a
+/// machine that only renders (a render worker) gives a photo all it has.
 #[must_use]
 pub fn thread_budget() -> usize {
-    let budget =
-        (std::thread::available_parallelism().map_or(2, std::num::NonZero::get) / 2).clamp(1, 4);
-    std::env::var("NEWERA_RENDER_THREADS")
-        .ok()
-        .and_then(|v| v.parse::<usize>().ok())
-        .unwrap_or(budget)
-        .clamp(1, budget)
+    let cores = std::thread::available_parallelism().map_or(2, std::num::NonZero::get);
+    let budget = (cores / 2).clamp(1, 4);
+    threads_from(
+        std::env::var("NEWERA_RENDER_THREADS").ok().as_deref(),
+        cores,
+        budget,
+    )
+}
+
+/// The threads `asked` sets on a machine of `cores`, or `budget`.
+fn threads_from(asked: Option<&str>, cores: usize, budget: usize) -> usize {
+    asked
+        .and_then(|v| v.trim().parse::<usize>().ok())
+        .map_or(budget, |n| n.clamp(1, cores.max(1)))
 }
 
 thread_local! {
@@ -994,6 +1002,26 @@ fn denoise(pixels: &[(Vec3, Surface)], w: usize, h: usize, passes: u32) -> Vec<V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Half the cores by default; the variable lowers it, or raises it up to
+    /// every core on a machine that only renders.
+    #[test]
+    fn the_variable_sets_the_threads_up_to_every_core() {
+        assert_eq!(threads_from(None, 4, 2), 2);
+        assert_eq!(threads_from(Some("1"), 4, 2), 1);
+        assert_eq!(
+            threads_from(Some("4"), 4, 2),
+            4,
+            "a render worker uses all four"
+        );
+        assert_eq!(
+            threads_from(Some("64"), 4, 2),
+            4,
+            "never more than the cores"
+        );
+        assert_eq!(threads_from(Some("0"), 4, 2), 1);
+        assert_eq!(threads_from(Some("many"), 4, 2), 2);
+    }
 
     #[test]
     fn empty_mesh_renders_sky_without_an_invalid_bvh_child() {

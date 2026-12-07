@@ -343,7 +343,7 @@ newera mcp              # MCP over stdio (attaches to the open window, if any)
 
 Options: `--addr 127.0.0.1:7878` (or `NEWERA_ADDR`); `--token` (or `NEWERA_TOKEN`),
 required to listen beyond loopback; `NEWERA_LOG` for the log filter;
-`NEWERA_RENDER_THREADS` for photo renders (half the cores by default). The server binds to
+`NEWERA_RENDER_THREADS` for photo renders (half the cores by default, up to every core). The server binds to
 loopback by default and validates the `Host` header. On Windows, `newera-gui.exe` opens
 the editor without a console window.
 
