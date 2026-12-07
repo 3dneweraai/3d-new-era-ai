@@ -46,6 +46,12 @@ jobs:
           tool: wasm-bindgen-cli@0.2.128
       - name: Build the site
         run: BUILD_WASM=1 scripts/site-build.sh
+      # The host takes no file over 25 MiB: checked on the build that goes out.
+      - name: The editor fits the host
+        run: |
+          size=$(stat -c %s "$(find _site -name newera_editor_web_bg.wasm | head -1)")
+          echo "editor wasm: $((size / 1048576)) MiB"
+          [ "$size" -le $((25 * 1048576)) ]
       - name: Check the editor really runs
         run: |
           python3 -m http.server 8790 --bind 127.0.0.1 --directory _site &
