@@ -1106,20 +1106,36 @@ impl Mesh {
                 &reveal,
             );
         }
+        // The sill and the lintel bend with the faces: a piece between each
+        // two corners of the outline inside the opening, so a corner there (a
+        // door running into a mitered end) leaves no slit beside them.
+        let mut stations: Vec<f64> = outline
+            .iter()
+            .map(|p| (p.x - wall.start.x) * dir.0 + (p.y - wall.start.y) * dir.1)
+            .filter(|s| *s > cut.from + 1e-6 && *s < cut.to - 1e-6)
+            .collect();
+        stations.push(cut.from);
+        stations.push(cut.to);
+        stations.sort_by(f64::total_cmp);
+        stations.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
         for (z, facing) in [(cut.bottom, Vec3::Y), (cut.top, -Vec3::Y)] {
             if z <= 0.0 || z >= wall.height {
                 continue;
             }
-            self.add_facing(
-                [
-                    to_world(point(cut.from, from.1), base + z),
-                    to_world(point(cut.to, to.1), base + z),
-                    to_world(point(cut.to, to.0), base + z),
-                    to_world(point(cut.from, from.0), base + z),
-                ],
-                facing,
-                &reveal,
-            );
+            for pair in stations.windows(2) {
+                let (s0, s1) = (pair[0], pair[1]);
+                let (a, b) = (faces(s0), faces(s1));
+                self.add_facing(
+                    [
+                        to_world(point(s0, a.1), base + z),
+                        to_world(point(s1, b.1), base + z),
+                        to_world(point(s1, b.0), base + z),
+                        to_world(point(s0, a.0), base + z),
+                    ],
+                    facing,
+                    &reveal,
+                );
+            }
         }
     }
 
@@ -1912,6 +1928,52 @@ mod tests {
             "a wall face runs across the door: {covered:?}"
         );
         assert_outward(&mesh);
+    }
+
+    #[test]
+    fn a_lintel_bends_with_a_corner_inside_its_opening() {
+        // A door running into a mitered end: the wall's upper face turns at
+        // 10 cm along, inside the opening from 5 to 80 cm. A lintel drawn
+        // straight from one end of the opening to the other left a slit
+        // beside that face.
+        let mut wall = Wall::new(
+            newera_core::WallId(1),
+            Point2::new(0.0, 0.0),
+            Point2::new(100.0, 0.0),
+        );
+        wall.thickness = 20.0;
+        let outline = [
+            Point2::new(-10.0, -10.0),
+            Point2::new(100.0, -10.0),
+            Point2::new(100.0, 10.0),
+            Point2::new(10.0, 10.0),
+        ];
+        let cut = WallCut {
+            furniture: FurnitureId(1),
+            from: 5.0,
+            to: 80.0,
+            bottom: 0.0,
+            top: 200.0,
+        };
+        let mut mesh = Mesh::default();
+        mesh.add_reveals(&outline, &wall, (1.0, 0.0), &cut, 0.0);
+        // Under the lintel, 12 cm along and 9.5 cm off the line: inside the wall.
+        let (x, z) = (0.12, 0.095);
+        let covered = mesh.indices.chunks(3).any(|tri| {
+            let [a, b, c] = [0, 1, 2].map(|k| mesh.vertices[tri[k] as usize]);
+            if [a, b, c].iter().any(|v| (v.position[1] - 2.0).abs() > 1e-4) {
+                return false;
+            }
+            let side =
+                |p: [f32; 3], q: [f32; 3]| (q[0] - p[0]) * (z - p[2]) - (q[2] - p[2]) * (x - p[0]);
+            let d = [
+                side(a.position, b.position),
+                side(b.position, c.position),
+                side(c.position, a.position),
+            ];
+            d.iter().all(|v| *v >= -1e-6) || d.iter().all(|v| *v <= 1e-6)
+        });
+        assert!(covered, "the lintel leaves a slit beside the wall's face");
     }
 
     /// Whether `p` lies inside triangle abc seen along x.
