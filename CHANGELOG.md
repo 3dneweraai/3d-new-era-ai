@@ -6,6 +6,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- On the hosted service, `render_photo` renders small, quick drafts: quality draft, at most
+  800 × 600 with the shape kept, and 45 s. The server gives renders one core shared by every
+  account, and the client stops waiting after a minute. The answer says what was lowered and
+  points to the desktop app, which renders good and best photos on your own machine.
+- On the hosted service, a render that would wait more than 10 s for other accounts' renders
+  is refused with "ask again in a minute", instead of answering after the client stopped
+  waiting.
+
+### Fixed
+
+- On the hosted service, a render the client gave up on no longer locks the account. When the
+  client stopped waiting (Claude's connector drops a call after 60 s), every render after it,
+  cancel included, was refused with "another render is running" until the service restarted.
+  Now the render stops, the account gets its turn back, and `render_photo cancel=true` stops
+  the account's own render instead of being refused.
+
 ### Security
 
 - `serde_json` moves to 1.0.157: before it, deserializing a `RawValue` from a map skipped JSON
