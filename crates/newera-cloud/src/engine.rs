@@ -52,6 +52,45 @@ const PHOTO_S: f64 = 45.0;
 /// How long an export's link works.
 const FILE_HOURS: i32 = 24;
 
+/// Renders done off this machine, by a service built on this one (the
+/// platform's render workers): good and best photos, videos. It prices,
+/// charges and runs them; the engine hands it the project and runs the call
+/// as a job, so a render of minutes answers a job id and `render_status`
+/// gives the result.
+pub trait Remote: Send + Sync + std::fmt::Debug {
+    /// Whether it renders `tool` now. Off (its switch, its caps), the tool
+    /// renders here as before, or is not offered.
+    fn renders(&self, tool: &str) -> bool;
+
+    /// Tools it adds to the service's list (as `tools/list` has them), for
+    /// what renders only there, such as a video.
+    fn tools(&self) -> Vec<Value>;
+
+    /// How long its job for `tool` may run before it is stopped.
+    fn time_limit(&self, tool: &str, args: &Value) -> Duration;
+
+    /// Renders, and answers as the tool would (`CallToolResult` as JSON).
+    /// Dropped before it ends (the job cancelled or out of time), it owes
+    /// the account nothing.
+    fn render(
+        &self,
+        call: RemoteCall,
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = anyhow::Result<Value>> + Send>>;
+}
+
+/// One render handed to a [`Remote`].
+#[derive(Debug, Clone)]
+pub struct RemoteCall {
+    pub db: PgPool,
+    pub public_url: String,
+    pub account: String,
+    pub plan: Plan,
+    pub tool: String,
+    pub args: Value,
+    /// The active project, as the `.newera` the desktop writes.
+    pub project: Vec<u8>,
+}
+
 /// A project open for an account.
 #[derive(Debug)]
 struct Loaded {
@@ -68,6 +107,7 @@ pub struct Engine {
     loaded: Mutex<HashMap<String, Arc<Loaded>>>,
     gate: Gate,
     jobs: crate::jobs::Jobs,
+    remote: std::sync::OnceLock<Arc<dyn Remote>>,
     reads: HashSet<String>,
 }
 
@@ -252,8 +292,32 @@ impl Engine {
             loaded: Mutex::new(HashMap::new()),
             gate: Gate::new(cores.saturating_sub(1), SLOT_WAIT),
             jobs: crate::jobs::Jobs::default(),
+            remote: std::sync::OnceLock::new(),
             reads,
         })
+    }
+
+    /// Hands renders to `remote` from now on; set once, at start.
+    pub fn set_remote(&self, remote: Arc<dyn Remote>) {
+        let _ = self.remote.set(remote);
+    }
+
+    /// The renderer elsewhere, when it renders `tool` now.
+    fn remote_for(&self, tool: &str) -> Option<&Arc<dyn Remote>> {
+        self.remote.get().filter(|r| r.renders(tool))
+    }
+
+    /// Whether `tool` is the remote renderer's: always the service's own,
+    /// never the open editor tab's.
+    #[must_use]
+    pub fn remote_only(&self, tool: &str) -> bool {
+        self.remote_for(tool).is_some() && !newera_mcp::tools().iter().any(|t| t.name == tool)
+    }
+
+    /// The tools the remote renderer adds to the list.
+    #[must_use]
+    pub fn remote_tools(&self) -> Vec<Value> {
+        self.remote.get().map(|r| r.tools()).unwrap_or_default()
     }
 
     /// Forgets projects nobody touched for a while; they are saved already.
@@ -320,6 +384,15 @@ impl Engine {
                 }));
             }
             _ => {}
+        }
+        if let Some(remote) = self.remote_for(name)
+            && args["cancel"] != true
+            && args["estimate"] != true
+        {
+            let remote = remote.clone();
+            return self
+                .remote(db, public_url, account, plan, name, args, remote)
+                .await;
         }
         let mut args = args;
         let bounded = if name == "render_photo" {
@@ -407,6 +480,50 @@ impl Engine {
                 crate::jobs::WAIT,
                 async move { engine.run(run).await },
             )
+            .await)
+    }
+
+    /// Hands a render to the remote renderer, as a job: the project as it is
+    /// now goes with it.
+    #[allow(clippy::too_many_arguments, reason = "each is one fact about the call")]
+    async fn remote(
+        &self,
+        db: &PgPool,
+        public_url: &str,
+        account: &str,
+        plan: &Plan,
+        name: &str,
+        args: Value,
+        remote: Arc<dyn Remote>,
+    ) -> anyhow::Result<Value> {
+        if let Some(job) = self.jobs.running_for(account) {
+            return Ok(refused(format!(
+                "another render is running for this account (job {job}): render_status job={job} gives its result when it ends, and cancel=true stops it"
+            )));
+        }
+        let loaded = self.loaded(db, account, plan).await?;
+        *loaded.touched.lock().expect("touched") = Instant::now();
+        let project = {
+            let (doc, file) = (loaded.doc.clone(), loaded.file.clone());
+            tokio::task::spawn_blocking(move || {
+                newera_core::save_project(&doc.read(), &file)?;
+                std::fs::read(&file).map_err(newera_core::ProjectError::from)
+            })
+            .await??
+        };
+        let limit = remote.time_limit(name, &args);
+        let work = remote.render(RemoteCall {
+            db: db.clone(),
+            public_url: public_url.to_owned(),
+            account: account.to_owned(),
+            plan: plan.clone(),
+            tool: name.to_owned(),
+            args,
+            project,
+        });
+        Ok(self
+            .jobs
+            .run(account, name, limit, crate::jobs::WAIT, work)
             .await)
     }
 

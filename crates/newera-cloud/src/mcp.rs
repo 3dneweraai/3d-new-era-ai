@@ -95,9 +95,11 @@ fn failure(id: &Value, code: i32, message: &str) -> Value {
 
 /// The tools a client sees: the editor's, minus what is only for a desktop,
 /// with the file tools saying what they do here, and the projects list.
-fn hosted_tools() -> Vec<Value> {
+fn hosted_tools(remote: Vec<Value>) -> Vec<Value> {
     // What the service offers and how it words it is the MCP crate's to say.
     let mut tools = newera_mcp::surface::tools(newera_mcp::Transport::Cloud);
+    // Renders done elsewhere, when a renderer there is on.
+    tools.extend(remote);
     tools.push(json!({
         "name": newera_mcp::surface::HOSTED_ONLY[0],
         "title": "List your projects",
@@ -175,7 +177,10 @@ async fn answer(
         }
         _ if notification => None,
         "ping" => Some(result(&id, json!({}))),
-        "tools/list" => Some(result(&id, json!({ "tools": hosted_tools() }))),
+        "tools/list" => Some(result(
+            &id,
+            json!({ "tools": hosted_tools(app.engine.remote_tools()) }),
+        )),
         "resources/list" => Some(result(&id, newera_mcp::app::resource_list())),
         "resources/read" => {
             let uri = params
@@ -192,7 +197,8 @@ async fn answer(
                 .get("name")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
-            let own = newera_mcp::surface::HOSTED_ONLY.contains(&name);
+            let own =
+                newera_mcp::surface::HOSTED_ONLY.contains(&name) || app.engine.remote_only(name);
             if !own && !newera_mcp::Transport::Cloud.offers(name) {
                 return Some(result(
                     &id,
@@ -267,7 +273,7 @@ mod tests {
     #[test]
     fn the_instructions_name_every_hosted_tool() {
         let said = newera_mcp::surface::instructions(newera_mcp::Transport::Cloud);
-        for tool in hosted_tools() {
+        for tool in hosted_tools(Vec::new()) {
             let name = tool["name"].as_str().unwrap();
             assert!(
                 said.contains(&format!(" {name}")),
@@ -279,8 +285,12 @@ mod tests {
     /// No hosted tool works without the account, and each one says so.
     #[test]
     fn every_hosted_tool_asks_for_the_account() {
-        let tools = hosted_tools();
+        let tools = hosted_tools(vec![json!({"name": "render_video"})]);
         assert!(tools.iter().any(|t| t["name"] == "projects"));
+        assert!(
+            tools.iter().any(|t| t["name"] == "render_video"),
+            "a remote renderer's tools are listed"
+        );
         for tool in &tools {
             assert_eq!(
                 tool["securitySchemes"],
