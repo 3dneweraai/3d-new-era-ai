@@ -41,7 +41,8 @@ All notable changes to this project are documented here. The format follows
 - Session replays of the browser editor and viewer show the program. They draw on a canvas,
   which a replay of the page alone left empty, with its texts masked. The canvas is now
   recorded a few frames a second, right after each frame is drawn, which WebGPU needs, and
-  texts are no longer masked. Form fields stay masked. The privacy policy says so.
+  texts are no longer masked. Form fields stay masked, and a frame that shows the MCP address,
+  which works as a credential, is not recorded. The privacy policy says so.
 
 ### Fixed
 

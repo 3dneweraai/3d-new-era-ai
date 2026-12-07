@@ -287,8 +287,8 @@ nativa, e o que um agente escrever numa nota de `feedback` (o objetivo, a chamad
 argumentos e a resposta, que podem citar cômodos e outros detalhes da planta) —, nem o IP nem
 o nome da máquina; as linhas de log podem citar nomes de arquivo, com a
 pasta pessoal trocada por `~`, e o token do MCP sai de todo relatório (menos da memória de um minidump, que vai como estava). O site e o editor no
-navegador enviam seus erros, tempos de carregamento e gravações de sessão mascaradas do mesmo
-jeito (veja a [política de privacidade](https://3dneweraai.com/privacy/)). Pela mesma chave, abrir o app conta um `app_open` —
+navegador enviam seus erros, tempos de carregamento e gravações de sessão do mesmo jeito,
+incluindo a área de desenho do editor, com os campos de formulário mascarados (veja a [política de privacidade](https://3dneweraai.com/privacy/)). Pela mesma chave, abrir o app conta um `app_open` —
 id sorteado da instalação, versão, sistema, arquitetura e modo —, o pedido de apoio conta um
 `support_prompt` quando aparece e qual botão o fechou, e os instaladores contam uma
 instalação e uma desinstalação, dizendo o sistema e se o app veio de uma versão publicada ou

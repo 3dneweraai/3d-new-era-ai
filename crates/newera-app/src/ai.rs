@@ -41,6 +41,48 @@ pub(crate) fn address(app: &NewEraApp) -> String {
         .unwrap_or_else(|| "http://127.0.0.1:7878/mcp".to_owned())
 }
 
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    /// Whether this frame drew something that works as a credential.
+    static SECRET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// What the page was last told.
+    static TOLD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Notes that this frame shows a credential (the MCP address). The page's
+/// session replay copies the canvas, and skips frames that show one.
+pub(crate) fn secret_shown() {
+    #[cfg(target_arch = "wasm32")]
+    SECRET.with(|s| s.set(true));
+}
+
+/// Tells the page, once the frame is laid out, whether it shows a
+/// credential: `data-replay-private` on `<body>`, which `site/sentry-init.js`
+/// reads before copying the canvas into a replay.
+pub(crate) struct FrameSecrets;
+
+impl Drop for FrameSecrets {
+    fn drop(&mut self) {
+        #[cfg(target_arch = "wasm32")]
+        {
+            let shown = SECRET.with(|s| s.replace(false));
+            if TOLD.with(|t| t.replace(shown)) == shown {
+                return;
+            }
+            if let Some(body) = web_sys::window()
+                .and_then(|w| w.document())
+                .and_then(|d| d.body())
+            {
+                let _ = if shown {
+                    body.set_attribute("data-replay-private", "")
+                } else {
+                    body.remove_attribute("data-replay-private")
+                };
+            }
+        }
+    }
+}
+
 /// Whether an AI can reach this window at all right now — a desktop with its
 /// server up, or a tab that has been switched on.
 pub(crate) fn reachable(app: &NewEraApp) -> bool {
@@ -406,6 +448,8 @@ fn card<R>(ui: &mut egui::Ui, t: crate::theme::Tokens, body: impl FnOnce(&mut eg
 /// The panel: where this window stands, what to paste to reach it, and what
 /// the AI has done since. No steps to follow — a tab, a line to copy, done.
 pub(crate) fn panel(app: &mut NewEraApp, ctx: &egui::Context, chosen: &mut usize) -> bool {
+    // The address it shows lets whoever has it edit the project.
+    secret_shown();
     let mut close = false;
     let t = ctx.style_of(ctx.theme());
     let t = crate::theme::of(&t.visuals);
