@@ -91,10 +91,19 @@ pub fn run(document: SharedDocument, options: AppOptions) -> eframe::Result {
     gpu::watch_panics();
     gpu::keep(&document);
     let step = gpu::launch();
+    #[cfg_attr(not(target_os = "macos"), allow(unused_mut))]
+    let mut wgpu_options = wgpu_options(step.backends);
+    // A Mac whose GPU cannot build egui's pipeline is told so in a dialog
+    // (`after_window`), rather than aborting where nothing can unwind.
+    #[cfg(target_os = "macos")]
+    {
+        wgpu_options.wgpu_setup =
+            gpu::checked_device(&wgpu_options.wgpu_setup).map_err(eframe::Error::Wgpu)?;
+    }
     #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut native = eframe::NativeOptions {
         viewport,
-        wgpu_options: wgpu_options(step.backends),
+        wgpu_options,
         persistence_path: settings_file(),
         ..Default::default()
     };

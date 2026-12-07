@@ -42,6 +42,8 @@ web-time = "1.1"
 keyring = "4.2"
 newera-plugins.workspace = true
 newera-telemetry.workspace = true
+# The window's device made before the window, on a Mac (`gpu.rs`).
+pollster = "1.0"
 # The sign-in and the credits, from a thread that can wait on the network.
 ureq = { version = "3.4.2", default-features = false, features = ["rustls"] }
 

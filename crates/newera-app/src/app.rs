@@ -3093,6 +3093,11 @@ impl eframe::App for NewEraApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let _secrets = crate::ai::FrameSecrets;
         let ctx = ui.ctx().clone();
+        // A lost GPU draws nothing more: `output_hook` closes the window.
+        #[cfg(not(target_arch = "wasm32"))]
+        if crate::gpu::device_lost() {
+            return;
+        }
         // A browser canvas starts at 300×150 until the page lays it out; panel
         // sizes chosen then would stick, so wait for the real size.
         #[cfg(target_arch = "wasm32")]
@@ -3285,6 +3290,16 @@ impl eframe::App for NewEraApp {
         eframe::set_value(storage, SETTINGS_KEY, &self.settings);
         #[cfg(target_arch = "wasm32")]
         self.mirror();
+    }
+
+    /// Once the GPU is lost the window draws nothing more and closes; the
+    /// project was copied already, and the program opens again with it.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn output_hook(&mut self, _ctx: &egui::Context, output: &mut egui::FullOutput) {
+        if crate::gpu::device_lost() {
+            self.allow_close = true;
+            crate::gpu::stop_drawing(output);
+        }
     }
 }
 

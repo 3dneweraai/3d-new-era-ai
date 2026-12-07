@@ -3729,6 +3729,7 @@ dependencies = [
  "newera-render",
  "newera-sh3d",
  "newera-telemetry",
+ "pollster",
  "rfd",
  "serde",
  "serde_json",
