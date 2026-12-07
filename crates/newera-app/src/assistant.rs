@@ -1257,6 +1257,8 @@ mod snapshots {
             .with_size(egui::vec2(1280.0, 800.0))
             .with_step_dt(1.0 / 60.0)
             .with_accessibility_check(false)
+            // The old panel drew "✓", which the text font lacks: tofu, as it showed.
+            .allow_missing_glyphs()
             .wgpu()
             .build_eframe(move |cc| NewEraApp::new(cc, document, None));
         h.run_steps(3);
