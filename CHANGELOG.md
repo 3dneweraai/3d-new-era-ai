@@ -15,6 +15,11 @@ All notable changes to this project are documented here. The format follows
   door leaf. Every face that runs along the wall is now cut at its openings, as in the plan,
   and the jambs, sill and lintel reach from one face to the other.
 
+### Security
+
+- `serde_json` moves to 1.0.157: before it, deserializing a `RawValue` from a map skipped JSON
+  validation (RUSTSEC-2026-0649).
+
 ## [3.8.0] - 2026-12-06
 
 The assistant now catches chairs turned away from their table and pieces standing in an
