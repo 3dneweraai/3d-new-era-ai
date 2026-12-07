@@ -19,6 +19,8 @@ service, and its deployment, leave this repository.
 
 ### Added
 
+- `newera agent` runs on the project's credits with `NEWERA_HOSTED_TOKEN` (an access token of
+  your account) instead of `ANTHROPIC_API_KEY`.
 - On the hosted service, renders and exports run as jobs. A call waits up to 45 s; one that
   takes longer answers with a job id, and the new `render_status` tool gives its result once it
   ends (kept for an hour), says it is still running, or with `cancel=true` stops it. The account

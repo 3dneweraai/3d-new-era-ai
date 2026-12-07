@@ -326,8 +326,22 @@ impl Anthropic {
     }
 
     /// The key from `ANTHROPIC_API_KEY` and, if set, the address from
-    /// `ANTHROPIC_BASE_URL`.
+    /// `ANTHROPIC_BASE_URL`. With `NEWERA_HOSTED_TOKEN` (an access token of
+    /// the account, from the editor's sign-in), the project's credits instead
+    /// of a key: the hosted service, or `ANTHROPIC_BASE_URL` when set.
     pub fn from_env() -> Result<Self, String> {
+        let base = std::env::var("ANTHROPIC_BASE_URL")
+            .ok()
+            .filter(|u| !u.trim().is_empty());
+        if let Some(token) = std::env::var("NEWERA_HOSTED_TOKEN")
+            .ok()
+            .filter(|t| !t.trim().is_empty())
+        {
+            return Ok(Self::hosted(
+                token.trim(),
+                base.unwrap_or_else(|| HOSTED_BASE_URL.to_owned()),
+            ));
+        }
         let key = std::env::var("ANTHROPIC_API_KEY")
             .ok()
             .filter(|k| !k.trim().is_empty())
@@ -336,9 +350,6 @@ impl Anthropic {
                  (preferably in a workspace with a spending limit) and export it; \
                  .env.example shows the variable's name.",
             )?;
-        let base = std::env::var("ANTHROPIC_BASE_URL")
-            .ok()
-            .filter(|u| !u.trim().is_empty());
         Ok(Self::new(key, base))
     }
 }
