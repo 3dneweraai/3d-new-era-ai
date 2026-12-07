@@ -73,7 +73,6 @@ fn report_panic(text: &str) {
     let Some(window) = web_sys::window() else {
         return;
     };
-    let _ = js_sys::Reflect::set(&window, &"__neweraPanicked".into(), &JsValue::TRUE);
     let error = js_sys::Error::new(text);
     error.set_name("panic");
     let Ok(sentry) = js_sys::Reflect::get(&window, &"Sentry".into()) else {
@@ -82,10 +81,13 @@ fn report_panic(text: &str) {
     if sentry.is_undefined() || sentry.is_null() {
         return;
     }
+    // The page is marked only once the panic was handed to Sentry: when it
+    // was not, the trap that follows is the only report and must be kept.
     if let Ok(capture) = js_sys::Reflect::get(&sentry, &"captureException".into())
         && let Some(capture) = capture.dyn_ref::<js_sys::Function>()
+        && capture.call1(&sentry, &error).is_ok()
     {
-        let _ = capture.call1(&sentry, &error);
+        let _ = js_sys::Reflect::set(&window, &"__neweraPanicked".into(), &JsValue::TRUE);
     }
 }
 
