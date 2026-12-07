@@ -79,7 +79,9 @@ pub trait Remote: Send + Sync + std::fmt::Debug {
     ) -> std::pin::Pin<Box<dyn std::future::Future<Output = anyhow::Result<Value>> + Send>>;
 
     /// Whether it answers `tool` at once, with no project and no job: a
-    /// read of the account (what is left of it, say). None by default.
+    /// read of the account (what is left of it, say). Only for tools it adds
+    /// itself ([`Remote::tools`]): the engine never hands it one of the
+    /// editor's own. None by default.
     fn answers(&self, _tool: &str) -> bool {
         false
     }
@@ -405,7 +407,9 @@ impl Engine {
             }
             _ => {}
         }
-        if let Some(remote) = self.remote.get().filter(|r| r.answers(name)) {
+        if let Some(remote) = self.remote.get().filter(|_| self.remote_only(name))
+            && remote.answers(name)
+        {
             return remote
                 .answer(db.clone(), account.to_owned(), name.to_owned(), args)
                 .await;
