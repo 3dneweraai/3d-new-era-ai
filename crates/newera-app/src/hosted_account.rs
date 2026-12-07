@@ -228,6 +228,31 @@ impl Account {
         self.want_credits = true;
     }
 
+    /// An account signed in with what the service would have said, for the
+    /// pictures of the panel: no keychain, no network.
+    #[cfg(test)]
+    pub(crate) fn signed_in_for_test(credits: Option<Credits>) -> Self {
+        Self {
+            loaded: true,
+            stored: Stored {
+                client_id: "test".into(),
+                redirect_uri: String::new(),
+                tokens: Some(Tokens {
+                    access: "a".into(),
+                    refresh: "r".into(),
+                    expires_at: u64::MAX,
+                }),
+            },
+            balance: credits.as_ref().map(|c| Balance {
+                credits: c.credits,
+                enabled: c.ai_enabled,
+            }),
+            balance_at: Some(Instant::now()),
+            credits,
+            ..Self::default()
+        }
+    }
+
     /// Starts signing in.
     pub(crate) fn sign_in(&mut self, ctx: &egui::Context) {
         self.load();
@@ -332,8 +357,12 @@ impl Account {
             return;
         }
         let access = tokens.access.clone();
-        if self.want_credits {
+        // The header needs what only the credits carry (where to buy, the
+        // link code, the free photos): read once, then the lighter balance.
+        if self.want_credits || self.credits.is_none() {
             self.want_credits = false;
+            // A failed read waits as long as a stale balance does.
+            self.balance_at = Some(Instant::now());
             self.job = Some(spawn(
                 hosted::get_call(format!("{BASE}/credits/v1"), &access),
                 ctx,

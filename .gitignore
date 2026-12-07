@@ -36,3 +36,8 @@ examples/agent-bench/
 # Local secrets for the hosted service.
 crates/newera-cloud/local/app.env
 packaging/flatpak/cargo-sources.json
+
+# egui_kittest writes these beside a picture that moved
+crates/newera-app/tests/snapshots/*.new.png
+crates/newera-app/tests/snapshots/*.diff.png
+crates/newera-app/tests/snapshots/*.old.png

@@ -93,6 +93,13 @@ scripts/changed-kind.sh README.md   # code=false docs=true
 - **Units are centimeters.** Name fields after what they measure, and document units.
 - **Tests**: core logic gets unit tests; MCP tools get tests for their wire format;
   end-to-end behavior goes in `scripts/mcp-smoke.sh` when it crosses processes.
+- **Pictures of the UI**: the `snapshots` tests in `crates/newera-app` draw a panel with
+  wgpu and compare it with `crates/newera-app/tests/snapshots/*.png`. They are `#[ignore]`d
+  in the test job and run in CI's *Review snapshot* job on lavapipe, so the pixels are the
+  same on every run. When a picture moves, that job fails and uploads the new ones as the
+  `ui-snapshots` artifact: look at them, and commit the ones that are right. Locally,
+  `UPDATE_SNAPSHOTS=1 cargo test -p newera-app --lib -- --ignored snapshots::` draws them
+  with your own GPU, which may differ from CI's by a few pixels.
 - **No code from Sweet Home 3D** (or other GPL projects): it's a functional reference
   only. Every asset needs a known, redistributable license.
 - Commit messages: [Conventional Commits](https://www.conventionalcommits.org)

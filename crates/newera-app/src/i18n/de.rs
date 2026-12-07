@@ -1570,6 +1570,68 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         }
         "Erro do provedor: {}" => "Fehler des Anbieters: {}",
         "Custo estimado desta conversa: US$ {}" => "Geschätzte Kosten dieses Gesprächs: {} US-$",
+        // The assistant as a chat.
+        "Conferindo o layout" => "Grundriss wird geprüft …",
+        "Procurando no catálogo" => "Katalog wird durchsucht …",
+        "Colocando móveis" => "Möbel werden platziert …",
+        "Escolhendo acabamentos" => "Oberflächen werden gewählt …",
+        "Projetando a marcenaria" => "Schreinerarbeiten werden entworfen …",
+        "Verificando o projeto" => "Projekt wird geprüft …",
+        "Gerando imagem" => "Bild wird erzeugt …",
+        "Pensando…" => "Denkt nach …",
+        "Feito" => "Fertig",
+        "{} passo|{} passos" => "{} Schritt|{} Schritte",
+        "Ver os passos" => "Schritte anzeigen",
+        "Modelo local: {}" => "Lokales Modell: {}",
+        "Sua chave: {}" => "Ihr Schlüssel: {}",
+        "Entre e ganhe {} fotos grátis na nuvem" => {
+            "Melden Sie sich an und erhalten Sie {} kostenlose Cloud-Fotos"
+        }
+        "O assistente funciona com créditos: assine o Pro ou compre um pacote quando precisar." => {
+            "Der Assistent läuft mit Credits: Abonnieren Sie Pro oder kaufen Sie bei Bedarf ein Paket."
+        }
+        "Entrar" => "Anmelden",
+        "{} de {} fotos grátis" => "{} von {} kostenlosen Fotos übrig",
+        "Foto na nuvem, depois das grátis: {} créditos" => {
+            "Cloud-Foto nach den kostenlosen: {} Credits"
+        }
+        "Assinar Pro" => "Pro abonnieren",
+        "Comprar créditos" => "Credits kaufen",
+        "Seus créditos acabaram" => "Ihre Credits sind aufgebraucht",
+        "Assine o Pro ou compre um pacote para continuar. Os créditos entram assim que o pagamento é confirmado." => {
+            "Abonnieren Sie Pro oder kaufen Sie ein Paket, um weiterzumachen. Die Credits kommen an, sobald die Zahlung bestätigt ist."
+        }
+        "Pro · US$ {}/ano" => "Pro · {} US-$/Jahr",
+        "Pro · US$ {}/mês" => "Pro · {} US-$/Monat",
+        "Pro · US$ {}" => "Pro · {} US-$",
+        "{} créditos · US$ {}" => "{} Credits · {} US-$",
+        "Código da conta" => "Kontocode",
+        "Vai pagar com outro e-mail? Cole este código na nota do Buy Me a Coffee." => {
+            "Zahlen Sie mit einer anderen E-Mail? Fügen Sie diesen Code in die Notiz bei Buy Me a Coffee ein."
+        }
+        "Mobiliar um quarto 4×5 m" => "Ein Schlafzimmer von 4×5 m einrichten",
+        "Corrigir móveis virados para a parede" => "Möbel korrigieren, die zur Wand zeigen",
+        "Gerar uma foto da sala" => "Ein Foto vom Wohnzimmer erzeugen",
+        "Iluminar melhor a cozinha" => "Die Küche besser beleuchten",
+        "O que vamos fazer no projeto?" => "Was machen wir im Projekt?",
+        "Peça em palavras: o assistente desenha, mobilia e gera imagens no projeto aberto. Cada pedido se desfaz com um Ctrl+Z." => {
+            "Bitten Sie in Worten: Der Assistent zeichnet, richtet ein und erzeugt Bilder im offenen Projekt. Jede Anfrage lässt sich mit einem Strg+Z rückgängig machen."
+        }
+        "Padrão · ~{} créditos" => "Standard · ~{} Credits",
+        "Pensar mais · ~{} créditos" => "Gründlicher · ~{} Credits",
+        "Padrão · sua chave" => "Standard · Ihr Schlüssel",
+        "Pensar mais · sua chave" => "Gründlicher · Ihr Schlüssel",
+        "Pensar mais usa um modelo maior: acerta mais e custa cerca de 8 vezes mais." => {
+            "Gründlicher nutzt ein größeres Modell: trifft öfter und kostet etwa achtmal so viel."
+        }
+        "Avançado: usar sua própria chave" => "Erweitert: eigenen Schlüssel verwenden",
+        "O assistente usa os créditos do 3D New Era. Aqui ele passa a usar a sua própria chave de API, que vai direto ao provedor e é cobrada por ele, ou um modelo no seu computador, de graça." => {
+            "Der Assistent nutzt das Guthaben von 3D New Era. Hier kann er stattdessen Ihren eigenen API-Schlüssel verwenden, der direkt an den Anbieter geht und von ihm abgerechnet wird, oder kostenlos ein Modell auf Ihrem Computer."
+        }
+        "Sem créditos para este pedido." => "Nicht genug Credits für diese Anfrage.",
+        "Falta a chave de API. Cole-a em Preferências → Avançado." => {
+            "Der API-Schlüssel fehlt. Fügen Sie ihn unter Einstellungen → Erweitert ein."
+        }
         _ => return None,
     })
 }

@@ -117,6 +117,24 @@ por minutos.
 Depois é só pedir, por exemplo: *"Desenhe um quarto de 4 × 5 m com porta e janela,
 mobilie e gere uma foto."*
 
+### O assistente embutido
+
+O editor também tem um assistente próprio, no painel que abre junto com ele (a varinha na
+barra de ferramentas abre e fecha): peça em palavras e ele desenha, mobilia e gera imagens
+no projeto aberto, e cada pedido se desfaz com um Ctrl+Z. Ele usa as mesmas ferramentas do
+servidor MCP.
+
+- **Com créditos (padrão).** Entre com a sua conta do 3D New Era: contas novas ganham 20
+  fotos grátis na nuvem. O assistente funciona com créditos pré-pagos, do Pro (US$ 15 por
+  mês ou US$ 150 por ano) ou de pacotes avulsos (1.000 créditos por US$ 10, 2.100 por
+  US$ 20), comprados pelo Buy Me a Coffee. Vai pagar com outro e-mail? Cole o código da sua
+  conta (`NE-…`, que aparece no painel) na nota do pagamento.
+- **De graça, com a sua própria chave ou um modelo local.** Em *Editar → Preferências →
+  Avançado: usar sua própria chave*, escolha Anthropic, OpenAI ou OpenRouter e cole a sua
+  chave de API, que vai direto ao provedor e é cobrada por ele, ou escolha o Ollama e rode
+  um modelo no seu computador sem pagar nada. A chave fica no chaveiro do sistema (no
+  navegador, no armazenamento da página).
+
 ### Configurar o cliente
 
 Um clique, com o app instalado:
@@ -304,8 +322,10 @@ sem enviar nada sobre a instalação, e avisa na barra de status quando há uma 
 
 ## Apoie o projeto
 
-Tudo acima é gratuito, sem limites, e continua gratuito. Não há plano pago, e o apoio não
-libera nada a mais: todo mundo já tem tudo. Ele paga o servidor, os certificados de
+Tudo acima é gratuito, sem limites, e continua gratuito. A única coisa paga é o
+[assistente embutido](#o-assistente-embutido) com os créditos do projeto, e ele também
+funciona de graça com a sua própria chave ou um modelo local. O apoio não libera nada a
+mais: todo mundo já tem tudo. Ele paga o servidor, os certificados de
 assinatura de código e as taxas das lojas, e compra o tempo que vira funcionalidade nova. Se
 o 3D New Era AI te poupa tempo, dá para ajudar de dois jeitos:
 

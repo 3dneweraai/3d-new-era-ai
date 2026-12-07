@@ -45,6 +45,12 @@ pub(crate) struct Tokens {
     pub(crate) ok: Color32,
     pub(crate) warn: Color32,
     pub(crate) danger: Color32,
+    /// The assistant's conversation: the site's night, a shade under the
+    /// panels, so the chat reads as a page of its own.
+    pub(crate) chat: Color32,
+    /// What sits on the conversation: a reply's card, the composer, the
+    /// account's strip — the site's cards.
+    pub(crate) card: Color32,
 }
 
 /// Night: the studio after hours, warm charcoal and a blue that glows.
@@ -65,6 +71,9 @@ pub(crate) const NIGHT: Tokens = Tokens {
     ok: Color32::from_rgb(92, 196, 143),
     warn: Color32::from_rgb(232, 177, 101),
     danger: Color32::from_rgb(226, 112, 95),
+    // The site's night (#121210) and card (#1c1b18).
+    chat: Color32::from_rgb(18, 18, 16),
+    card: Color32::from_rgb(28, 27, 24),
 };
 
 /// Day: the same studio with the blinds open — paper, ink, blueprint.
@@ -85,6 +94,8 @@ pub(crate) const DAY: Tokens = Tokens {
     ok: Color32::from_rgb(31, 122, 77),
     warn: Color32::from_rgb(168, 98, 15),
     danger: Color32::from_rgb(176, 58, 43),
+    chat: Color32::from_rgb(246, 243, 236),
+    card: Color32::from_rgb(255, 255, 255),
 };
 
 pub(crate) const fn tokens(dark: bool) -> Tokens {
@@ -446,7 +457,7 @@ mod tests {
             (a.max(b) + 0.05) / (a.min(b) + 0.05)
         }
         for t in [NIGHT, DAY] {
-            for surface in [t.surface, t.raised, t.inset, t.accent_soft] {
+            for surface in [t.surface, t.raised, t.inset, t.accent_soft, t.chat, t.card] {
                 assert!(
                     ratio(t.ink, surface) >= 4.5,
                     "ink on {surface:?}: {:.2}",

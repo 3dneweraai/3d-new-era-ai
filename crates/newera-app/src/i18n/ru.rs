@@ -1571,6 +1571,68 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Custo estimado desta conversa: US$ {}" => {
             "Ориентировочная стоимость этого разговора: {} долл. США"
         }
+        // The assistant as a chat.
+        "Conferindo o layout" => "Проверка планировки",
+        "Procurando no catálogo" => "Поиск в каталоге",
+        "Colocando móveis" => "Расстановка мебели",
+        "Escolhendo acabamentos" => "Выбор отделки",
+        "Projetando a marcenaria" => "Проектирование столярки",
+        "Verificando o projeto" => "Проверка проекта",
+        "Gerando imagem" => "Создание изображения",
+        "Pensando…" => "Думаю…",
+        "Feito" => "Готово",
+        "{} passo|{} passos" => "{} шаг|{} шага|{} шагов",
+        "Ver os passos" => "Показать шаги",
+        "Modelo local: {}" => "Локальная модель: {}",
+        "Sua chave: {}" => "Ваш ключ: {}",
+        "Entre e ganhe {} fotos grátis na nuvem" => {
+            "Войдите и получите {} бесплатных фото в облаке"
+        }
+        "O assistente funciona com créditos: assine o Pro ou compre um pacote quando precisar." => {
+            "Ассистент работает на кредитах: оформите Pro или купите пакет, когда понадобится."
+        }
+        "Entrar" => "Войти",
+        "{} de {} fotos grátis" => "Осталось {} из {} бесплатных фото",
+        "Foto na nuvem, depois das grátis: {} créditos" => {
+            "Фото в облаке после бесплатных: {} кредитов"
+        }
+        "Assinar Pro" => "Оформить Pro",
+        "Comprar créditos" => "Купить кредиты",
+        "Seus créditos acabaram" => "Кредиты закончились",
+        "Assine o Pro ou compre um pacote para continuar. Os créditos entram assim que o pagamento é confirmado." => {
+            "Оформите Pro или купите пакет, чтобы продолжить. Кредиты поступят, как только платёж будет подтверждён."
+        }
+        "Pro · US$ {}/ano" => "Pro · {} долл. США/год",
+        "Pro · US$ {}/mês" => "Pro · {} долл. США/мес.",
+        "Pro · US$ {}" => "Pro · {} долл. США",
+        "{} créditos · US$ {}" => "{} кредитов · {} долл. США",
+        "Código da conta" => "Код учётной записи",
+        "Vai pagar com outro e-mail? Cole este código na nota do Buy Me a Coffee." => {
+            "Платите с другой почты? Вставьте этот код в примечание в Buy Me a Coffee."
+        }
+        "Mobiliar um quarto 4×5 m" => "Обставить спальню 4×5 м",
+        "Corrigir móveis virados para a parede" => "Исправить мебель, повёрнутую к стене",
+        "Gerar uma foto da sala" => "Создать фото гостиной",
+        "Iluminar melhor a cozinha" => "Лучше осветить кухню",
+        "O que vamos fazer no projeto?" => "Что сделаем в проекте?",
+        "Peça em palavras: o assistente desenha, mobilia e gera imagens no projeto aberto. Cada pedido se desfaz com um Ctrl+Z." => {
+            "Просите словами: ассистент чертит, расставляет мебель и создаёт изображения в открытом проекте. Каждый запрос отменяется одним Ctrl+Z."
+        }
+        "Padrão · ~{} créditos" => "Стандарт · ~{} кредитов",
+        "Pensar mais · ~{} créditos" => "Думать дольше · ~{} кредитов",
+        "Padrão · sua chave" => "Стандарт · ваш ключ",
+        "Pensar mais · sua chave" => "Думать дольше · ваш ключ",
+        "Pensar mais usa um modelo maior: acerta mais e custa cerca de 8 vezes mais." => {
+            "«Думать дольше» использует модель больше: точнее и примерно в 8 раз дороже."
+        }
+        "Avançado: usar sua própria chave" => "Дополнительно: свой ключ",
+        "O assistente usa os créditos do 3D New Era. Aqui ele passa a usar a sua própria chave de API, que vai direto ao provedor e é cobrada por ele, ou um modelo no seu computador, de graça." => {
+            "Ассистент работает на кредитах 3D New Era. Здесь можно вместо этого указать свой ключ API, который идёт прямо к поставщику и оплачивается ему, или бесплатно использовать модель на вашем компьютере."
+        }
+        "Sem créditos para este pedido." => "Недостаточно кредитов для этого запроса.",
+        "Falta a chave de API. Cole-a em Preferências → Avançado." => {
+            "Нет ключа API. Вставьте его в Настройках → Дополнительно."
+        }
         _ => return None,
     })
 }

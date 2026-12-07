@@ -5632,6 +5632,258 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Coût estimé de cette conversation : {} $ US",
             "Орієнтовна вартість цієї розмови: {} дол. США",
         ],
+        // The assistant as a chat.
+        "Conferindo o layout" => [
+            "Checking the layout",
+            "Revisando la distribución",
+            "Vérification de l'agencement",
+            "Перевірка планування",
+        ],
+        "Procurando no catálogo" => [
+            "Searching the catalog",
+            "Buscando en el catálogo",
+            "Recherche dans le catalogue",
+            "Пошук у каталозі",
+        ],
+        "Colocando móveis" => [
+            "Placing furniture",
+            "Colocando muebles",
+            "Placement des meubles",
+            "Розставлення меблів",
+        ],
+        "Escolhendo acabamentos" => [
+            "Choosing finishes",
+            "Eligiendo acabados",
+            "Choix des finitions",
+            "Вибір оздоблення",
+        ],
+        "Projetando a marcenaria" => [
+            "Designing the joinery",
+            "Diseñando la carpintería",
+            "Conception de la menuiserie",
+            "Проєктування столярки",
+        ],
+        "Verificando o projeto" => [
+            "Reviewing the project",
+            "Revisando el proyecto",
+            "Vérification du projet",
+            "Перевірка проєкту",
+        ],
+        "Gerando imagem" => [
+            "Rendering an image",
+            "Generando la imagen",
+            "Création de l'image",
+            "Створення зображення",
+        ],
+        "Pensando…" => ["Thinking…", "Pensando…", "Réflexion…", "Думаю…"],
+        "Feito" => ["Done", "Hecho", "Terminé", "Готово"],
+        "{} passo|{} passos" => [
+            "{} step|{} steps",
+            "{} paso|{} pasos",
+            "{} étape|{} étapes",
+            "{} крок|{} кроки|{} кроків",
+        ],
+        "Ver os passos" => [
+            "Show the steps",
+            "Ver los pasos",
+            "Voir les étapes",
+            "Показати кроки",
+        ],
+        "Modelo local: {}" => [
+            "Local model: {}",
+            "Modelo local: {}",
+            "Modèle local : {}",
+            "Локальна модель: {}",
+        ],
+        "Sua chave: {}" => [
+            "Your key: {}",
+            "Tu clave: {}",
+            "Votre clé : {}",
+            "Ваш ключ: {}",
+        ],
+        "Entre e ganhe {} fotos grátis na nuvem" => [
+            "Sign in and get {} free cloud photos",
+            "Inicia sesión y recibe {} fotos gratis en la nube",
+            "Connectez-vous et recevez {} photos gratuites dans le cloud",
+            "Увійдіть і отримайте {} безкоштовних фото в хмарі",
+        ],
+        "O assistente funciona com créditos: assine o Pro ou compre um pacote quando precisar." => {
+            [
+                "The assistant runs on credits: subscribe to Pro or buy a pack when you need one.",
+                "El asistente funciona con créditos: suscríbete a Pro o compra un paquete cuando lo necesites.",
+                "L'assistant fonctionne avec des crédits : abonnez-vous à Pro ou achetez un pack quand vous en avez besoin.",
+                "Асистент працює на кредитах: оформіть Pro або купіть пакет, коли знадобиться.",
+            ]
+        }
+        "Entrar" => ["Sign in", "Iniciar sesión", "Se connecter", "Увійти"],
+        "{} de {} fotos grátis" => [
+            "{} of {} free photos left",
+            "Quedan {} de {} fotos gratis",
+            "{} sur {} photos gratuites restantes",
+            "Залишилось {} з {} безкоштовних фото",
+        ],
+        "Foto na nuvem, depois das grátis: {} créditos" => [
+            "Cloud photo, after the free ones: {} credits",
+            "Foto en la nube, después de las gratis: {} créditos",
+            "Photo dans le cloud, après les gratuites : {} crédits",
+            "Фото в хмарі після безкоштовних: {} кредитів",
+        ],
+        "Assinar Pro" => [
+            "Subscribe to Pro",
+            "Suscribirse a Pro",
+            "S'abonner à Pro",
+            "Оформити Pro",
+        ],
+        "Comprar créditos" => [
+            "Buy credits",
+            "Comprar créditos",
+            "Acheter des crédits",
+            "Купити кредити",
+        ],
+        "Seus créditos acabaram" => [
+            "You are out of credits",
+            "Se acabaron tus créditos",
+            "Vous n'avez plus de crédits",
+            "Кредити закінчилися",
+        ],
+        "Assine o Pro ou compre um pacote para continuar. Os créditos entram assim que o pagamento é confirmado." => {
+            [
+                "Subscribe to Pro or buy a pack to continue. The credits arrive as soon as the payment is confirmed.",
+                "Suscríbete a Pro o compra un paquete para continuar. Los créditos llegan en cuanto se confirma el pago.",
+                "Abonnez-vous à Pro ou achetez un pack pour continuer. Les crédits arrivent dès que le paiement est confirmé.",
+                "Оформіть Pro або купіть пакет, щоб продовжити. Кредити надійдуть, щойно платіж буде підтверджено.",
+            ]
+        }
+        "Pro · US$ {}/ano" => [
+            "Pro · US$ {}/year",
+            "Pro · US$ {}/año",
+            "Pro · {} $ US/an",
+            "Pro · {} дол. США/рік",
+        ],
+        "Pro · US$ {}/mês" => [
+            "Pro · US$ {}/month",
+            "Pro · US$ {}/mes",
+            "Pro · {} $ US/mois",
+            "Pro · {} дол. США/міс.",
+        ],
+        "Pro · US$ {}" => [
+            "Pro · US$ {}",
+            "Pro · US$ {}",
+            "Pro · {} $ US",
+            "Pro · {} дол. США",
+        ],
+        "{} créditos · US$ {}" => [
+            "{} credits · US$ {}",
+            "{} créditos · US$ {}",
+            "{} crédits · {} $ US",
+            "{} кредитів · {} дол. США",
+        ],
+        "Código da conta" => [
+            "Account code",
+            "Código de la cuenta",
+            "Code du compte",
+            "Код облікового запису",
+        ],
+        "Vai pagar com outro e-mail? Cole este código na nota do Buy Me a Coffee." => [
+            "Paying with another email? Paste this code in the Buy Me a Coffee note.",
+            "¿Vas a pagar con otro correo? Pega este código en la nota de Buy Me a Coffee.",
+            "Vous payez avec une autre adresse e-mail ? Collez ce code dans la note de Buy Me a Coffee.",
+            "Платите з іншої пошти? Вставте цей код у примітку в Buy Me a Coffee.",
+        ],
+        "Mobiliar um quarto 4×5 m" => [
+            "Furnish a 4×5 m bedroom",
+            "Amueblar un dormitorio de 4×5 m",
+            "Meubler une chambre de 4×5 m",
+            "Умеблювати спальню 4×5 м",
+        ],
+        "Corrigir móveis virados para a parede" => [
+            "Fix furniture facing the wall",
+            "Corregir muebles mirando a la pared",
+            "Corriger les meubles tournés vers le mur",
+            "Виправити меблі, повернуті до стіни",
+        ],
+        "Gerar uma foto da sala" => [
+            "Render a photo of the living room",
+            "Generar una foto de la sala",
+            "Créer une photo du séjour",
+            "Створити фото вітальні",
+        ],
+        "Iluminar melhor a cozinha" => [
+            "Light the kitchen better",
+            "Iluminar mejor la cocina",
+            "Mieux éclairer la cuisine",
+            "Краще освітлити кухню",
+        ],
+        "O que vamos fazer no projeto?" => [
+            "What shall we do in the project?",
+            "¿Qué hacemos en el proyecto?",
+            "Que faisons-nous dans le projet ?",
+            "Що зробимо в проєкті?",
+        ],
+        "Peça em palavras: o assistente desenha, mobilia e gera imagens no projeto aberto. Cada pedido se desfaz com um Ctrl+Z." => {
+            [
+                "Ask in words: the assistant draws, furnishes and renders images in the open project. Each request undoes with one Ctrl+Z.",
+                "Pide con palabras: el asistente dibuja, amuebla y genera imágenes en el proyecto abierto. Cada pedido se deshace con un Ctrl+Z.",
+                "Demandez avec des mots : l'assistant dessine, meuble et crée des images dans le projet ouvert. Chaque demande s'annule avec un Ctrl+Z.",
+                "Просіть словами: асистент креслить, умебльовує й створює зображення у відкритому проєкті. Кожен запит скасовується одним Ctrl+Z.",
+            ]
+        }
+        "Padrão · ~{} créditos" => [
+            "Standard · ~{} credits",
+            "Estándar · ~{} créditos",
+            "Standard · ~{} crédits",
+            "Стандарт · ~{} кредитів",
+        ],
+        "Pensar mais · ~{} créditos" => [
+            "Think more · ~{} credits",
+            "Pensar más · ~{} créditos",
+            "Réfléchir plus · ~{} crédits",
+            "Думати більше · ~{} кредитів",
+        ],
+        "Padrão · sua chave" => [
+            "Standard · your key",
+            "Estándar · tu clave",
+            "Standard · votre clé",
+            "Стандарт · ваш ключ",
+        ],
+        "Pensar mais · sua chave" => [
+            "Think more · your key",
+            "Pensar más · tu clave",
+            "Réfléchir plus · votre clé",
+            "Думати більше · ваш ключ",
+        ],
+        "Pensar mais usa um modelo maior: acerta mais e custa cerca de 8 vezes mais." => [
+            "Think more uses a larger model: it gets more right and costs about 8 times more.",
+            "Pensar más usa un modelo mayor: acierta más y cuesta unas 8 veces más.",
+            "Réfléchir plus utilise un modèle plus grand : plus juste, environ 8 fois plus cher.",
+            "Думати більше використовує більшу модель: точніше й приблизно у 8 разів дорожче.",
+        ],
+        "Avançado: usar sua própria chave" => [
+            "Advanced: use your own key",
+            "Avanzado: usar tu propia clave",
+            "Avancé : utiliser votre propre clé",
+            "Додатково: власний ключ",
+        ],
+        "O assistente usa os créditos do 3D New Era. Aqui ele passa a usar a sua própria chave de API, que vai direto ao provedor e é cobrada por ele, ou um modelo no seu computador, de graça." => {
+            [
+                "The assistant runs on 3D New Era credits. Here it can use your own API key instead, which goes straight to the provider and is billed by it, or a model on your computer, for free.",
+                "El asistente usa los créditos de 3D New Era. Aquí puede usar tu propia clave de API, que va directo al proveedor y la cobra él, o un modelo en tu computadora, gratis.",
+                "L'assistant utilise les crédits de 3D New Era. Ici, il peut utiliser votre propre clé d'API, envoyée directement au fournisseur qui la facture, ou un modèle sur votre ordinateur, gratuitement.",
+                "Асистент працює на кредитах 3D New Era. Тут можна натомість використати власний ключ API, який іде просто до постачальника і оплачується йому, або модель на вашому комп'ютері, безкоштовно.",
+            ]
+        }
+        "Sem créditos para este pedido." => [
+            "Not enough credits for this request.",
+            "No hay créditos para este pedido.",
+            "Pas assez de crédits pour cette demande.",
+            "Недостатньо кредитів для цього запиту.",
+        ],
+        "Falta a chave de API. Cole-a em Preferências → Avançado." => [
+            "The API key is missing. Paste it in Preferences → Advanced.",
+            "Falta la clave de API. Pégala en Preferencias → Avanzado.",
+            "La clé d'API manque. Collez-la dans Préférences → Avancé.",
+            "Бракує ключа API. Вставте його в Налаштуваннях → Додатково.",
+        ],
         _ => return None,
     })
 }

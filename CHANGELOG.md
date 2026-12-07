@@ -29,6 +29,23 @@ All notable changes to this project are documented here. The format follows
   which panics, where a panic cannot unwind. On a Mac the device is now made before the window,
   with the editor's own error handler, and egui's pipeline is tried on it first.
 
+- The assistant's panel reads as a chat and opens with the editor, on the desktop and in the
+  browser; closing it lasts until the next launch. Requests are bubbles on the right, replies
+  show bold, lists and code, and the tools a request calls fold into one live row that says
+  what it is doing ("Lendo o projeto", "Colocando móveis"), with the steps behind a toggle.
+  The box is pinned at the bottom: Enter sends, Shift+Enter breaks the line, and a chip shows
+  the mode and its rough cost. An empty conversation offers requests to start from.
+- The assistant runs on the project's credits by default. Signed out, a card offers sign-in
+  with 20 free cloud photos; signed in, the header shows the balance, the free photos left,
+  the price of a cloud photo, "Assinar Pro" and "Comprar créditos" (Buy Me a Coffee), and the
+  account's link code to paste in the payment's note when paying with another email. Out of
+  credits, a card offers Pro and the credit packs.
+- The person's own key (Anthropic, OpenAI, OpenRouter) and the local model (Ollama) move to
+  *Preferences → Advanced: use your own key*, and stay free and complete there.
+
+- "Escolha um modelo antes." no longer shows above a request that is running: every provider
+  has a default model, and what stopped one attempt goes as soon as a request goes.
+
 ## [3.9.0] - 2026-12-07
 
 The hosted service no longer locks an account after a render the client gave up on, and it
