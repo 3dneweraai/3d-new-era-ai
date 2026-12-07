@@ -3671,7 +3671,7 @@ dependencies = [
 
 [[package]]
 name = "newera"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3694,7 +3694,7 @@ dependencies = [
 
 [[package]]
 name = "newera-agent"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "newera-core",
  "newera-mcp",
@@ -3705,7 +3705,7 @@ dependencies = [
 
 [[package]]
 name = "newera-app"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "base64 0.23.1",
  "bytemuck",
@@ -3745,7 +3745,7 @@ dependencies = [
 
 [[package]]
 name = "newera-catalog"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "gltf",
  "newera-core",
@@ -3755,7 +3755,7 @@ dependencies = [
 
 [[package]]
 name = "newera-cloud"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "anyhow",
  "axum",
@@ -3782,7 +3782,7 @@ dependencies = [
 
 [[package]]
 name = "newera-core"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "geo",
  "image",
@@ -3795,7 +3795,7 @@ dependencies = [
 
 [[package]]
 name = "newera-draw"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "ab_glyph",
  "epaint_default_fonts",
@@ -3810,7 +3810,7 @@ dependencies = [
 
 [[package]]
 name = "newera-editor-web"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "console_error_panic_hook",
  "log",
@@ -3824,7 +3824,7 @@ dependencies = [
 
 [[package]]
 name = "newera-ergonomics"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "geo",
  "newera-core",
@@ -3835,7 +3835,7 @@ dependencies = [
 
 [[package]]
 name = "newera-joinery"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "newera-core",
  "schemars",
@@ -3845,7 +3845,7 @@ dependencies = [
 
 [[package]]
 name = "newera-mcp"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "async-trait",
  "axum",
@@ -3877,14 +3877,14 @@ dependencies = [
 
 [[package]]
 name = "newera-metal"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "cc",
 ]
 
 [[package]]
 name = "newera-plugins"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "newera-core",
  "serde",
@@ -3893,7 +3893,7 @@ dependencies = [
 
 [[package]]
 name = "newera-quantities"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "geo",
  "newera-core",
@@ -3904,7 +3904,7 @@ dependencies = [
 
 [[package]]
 name = "newera-relay"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -3922,7 +3922,7 @@ dependencies = [
 
 [[package]]
 name = "newera-render"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "ab_glyph",
  "bytemuck",
@@ -3941,7 +3941,7 @@ dependencies = [
 
 [[package]]
 name = "newera-server"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "axum",
  "futures-util",
@@ -3962,7 +3962,7 @@ dependencies = [
 
 [[package]]
 name = "newera-sh3d"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "image",
  "newera-catalog",
@@ -3973,7 +3973,7 @@ dependencies = [
 
 [[package]]
 name = "newera-telemetry"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "log",
  "sentry",
@@ -3987,7 +3987,7 @@ dependencies = [
 
 [[package]]
 name = "newera-web"
-version = "3.8.0"
+version = "3.9.0"
 dependencies = [
  "image",
  "newera-core",

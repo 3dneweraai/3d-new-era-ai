@@ -6,17 +6,16 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Removed
+## [3.9.0] - 2026-12-07
 
-- The paid parts of the hosted service leave this repository: the assistant on prepaid credits
-  (`/ai/v1/*`), its ledger and migration `0007_ai_credits`, the billing and the daily
-  reconciliation. The production service, which builds on `newera-cloud` as a library,
-  brings them. What v3.7.0 to v3.8.0 published stays under its license.
-  - `newera-cloud` no longer has the `hosted-ai` feature. A database that already applied `0007`
-    is still accepted: `database` leaves alone migrations it does not know.
-  - The assistant's benchmark (`examples/agent-bench`) and its measured runs leave too.
-  - The deployment of the hosted service (`deploy-vps.yml`, `deploy/`, `app.onboard`) moves
-    with it. A release of this repository no longer deploys anything.
+The hosted service no longer locks an account after a render the client gave up on, and it
+keeps its renders small: photos there are drafts of at most 800 × 600 in 45 s, and the desktop
+app renders the rest on your own machine. Longer renders and exports run as jobs. In the 3D, a
+door in a wall pulled askew by its junction opens again, and a finish's rotation turns the
+grain on the sides of furniture and solids. Session replays of the browser editor now show the
+program, without the MCP address. The assistant can run on the project's own credits, with a
+Credits panel. `serde_json` moves to 1.0.157 for two advisories. The paid parts of the hosted
+service, and its deployment, leave this repository.
 
 ### Added
 
@@ -91,6 +90,18 @@ All notable changes to this project are documented here. The format follows
   masked. Form fields stay masked, and a frame that shows the MCP address,
   which works as a credential, is not recorded. The privacy policy says so.
 
+### Removed
+
+- The paid parts of the hosted service leave this repository: the assistant on prepaid credits
+  (`/ai/v1/*`), its ledger and migration `0007_ai_credits`, the billing and the daily
+  reconciliation. The production service, which builds on `newera-cloud` as a library,
+  brings them. What v3.7.0 to v3.8.0 published stays under its license.
+  - `newera-cloud` no longer has the `hosted-ai` feature. A database that already applied `0007`
+    is still accepted: `database` leaves alone migrations it does not know.
+  - The assistant's benchmark (`examples/agent-bench`) and its measured runs leave too.
+  - The deployment of the hosted service (`deploy-vps.yml`, `deploy/`, `app.onboard`) moves
+    with it. A release of this repository no longer deploys anything.
+
 ### Fixed
 
 - A finish's rotation (`r90`) now turns the pattern or image on the sides of furniture and
@@ -115,6 +126,9 @@ All notable changes to this project are documented here. The format follows
 
 - `serde_json` moves to 1.0.157: before it, deserializing a `RawValue` from a map skipped JSON
   validation (RUSTSEC-2026-0649).
+
+- Session replays of the browser editor mask `body[data-mcp]`, where the editor keeps the MCP
+  address, which works as a credential.
 
 ## [3.8.0] - 2026-12-06
 
@@ -1965,7 +1979,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.8.0...HEAD
+[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.9.0...HEAD
+[3.9.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.1...v3.8.0
 [3.7.1]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.0...v3.7.1
 [3.7.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.6.0...v3.7.0
