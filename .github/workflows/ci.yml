@@ -227,13 +227,15 @@ jobs:
             target/wasm32-unknown-unknown/release/newera_editor_web.wasm
           cp target/wasm32-unknown-unknown/release/newera_web.wasm web/
           mkdir -p web/editor/assets && cp -r crates/newera-catalog/assets/seating web/editor/assets/
-      # The site's host takes no file over 25 MiB; the publish run found out
-      # for a month before anyone did.
-      - name: The editor fits the host
+      # The site's host takes no file over 25 MiB. This job builds without LTO
+      # and with 16 codegen units (see above), which makes the file larger than
+      # the one published: here it only has to stay within reach, and
+      # publish.yml checks the 25 MiB on the build that goes out.
+      - name: The editor stays within reach of the host's limit
         run: |
           size=$(stat -c %s web/editor/pkg/newera_editor_web_bg.wasm)
-          echo "editor wasm: $((size / 1048576)) MiB"
-          [ "$size" -le $((25 * 1048576)) ]
+          echo "editor wasm (no LTO): $((size / 1048576)) MiB"
+          [ "$size" -le $((28 * 1048576)) ]
       - name: Draw a wall in the browser
         run: |
           python3 -m http.server 8790 --bind 127.0.0.1 --directory web &
