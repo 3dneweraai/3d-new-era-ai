@@ -173,9 +173,39 @@ fn run(
                     budget.spent_micro += added;
                     Next::Finished(failed)
                 }
-                Ok(reply) => session.absorb(reply, &doc, &mut budget, &mut |e| {
-                    push(&live, &ctx, e);
-                }),
+                Ok(reply) => {
+                    // A photo or a 3D view path-traced here would hold the
+                    // page's only thread for as long as it takes, and the tab
+                    // (and the browser with it) would stop answering. They go
+                    // to the render worker, the one the MCP already uses, and
+                    // the session gets their answers ready.
+                    let renders: Vec<(String, String, serde_json::Value)> = reply
+                        .tool_uses()
+                        .filter(|(_, name, _)| in_worker(name))
+                        .map(|(id, name, input)| (id.to_owned(), name.to_owned(), input.clone()))
+                        .collect();
+                    let mut ready = std::collections::HashMap::new();
+                    for (id, name, input) in renders {
+                        let outcome = match crate::render_web::mcp(&doc, &name, input, &ctx).await {
+                            Ok(result) => newera_agent::tools::from_result(&result),
+                            Err(why) => newera_agent::tools::Outcome {
+                                content: vec![newera_agent::ResultPart::Text(why)],
+                                is_error: true,
+                            },
+                        };
+                        ready.insert(id, outcome);
+                    }
+                    session.absorb_with(
+                        reply,
+                        &mut budget,
+                        &mut |e| push(&live, &ctx, e),
+                        &mut |id, name, input| {
+                            ready
+                                .remove(id)
+                                .unwrap_or_else(|| newera_agent::tools::run(&doc, name, input))
+                        },
+                    )
+                }
             };
             if let Next::Finished(f) = next {
                 break f;
@@ -193,6 +223,14 @@ fn run(
             },
         );
     });
+}
+
+/// Tools the browser runs in the render worker, never on the page's thread:
+/// the ones that path-trace or rasterize the whole home.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn in_worker(name: &str) -> bool {
+    newera_agent::tools::offered(name)
+        && ["render_photo", "render_3d", "render_plan"].contains(&name)
 }
 
 /// Sends the provider's request through the page's `fetch` and returns the
@@ -234,6 +272,16 @@ async fn fetch(request: &newera_agent::HttpRequest) -> Result<(u16, String), Str
 
 #[cfg(test)]
 mod tests {
+    /// The renders a browser hands to its worker; everything else runs as
+    /// before.
+    #[test]
+    fn renders_go_to_the_worker() {
+        assert!(super::in_worker("render_photo"));
+        assert!(super::in_worker("render_3d"));
+        assert!(!super::in_worker("home"));
+        assert!(!super::in_worker("place"));
+    }
+
     use newera_agent::script::{Script, reply};
     use newera_core::{Document, SharedDocument};
     use serde_json::json;

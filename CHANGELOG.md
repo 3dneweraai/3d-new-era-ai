@@ -26,6 +26,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- In the browser editor, a photo asked of the assistant no longer freezes the tab and the
+  browser: its renders (photo, 3D view, plan) go to the render worker the MCP already uses,
+  instead of being path-traced on the page's only thread.
 - A GPU lost while the editor draws no longer ends in a crash. The window used to hand egui
   one more frame for the lost device, and egui panicked when it got no staging buffer for it.
   From the loss on the window draws nothing and closes, and the editor opens again with the

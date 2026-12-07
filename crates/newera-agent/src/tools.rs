@@ -163,7 +163,7 @@ fn files_named(input: &Value, out: &mut Vec<String>) {
 
 /// Reads an MCP `CallToolResult` already in JSON: text and images, and whether
 /// it is an error.
-fn from_result(result: &Value) -> Outcome {
+pub fn from_result(result: &Value) -> Outcome {
     let content = result
         .get("content")
         .and_then(Value::as_array)

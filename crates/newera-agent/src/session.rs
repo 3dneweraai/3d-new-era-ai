@@ -411,6 +411,21 @@ impl Session {
         budget: &mut Budget,
         on_event: &mut dyn FnMut(Event),
     ) -> Next {
+        self.absorb_with(reply, budget, on_event, &mut |_, name, input| {
+            crate::tools::run(document, name, input)
+        })
+    }
+
+    /// [`Session::absorb`], with the tool calls answered by `run` (the call's
+    /// id, the tool's name and its input). The browser renders images in a
+    /// worker, off the page's thread, and hands the answers in this way.
+    pub fn absorb_with(
+        &mut self,
+        reply: Reply,
+        budget: &mut Budget,
+        on_event: &mut dyn FnMut(Event),
+        run: &mut dyn FnMut(&str, &str, serde_json::Value) -> Outcome,
+    ) -> Next {
         // A priced call whose usage the provider left out cost an unknown
         // amount: its worst case counts as spent, and as unconfirmed.
         let cost = match self.price {
@@ -458,7 +473,7 @@ impl Session {
                         name: name.clone(),
                         input: input.clone(),
                     });
-                    let Outcome { content, is_error } = crate::tools::run(document, &name, input);
+                    let Outcome { content, is_error } = run(&id, &name, input);
                     self.tool_calls += 1;
                     if is_error {
                         self.tool_errors += 1;
