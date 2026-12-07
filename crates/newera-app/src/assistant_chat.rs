@@ -192,8 +192,8 @@ pub(crate) fn work(ui: &mut egui::Ui, w: &mut Work, running: bool) {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = 6.0;
                         let (mark, color) = match step.ok {
-                            Some(true) => ("✓", t.ok),
-                            Some(false) => ("✗", t.warn),
+                            Some(true) => (icon::CHECK_CIRCLE, t.ok),
+                            Some(false) => (icon::X_CIRCLE, t.warn),
                             None => ("·", t.accent),
                         };
                         ui.label(RichText::new(mark).color(color));

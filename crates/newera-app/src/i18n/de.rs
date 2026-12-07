@@ -1629,8 +1629,8 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Der Assistent nutzt das Guthaben von 3D New Era. Hier kann er stattdessen Ihren eigenen API-Schlüssel verwenden, der direkt an den Anbieter geht und von ihm abgerechnet wird, oder kostenlos ein Modell auf Ihrem Computer."
         }
         "Sem créditos para este pedido." => "Nicht genug Credits für diese Anfrage.",
-        "Falta a chave de API. Cole-a em Preferências → Avançado." => {
-            "Der API-Schlüssel fehlt. Fügen Sie ihn unter Einstellungen → Erweitert ein."
+        "Falta a chave de API. Cole-a em Preferências › Avançado." => {
+            "Der API-Schlüssel fehlt. Fügen Sie ihn unter Einstellungen › Erweitert ein."
         }
         _ => return None,
     })

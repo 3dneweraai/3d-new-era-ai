@@ -1500,7 +1500,7 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
         Mode::Anthropic | Mode::OpenAi | Mode::OpenRouter => {
             let Some(key) = crate::assistant_keys::load(mode.provider()) else {
                 app.assistant.cannot(crate::i18n::tr(
-                    "Falta a chave de API. Cole-a em Preferências → Avançado.",
+                    "Falta a chave de API. Cole-a em Preferências › Avançado.",
                 ));
                 app.preferences = true;
                 return;

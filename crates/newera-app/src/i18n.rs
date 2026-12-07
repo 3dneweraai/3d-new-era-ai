@@ -5878,11 +5878,11 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Pas assez de crédits pour cette demande.",
             "Недостатньо кредитів для цього запиту.",
         ],
-        "Falta a chave de API. Cole-a em Preferências → Avançado." => [
-            "The API key is missing. Paste it in Preferences → Advanced.",
-            "Falta la clave de API. Pégala en Preferencias → Avanzado.",
-            "La clé d'API manque. Collez-la dans Préférences → Avancé.",
-            "Бракує ключа API. Вставте його в Налаштуваннях → Додатково.",
+        "Falta a chave de API. Cole-a em Preferências › Avançado." => [
+            "The API key is missing. Paste it in Preferences › Advanced.",
+            "Falta la clave de API. Pégala en Preferencias › Avanzado.",
+            "La clé d'API manque. Collez-la dans Préférences › Avancé.",
+            "Бракує ключа API. Вставте його в Налаштуваннях › Додатково.",
         ],
         _ => return None,
     })

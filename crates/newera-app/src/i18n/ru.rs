@@ -1630,8 +1630,8 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Ассистент работает на кредитах 3D New Era. Здесь можно вместо этого указать свой ключ API, который идёт прямо к поставщику и оплачивается ему, или бесплатно использовать модель на вашем компьютере."
         }
         "Sem créditos para este pedido." => "Недостаточно кредитов для этого запроса.",
-        "Falta a chave de API. Cole-a em Preferências → Avançado." => {
-            "Нет ключа API. Вставьте его в Настройках → Дополнительно."
+        "Falta a chave de API. Cole-a em Preferências › Avançado." => {
+            "Нет ключа API. Вставьте его в Настройках › Дополнительно."
         }
         _ => return None,
     })
