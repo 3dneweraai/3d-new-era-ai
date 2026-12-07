@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The 3D opens a door in a wall pulled askew by its junction. A wall whose end joins a
+  partition drawn in two pieces, meeting a few centimetres off the wall's line, comes out with
+  its faces leaning: 5 cm over 90 cm in a reported plan. The plan cut the whole opening, but
+  the 3D only cut faces within 3° of the wall's line, so the leaning faces ran whole over the
+  door leaf. Every face that runs along the wall is now cut at its openings, as in the plan,
+  and the jambs, sill and lintel reach from one face to the other.
+
 ## [3.8.0] - 2026-12-06
 
 The assistant now catches chairs turned away from their table and pieces standing in an

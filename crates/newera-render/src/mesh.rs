@@ -389,8 +389,18 @@ impl Cutaway {
 pub type ModelSource<'a> = &'a dyn Fn(&Furniture) -> Option<newera_catalog::Mesh>;
 
 /// How far a wall face may lean off the wall's line, as the sine of the
-/// angle, and still be the long face its openings are cut in (about 3°).
+/// angle, and still count as one of its long faces (about 3°): the faces
+/// that take its skirting boards.
 const ALONG_WALL: f64 = 0.05;
+
+/// How far a wall face may turn off the wall's line, as the cosine of the
+/// angle, and still be cut where an opening runs through it (60°). The plan
+/// takes every part of a wall inside an opening's span out, whatever way its
+/// edges lean; the 3D cuts every face that runs along the wall, so that a
+/// wall pulled a few centimetres askew by a junction off its line (5 cm over
+/// 90 cm in a real plan) still opens for its door. Only the square ends are
+/// left whole.
+const CUT_ALONG: f64 = 0.5;
 
 impl Mesh {
     pub fn from_home(home: &Home, selection: &Selection, models: ModelSource<'_>) -> Self {
@@ -888,12 +898,14 @@ impl Mesh {
             }
             // Joining walls of different thickness, a few millimetres off
             // each other's line, leaves the long faces leaning a little — 1 cm
-            // over 1.4 m in a real plan — and a face that only counted as
-            // parallel when exact ran whole across the door in it. A long face
-            // within a few degrees of the wall is split at its openings.
-            let parallel =
-                ((q.x - p.x) * dir.1 - (q.y - p.y) * dir.0).abs() / edge_len < ALONG_WALL;
-            if cuts.is_empty() || !parallel || wall.is_arc() {
+            // over 1.4 m in a real plan — and an end joined at a junction off
+            // the wall's line leans them more — 5 cm over 90 cm. A face that
+            // only counted as parallel when nearly exact ran whole across the
+            // door in it, where the plan showed the opening. Every face that
+            // runs along the wall is split at its openings, as the plan cuts.
+            let runs_along =
+                ((q.x - p.x) * dir.0 + (q.y - p.y) * dir.1).abs() / edge_len > CUT_ALONG;
+            if cuts.is_empty() || !runs_along || wall.is_arc() {
                 self.add_side_sloped(p, q, bottom, top_at(p), top_at(q), &surface);
                 continue;
             }
@@ -981,7 +993,7 @@ impl Mesh {
         }
         if !wall.is_arc() {
             for cut in cuts {
-                self.add_reveals(wall, dir, cut, base);
+                self.add_reveals(&points, wall, dir, cut, base);
             }
         }
         for (p, q, board) in baseboards {
@@ -1057,8 +1069,17 @@ impl Mesh {
         }
     }
 
-    /// Inner faces of a hole: jambs, sill and lintel.
-    fn add_reveals(&mut self, wall: &Wall, dir: (f64, f64), cut: &WallCut, base: f64) {
+    /// Inner faces of a hole: jambs, sill and lintel. They reach from one
+    /// face of the wall's `outline` to the other, so they close the hole in a
+    /// wall whose faces lean off its line too.
+    fn add_reveals(
+        &mut self,
+        outline: &[Point2],
+        wall: &Wall,
+        dir: (f64, f64),
+        cut: &WallCut,
+        base: f64,
+    ) {
         let reveal = Surface::plain(REVEAL_COLOR);
         let half = wall.thickness / 2.0;
         let normal = (-dir.1, dir.0);
@@ -1068,10 +1089,12 @@ impl Mesh {
                 wall.start.y + dir.1 * s + normal.1 * side,
             )
         };
+        let faces = |s: f64| across_span(outline, wall.start, dir, s).unwrap_or((-half, half));
+        let (from, to) = (faces(cut.from), faces(cut.to));
         #[allow(clippy::cast_possible_truncation)]
         let along = Vec3::new(dir.0 as f32, 0.0, dir.1 as f32);
-        for (s, facing) in [(cut.from, along), (cut.to, -along)] {
-            let (l, r) = (point(s, half), point(s, -half));
+        for (s, (lo, hi), facing) in [(cut.from, from, along), (cut.to, to, -along)] {
+            let (l, r) = (point(s, hi), point(s, lo));
             self.add_facing(
                 [
                     to_world(l, base + cut.bottom),
@@ -1089,10 +1112,10 @@ impl Mesh {
             }
             self.add_facing(
                 [
-                    to_world(point(cut.from, half), base + z),
-                    to_world(point(cut.to, half), base + z),
-                    to_world(point(cut.to, -half), base + z),
-                    to_world(point(cut.from, -half), base + z),
+                    to_world(point(cut.from, from.1), base + z),
+                    to_world(point(cut.to, to.1), base + z),
+                    to_world(point(cut.to, to.0), base + z),
+                    to_world(point(cut.from, from.0), base + z),
                 ],
                 facing,
                 &reveal,
@@ -1473,6 +1496,35 @@ impl Mesh {
 /// tile size)`.
 type Look = (Option<[f32; 3]>, Option<u32>, f32, Option<[f64; 2]>, f32);
 
+/// How far across the line from `origin` along `dir` the `outline` reaches
+/// at `s` along it, as (lowest, highest) — the wall's two faces there.
+fn across_span(outline: &[Point2], origin: Point2, dir: (f64, f64), s: f64) -> Option<(f64, f64)> {
+    let frame = |p: Point2| {
+        let (dx, dy) = (p.x - origin.x, p.y - origin.y);
+        (dx * dir.0 + dy * dir.1, -dx * dir.1 + dy * dir.0)
+    };
+    let n = outline.len();
+    let mut span: Option<(f64, f64)> = None;
+    for k in 0..n {
+        let ((a, u), (b, v)) = (frame(outline[k]), frame(outline[(k + 1) % n]));
+        let (lo, hi) = (a.min(b), a.max(b));
+        if s < lo - 1e-6 || s > hi + 1e-6 {
+            continue;
+        }
+        // An edge square across the wall reaches both its ends there.
+        let across = if hi - lo < 1e-9 {
+            [u, v]
+        } else {
+            let c = u + (v - u) * ((s - a) / (b - a)).clamp(0.0, 1.0);
+            [c, c]
+        };
+        for c in across {
+            span = Some(span.map_or((c, c), |(l, h)| (l.min(c), h.max(c))));
+        }
+    }
+    span.filter(|(l, h)| h - l > 1e-6)
+}
+
 /// The part of the polygon `points` lying between `lo` and `hi` along a wall,
 /// as `along` measures it.
 fn clip_along(points: &[Point2], along: impl Fn(Point2) -> f64, lo: f64, hi: f64) -> Vec<Point2> {
@@ -1795,6 +1847,71 @@ mod tests {
             covered.is_empty(),
             "a wall face runs across the door: {covered:?}"
         );
+    }
+
+    #[test]
+    fn a_wall_pulled_askew_by_its_junction_still_opens_for_its_door() {
+        // From a report: a door closing a corridor end, in a wall whose start
+        // lies in a partition drawn in two pieces that meet 5 cm off the
+        // wall's line. The wall joins there, so its faces lean 5 cm over the
+        // 89 cm between the partitions. The plan cut the whole opening; the
+        // 3D drew the leaning faces whole, over the door leaf.
+        let mut home = Home::default();
+        for (a, b, t) in [
+            ((399.03, 532.13), (508.26, 532.13), 11.18),
+            ((404.0, 400.0), (404.0, 527.0), 9.88),
+            ((404.0, 527.0), (404.0, 700.0), 9.88),
+            ((503.3, 400.0), (503.3, 700.0), 9.88),
+        ] {
+            let id = home.new_wall_id();
+            let mut wall = Wall::new(id, Point2::new(a.0, a.1), Point2::new(b.0, b.1));
+            wall.thickness = t;
+            home.walls.push(wall);
+        }
+        let outline = home.wall_outlines().remove(0);
+        let leans = outline.windows(2).any(|e| {
+            let (dx, dy) = (e[1].x - e[0].x, e[1].y - e[0].y);
+            dx.abs() > 50.0 && (dy / dx).abs() > ALONG_WALL
+        });
+        assert!(
+            leans,
+            "the junction pulls the wall's faces askew: {outline:?}"
+        );
+
+        let wall = home.walls[0].clone();
+        let id = home.new_furniture_id();
+        let mut door = newera_catalog::find("door")
+            .unwrap()
+            .instantiate(id, Point2::new(0.0, 0.0));
+        door.width = 78.7;
+        door.height = 200.6;
+        // Centred between the partitions' faces, 408.94 and 498.34.
+        align_to_wall(&mut door, &wall, 453.64 - 399.03);
+        home.furniture.push(door);
+        let mesh = build(&home);
+        let wall_end =
+            mesh.indices.len() - newera_catalog::piece_mesh(&home.furniture[0]).indices.len();
+        // The middle of the leaf: x = 453.64 cm, 100 cm up, on the wall's line.
+        let hole = Vec3::new(4.5364, 1.0, 5.3213);
+        let covered: Vec<[Vec3; 3]> = mesh.indices[6..wall_end]
+            .chunks(3)
+            .map(|tri| [0, 1, 2].map(|k| Vec3::from(mesh.vertices[tri[k] as usize].position)))
+            // Faces standing along the wall, within its thickness of its line.
+            .filter(|[a, b, c]| {
+                let n = (*b - *a).cross(*c - *a);
+                n.z.abs() > 0.5 * n.length()
+                    && [a, b, c].iter().all(|p| (p.z - hole.z).abs() < 0.15)
+            })
+            .filter(|&[a, b, c]| {
+                let flat = |p: Vec3| Vec3::new(p.x, p.y, hole.z);
+                point_in_triangle_xy(hole, flat(a), flat(b), flat(c))
+            })
+            .collect();
+        assert!(
+            covered.is_empty(),
+            "a wall face runs across the door: {covered:?}"
+        );
+        assert_outward(&mesh);
     }
 
     /// Whether `p` lies inside triangle abc seen along x.
