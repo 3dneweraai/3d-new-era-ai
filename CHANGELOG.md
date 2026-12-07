@@ -33,6 +33,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `NEWERA_RENDER_THREADS` can also raise a photo's threads, up to every core. A machine that
+  only renders gives a photo all it has; it used to cap at half the cores. The default is still
+  half, at most four.
 - The assistant with your own key starts from a basic prompt (`PROMPT_VERSION`
   `2026-12-07.basic`): read the project first, do the whole request, check the layout after
   placing furniture, and sum up at the end.
