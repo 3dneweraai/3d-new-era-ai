@@ -434,6 +434,58 @@ pub fn validate_video(
     Ok(())
 }
 
+/// Renders frames `range` of the camera path as JPEGs: the part of a video
+/// one render worker takes, the hosted service joining the parts. Stops, and
+/// says so, once `deadline` passes.
+///
+/// # Errors
+///
+/// When the path is outside the video limits, the range holds no frame, or
+/// the frames take past `deadline`.
+#[cfg(not(target_arch = "wasm32"))]
+#[allow(clippy::too_many_arguments)]
+pub fn render_frame_range(
+    home: &Home,
+    keys: &[Camera],
+    fps: u32,
+    speed: f64,
+    size: (u32, u32),
+    assets: Option<&Path>,
+    range: std::ops::Range<usize>,
+    deadline: std::time::Instant,
+) -> Result<Vec<Vec<u8>>, String> {
+    validate_video(keys, fps, speed, size)?;
+    let (width, height) = (size.0 & !1, size.1 & !1);
+    let cameras = interpolate_path(keys, fps, speed);
+    let end = range.end.min(cameras.len());
+    if range.start >= end {
+        return Err(format!(
+            "the video has {} frames: none in {}..{}",
+            cameras.len(),
+            range.start,
+            range.end
+        ));
+    }
+    let mut frames = Vec::with_capacity(end - range.start);
+    let mut late = false;
+    render_frames_until(
+        home,
+        &cameras[range.start..end],
+        width,
+        height,
+        assets,
+        |_, image| {
+            frames.push(jpeg(&image, 88));
+            late = std::time::Instant::now() > deadline;
+            !late
+        },
+    );
+    if late {
+        return Err("the frames took longer than their time limit".into());
+    }
+    Ok(frames)
+}
+
 /// Renders to bounded in-memory AVI bytes, including in a browser worker.
 #[allow(clippy::too_many_arguments, clippy::cast_precision_loss)]
 pub fn render_video_bytes(

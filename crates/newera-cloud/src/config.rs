@@ -77,6 +77,10 @@ pub struct Ai {
     pub min_margin: f64,
     /// `AI_ALERT_EMAIL`: where the reconciliation's alarms go.
     pub alert_email: Option<String>,
+    /// `RENDER_CLOUD_ENABLED`, the switch for rendering on the render workers
+    /// (section 12 of the plan, R-I7) instead of this machine. Off by default,
+    /// and nothing dispatches to a worker yet.
+    pub render_cloud_enabled: bool,
 }
 
 impl Default for Ai {
@@ -93,6 +97,7 @@ impl Default for Ai {
             calls_per_minute: 20,
             min_margin: 0.4,
             alert_email: None,
+            render_cloud_enabled: false,
         }
     }
 }
@@ -143,6 +148,7 @@ impl Ai {
                 .transpose()?
                 .unwrap_or(defaults.min_margin),
             alert_email: var("AI_ALERT_EMAIL"),
+            render_cloud_enabled: var("RENDER_CLOUD_ENABLED").is_some_and(|v| v.trim() == "true"),
         };
         if ai.enabled && ai.anthropic_key.is_none() {
             tracing::warn!(

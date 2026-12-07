@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- `newera-render-worker`, a stateless binary with its container image
+  (`Dockerfile.render-worker`), for rendering in the cloud (section 12 of the plan).
+  - **A job** is one photo, or a stretch of up to 24 video frames. It brings presigned links
+    for the project and for the result, so the worker holds no storage credential.
+  - **Limits, checked before anything is fetched:** a project of at most 64 MB, a photo no
+    larger than its quality covers, a video frame of at most 1280 × 720, and a hard time limit
+    per quality (photo draft 60 s, good 120 s, max 300 s; frames draft 120 s, good 450 s).
+  - **Access:** it renders only for a caller with `RENDER_WORKER_TOKEN`.
+  - **Not in use yet:** the hosted service's `RENDER_CLOUD_ENABLED` switch is off, and nothing
+    sends jobs to a worker yet.
+
 ### Security
 
 - `serde_json` moves to 1.0.157: before it, deserializing a `RawValue` from a map skipped JSON

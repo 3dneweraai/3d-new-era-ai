@@ -1,0 +1,30 @@
+# The render worker (newera-render-worker): one photo, or a stretch of a
+# video, per request, and no state. Built like the hosted service's image: a
+# stage with a Rust toolchain, and a distroless one that only has the binary.
+# Meant for Cloudflare Containers (section 12 of the plan), behind
+# RENDER_CLOUD_ENABLED, which is off.
+FROM rust:1.95-slim-bookworm AS chef
+RUN cargo install cargo-chef --locked --version 0.1.78
+WORKDIR /src
+
+FROM chef AS plan
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+# Every workspace member has to be there for cargo to read the workspace.
+COPY examples/agent-bench ./examples/agent-bench
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS build
+COPY --from=plan /src/recipe.json recipe.json
+RUN cargo chef cook --release -p newera-render-worker --locked --recipe-path recipe.json
+COPY Cargo.toml Cargo.lock ./
+COPY crates ./crates
+COPY examples/agent-bench ./examples/agent-bench
+RUN cargo build --release -p newera-render-worker --locked
+
+FROM gcr.io/distroless/cc-debian12:nonroot
+COPY --from=build /src/target/release/newera-render-worker /usr/local/bin/newera-render-worker
+USER nonroot:nonroot
+ENV PORT=8080
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/newera-render-worker"]
