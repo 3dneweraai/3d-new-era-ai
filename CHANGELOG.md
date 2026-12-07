@@ -6,17 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-### Removed
+## [3.9.0] - 2026-12-07
 
-- The paid parts of the hosted service leave this repository: the assistant on prepaid credits
-  (`/ai/v1/*`), its ledger and migration `0007_ai_credits`, the billing and the daily
-  reconciliation. The production service, which builds on `newera-cloud` as a library,
-  brings them. What v3.7.0 to v3.8.0 published stays under its license.
-  - `newera-cloud` no longer has the `hosted-ai` feature. A database that already applied `0007`
-    is still accepted: `database` leaves alone migrations it does not know.
-  - The assistant's benchmark (`examples/agent-bench`) and its measured runs leave too.
-  - The deployment of the hosted service (`deploy-vps.yml`, `deploy/`, `app.onboard`) moves
-    with it. A release of this repository no longer deploys anything.
+The hosted service no longer locks an account after a render the client gave up on, and it
+keeps its renders small: photos there are drafts of at most 800 × 600 in 45 s, and the desktop
+app renders the rest on your own machine. Longer renders and exports run as jobs. In the 3D, a
+door in a wall pulled askew by its junction opens again, and a finish's rotation turns the
+grain on the sides of furniture and solids. Session replays of the browser editor now show the
+program, without the MCP address. `serde_json` moves to 1.0.157 for two advisories. The paid
+parts of the hosted service, and its deployment, leave this repository.
 
 ### Added
 
@@ -90,6 +88,18 @@ All notable changes to this project are documented here. The format follows
   viewer's 3D view is kept as a data URL, which the replay holds; and texts are no longer
   masked. Form fields stay masked, and a frame that shows the MCP address,
   which works as a credential, is not recorded. The privacy policy says so.
+
+### Removed
+
+- The paid parts of the hosted service leave this repository: the assistant on prepaid credits
+  (`/ai/v1/*`), its ledger and migration `0007_ai_credits`, the billing and the daily
+  reconciliation. The production service, which builds on `newera-cloud` as a library,
+  brings them. What v3.7.0 to v3.8.0 published stays under its license.
+  - `newera-cloud` no longer has the `hosted-ai` feature. A database that already applied `0007`
+    is still accepted: `database` leaves alone migrations it does not know.
+  - The assistant's benchmark (`examples/agent-bench`) and its measured runs leave too.
+  - The deployment of the hosted service (`deploy-vps.yml`, `deploy/`, `app.onboard`) moves
+    with it. A release of this repository no longer deploys anything.
 
 ### Fixed
 
