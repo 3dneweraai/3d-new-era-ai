@@ -1238,3 +1238,57 @@ mod tests {
         }
     }
 }
+
+/// Pictures of the panel, for review. They need a GPU (lavapipe in CI), so
+/// they are ignored here and run in the "Review snapshot" job.
+#[cfg(test)]
+mod snapshots {
+    use egui_kittest::Harness;
+    use newera_core::{Document, SharedDocument};
+
+    use super::*;
+
+    /// The panel as it was, mid-request: kept for the before-and-after.
+    #[test]
+    #[ignore = "renders with wgpu: the Review snapshot job runs it"]
+    fn assistant_before() {
+        let document = SharedDocument::new(Document::default());
+        let mut h = Harness::builder()
+            .with_size(egui::vec2(1280.0, 800.0))
+            .with_step_dt(1.0 / 60.0)
+            .with_accessibility_check(false)
+            .wgpu()
+            .build_eframe(move |cc| NewEraApp::new(cc, document, None));
+        h.run_steps(3);
+        {
+            let app = h.state_mut();
+            app.support_ask = false;
+            app.settings.assistant.mode = Mode::Anthropic;
+            let a = &mut app.assistant;
+            a.open = true;
+            a.lines = vec![
+                Line::Note(crate::i18n::tr("Escolha um modelo antes.").to_owned()),
+                Line::You("Mobilie o quarto de 4 × 5 m".into()),
+                Line::Tool {
+                    name: "home".into(),
+                    ok: true,
+                },
+                Line::Tool {
+                    name: "layout".into(),
+                    ok: true,
+                },
+                Line::Tool {
+                    name: "catalog".into(),
+                    ok: true,
+                },
+                Line::Tool {
+                    name: "render_plan".into(),
+                    ok: true,
+                },
+            ];
+            a.live = Some(Shared::default());
+        }
+        h.run_steps(5);
+        h.snapshot("assistant_before");
+    }
+}
