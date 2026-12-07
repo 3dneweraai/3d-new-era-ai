@@ -123,6 +123,8 @@
         window.Sentry.replayIntegration({
           maskAllText: false,
           maskAllInputs: true,
+          // body[data-mcp] holds the MCP address, which works as a credential.
+          maskAttributes: ['title', 'placeholder', 'aria-label', 'data-mcp'],
           blockAllMedia: false,
         }),
       ].concat(
