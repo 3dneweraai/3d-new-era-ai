@@ -39,6 +39,18 @@ impl Limiter {
         times.push(now);
         true
     }
+
+    /// Takes back the last one counted for `key`: what it was counted for
+    /// did not happen.
+    ///
+    /// # Panics
+    ///
+    /// If another thread panicked while holding the counts.
+    pub fn give_back(&self, key: &str) {
+        if let Some((_, times)) = self.0.lock().expect("limits").get_mut(key) {
+            times.pop();
+        }
+    }
 }
 
 /// The address a request came from: Cloudflare's header, the proxy's, or
@@ -64,6 +76,21 @@ pub const NEW_ACCOUNTS_PER_DAY: usize = 3;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What was counted for something that did not happen comes back.
+    #[test]
+    fn a_count_given_back_frees_its_place() {
+        let limits = Limiter::default();
+        let day = Duration::from_hours(24);
+        assert!(limits.allow("new-account:a", 1, day));
+        assert!(!limits.allow("new-account:a", 1, day));
+        limits.give_back("new-account:a");
+        assert!(
+            limits.allow("new-account:a", 1, day),
+            "the place is free again"
+        );
+        limits.give_back("never-counted");
+    }
 
     /// Pruning a full map for a key with a short window keeps a key whose
     /// own, longer window still sees it (a day's new accounts).

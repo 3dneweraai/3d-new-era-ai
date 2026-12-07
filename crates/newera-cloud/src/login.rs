@@ -297,23 +297,27 @@ async fn finish(state: &AppState, headers: &HeaderMap, email: &str, return_to: &
         }
     };
     let who = crate::limits::client(headers);
+    let key = format!("new-account:{who}");
     // Behind Cloudflare every request says where it came from; one that does
     // not (a test, a local run) is not counted.
-    if !known
-        && who != "unknown"
+    let counted = !known && who != "unknown";
+    if counted
         && !state.limits.allow(
-            &format!("new-account:{who}"),
+            &key,
             crate::limits::NEW_ACCOUNTS_PER_DAY,
             Duration::from_hours(24),
         )
+        // Two links for one new address redeemed at once: the other may have
+        // made the account meanwhile, and then this is a sign-in.
+        && !matches!(accounts::find(&state.db, email).await, Ok(Some(_)))
     {
         let lang = Lang::of(headers);
         let body = format!(
             "<h1>{}</h1><p class=\"muted\">{}</p>",
             lang.pick("Contas novas demais", "Too many new accounts"),
             lang.pick(
-                "Esta rede já abriu contas novas demais hoje. Tente de novo amanhã, ou entre com uma conta que já existe.",
-                "This network has opened too many new accounts today. Try again tomorrow, or sign in with an account that already exists."
+                "Esta rede abriu contas novas demais nas últimas 24 horas. Tente de novo mais tarde, ou entre com uma conta que já existe.",
+                "This network has opened too many new accounts in the last 24 hours. Try again later, or sign in with an account that already exists."
             )
         );
         return (StatusCode::TOO_MANY_REQUESTS, page(lang, "Sign in", &body)).into_response();
@@ -322,6 +326,10 @@ async fn finish(state: &AppState, headers: &HeaderMap, email: &str, return_to: &
         Ok(account) => account,
         Err(err) => {
             tracing::error!("account for a sign-in: {err}");
+            // No account was made: the network's count goes back.
+            if counted {
+                state.limits.give_back(&key);
+            }
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     };
