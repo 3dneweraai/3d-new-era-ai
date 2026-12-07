@@ -333,6 +333,42 @@ mod tests {
     use super::*;
     use crate::tools::server;
 
+    /// A room read by `home` and the same room a dry `update` calls already
+    /// so are one polygon at one revision: the reply names the `rev` it read.
+    #[test]
+    fn home_and_a_dry_update_agree_on_an_auto_rooms_outline() {
+        let s = server();
+        s.create(Parameters(
+            serde_json::from_str(
+                r#"{"walls":[{"pts":[[0,0],[300,0],[300,400],[0,400]],"closed":true}],
+                    "rooms":[{"name":"Banho","at":[150,200]}]}"#,
+            )
+            .unwrap(),
+        ))
+        .unwrap();
+        let home: serde_json::Value = serde_json::from_str(
+            &s.get_home(Parameters(
+                serde_json::from_str(r#"{"kinds":["rooms"]}"#).unwrap(),
+            ))
+            .unwrap(),
+        )
+        .unwrap();
+        let room = &home["rooms"][0];
+        let id = room["id"].as_str().unwrap().to_owned();
+        let reply = s
+            .update(Parameters(
+                serde_json::from_value(serde_json::json!({
+                    "items":[{"id": id, "auto": true}], "dry": "summary"
+                }))
+                .unwrap(),
+            ))
+            .unwrap();
+        let body: serde_json::Value =
+            serde_json::from_str(&reply[reply.find('{').unwrap()..]).unwrap();
+        assert_eq!(body["unchanged"][0]["now"]["pts"], room["pts"], "{reply}");
+        assert_eq!(body["rev"], home["rev"], "{reply}");
+    }
+
     #[test]
     fn what_the_project_uses_is_narrowed_by_the_same_words() {
         let s = server();

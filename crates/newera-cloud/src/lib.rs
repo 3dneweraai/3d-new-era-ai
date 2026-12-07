@@ -14,10 +14,18 @@
 //!
 //! Secrets are stored only as hashes, and nothing of a drawing passes
 //! through the database: the tab still holds the project.
+//!
+//! It is also a library: a service that adds routes of its own builds on
+//! [`router_with`], [`connect`] and [`MIGRATOR`] (the production service
+//! does, with what is not open source). The assistant on prepaid credits —
+//! `ai`, `billing`, `reconcile` — is the `hosted-ai` feature, on by default;
+//! such a service turns it off and brings its own.
 
 pub mod account;
 pub mod accounts;
+#[cfg(feature = "hosted-ai")]
 pub mod ai;
+#[cfg(feature = "hosted-ai")]
 pub mod billing;
 pub mod config;
 pub mod engine;
@@ -29,6 +37,7 @@ pub mod mail;
 pub mod mcp;
 pub mod oauth;
 pub mod pages;
+#[cfg(feature = "hosted-ai")]
 pub mod reconcile;
 pub mod secret;
 
@@ -87,22 +96,46 @@ impl AppState {
     }
 }
 
-/// Connects to the database and brings its schema up to date.
+/// This service's migrations. A service built on this library runs them
+/// together with its own: one migrator, its versions never the same as
+/// these.
+pub static MIGRATOR: sqlx::migrate::Migrator = sqlx::migrate!("./migrations");
+
+/// Connects to the database, migrating nothing.
+///
+/// # Errors
+///
+/// When the database cannot be reached.
+pub async fn connect(url: &str) -> anyhow::Result<PgPool> {
+    Ok(sqlx::postgres::PgPoolOptions::new()
+        .max_connections(10)
+        .connect(url)
+        .await?)
+}
+
+/// Connects to the database and brings its schema up to date. Migrations
+/// applied by a service built on this library, and unknown here, are left
+/// as they are.
 ///
 /// # Errors
 ///
 /// When the database cannot be reached or a migration fails.
 pub async fn database(url: &str) -> anyhow::Result<PgPool> {
-    let db = sqlx::postgres::PgPoolOptions::new()
-        .max_connections(10)
-        .connect(url)
-        .await?;
-    sqlx::migrate!("./migrations").run(&db).await?;
+    let db = connect(url).await?;
+    let mut migrator = sqlx::migrate!("./migrations");
+    migrator.set_ignore_missing(true);
+    migrator.run(&db).await?;
     Ok(db)
 }
 
 /// Every route of the service.
 pub fn router(state: &AppState) -> Router {
+    router_with(state, Router::new())
+}
+
+/// Every route of the service, and `extra` beside them: what a service
+/// built on this library adds.
+pub fn router_with(state: &AppState, extra: Router<AppState>) -> Router {
     use axum::http::{HeaderValue, Method, header};
     use axum::routing::post;
     use tower_http::cors::CorsLayer;
@@ -165,14 +198,30 @@ pub fn router(state: &AppState) -> Router {
         .route("/mcp", post(mcp::post).get(mcp::get))
         .route("/files/{token}", get(files::get))
         .route("/interest/ai", get(interest::ai))
+        .merge(site)
+        .merge(hosted_ai())
+        .merge(extra)
+        .with_state(state.clone());
+    newera_relay::router_with(state.rooms.clone()).merge(cloud)
+}
+
+/// The assistant on prepaid credits, with the `hosted-ai` feature.
+#[cfg(feature = "hosted-ai")]
+fn hosted_ai() -> Router<AppState> {
+    use axum::routing::post;
+    Router::new()
         .route(
             "/ai/v1/messages",
             post(ai::messages).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
         )
         .route("/ai/v1/balance", get(ai::balance_of))
-        .merge(site)
-        .with_state(state.clone());
-    newera_relay::router_with(state.rooms.clone()).merge(cloud)
+}
+
+/// Without the `hosted-ai` feature, the service that builds on this library
+/// brings its own.
+#[cfg(not(feature = "hosted-ai"))]
+fn hosted_ai() -> Router<AppState> {
+    Router::new()
 }
 
 /// The service's own address, opened in a browser: the site, which says

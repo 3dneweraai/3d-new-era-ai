@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- `newera-cloud` can also be used as a library by a service that adds routes of its own.
+  - `router_with` mounts extra routes beside the service's own, and `connect` opens the
+    database without migrating.
+  - `MIGRATOR` exposes the service's migrations, so one migrator can run them together with
+    the other service's.
+  - `database` now leaves alone migrations applied by such a service that it does not know.
+  - The assistant on prepaid credits (`/ai/v1/*`, its ledger and the daily reconciliation) is
+    the `hosted-ai` feature, on by default. The public service works as before.
+
 - On the hosted service, `render_photo` renders small, quick drafts: quality draft, at most
   800 × 600 with the shape kept, and 45 s. The server gives renders one core shared by every
   account, and the client stops waiting after a minute. The answer says what was lowered and
@@ -17,13 +26,6 @@ All notable changes to this project are documented here. The format follows
   waiting.
 
 ### Fixed
-
-- The 3D opens a door in a wall pulled askew by its junction. A wall whose end joins a
-  partition drawn in two pieces, meeting a few centimetres off the wall's line, comes out with
-  its faces leaning: 5 cm over 90 cm in a reported plan. The plan cut the whole opening, but
-  the 3D only cut faces within 3° of the wall's line, so the leaning faces ran whole over the
-  door leaf. Every face that runs along the wall is now cut at its openings, as in the plan,
-  and the jambs, sill and lintel reach from one face to the other.
 
 - On the hosted service, a render the client gave up on no longer locks the account. When the
   client stopped waiting (Claude's connector drops a call after 60 s), every render after it,
