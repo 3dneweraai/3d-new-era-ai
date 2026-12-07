@@ -26,9 +26,11 @@
 //! a device removed), does not change the backend: the window had drawn on
 //! it, and the cause can be the scene as much as the driver. Its project is
 //! copied where the autosaves go, the program opens again by itself, and that
-//! copy is offered back. wgpu's own errors (out of memory, validation) no
-//! longer close the window: they are logged, the first of each kind
-//! reported, and the window keeps drawing what it can.
+//! copy is offered back. From the loss on the window draws nothing more and
+//! closes, rather than handing egui a frame for a device that is gone. wgpu's
+//! own errors (out of memory, validation) no longer close the window: they
+//! are logged, the first of each kind reported, and the window keeps drawing
+//! what it can.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -250,6 +252,15 @@ pub(crate) fn lost() -> bool {
     LOST.load(Ordering::Relaxed)
 }
 
+/// Set once wgpu says the window's device is lost: from then on a frame
+/// draws nothing and the window closes (see [`stop_drawing`]).
+static DEVICE_LOST: AtomicBool = AtomicBool::new(false);
+
+/// Whether wgpu said the window's device is lost.
+pub(crate) fn device_lost() -> bool {
+    DEVICE_LOST.load(Ordering::Relaxed)
+}
+
 /// Whether wgpu ran out of memory since the last call.
 pub(crate) fn ran_out_of_memory() -> bool {
     OUT_OF_MEMORY.swap(false, Ordering::Relaxed)
@@ -269,21 +280,49 @@ fn rescue() {
     if RESCUED.swap(true, Ordering::Relaxed) {
         return;
     }
+    keep_project();
+}
+
+/// Set once the project was copied after the loss, or had nothing unsaved.
+static KEPT: AtomicBool = AtomicBool::new(false);
+
+/// Copies the project where the next window offers it back, unless that was
+/// done already. True once it is kept.
+fn keep_project() -> bool {
+    if KEPT.load(Ordering::Relaxed) {
+        return true;
+    }
     let Some(document) = DOCUMENT.get() else {
-        return;
+        KEPT.store(true, Ordering::Relaxed);
+        return true;
     };
     for _ in 0..50 {
         if let Some(doc) = document.try_read() {
             match crate::autosave::rescue(&doc) {
-                Ok(Some(path)) => tracing::info!("project kept in {}", path.display()),
-                Ok(None) => {}
+                Ok(Some(path)) => {
+                    tracing::info!("project kept in {}", path.display());
+                    KEPT.store(true, Ordering::Relaxed);
+                }
+                Ok(None) => KEPT.store(true, Ordering::Relaxed),
                 Err(err) => tracing::warn!("project not kept after the GPU was lost: {err}"),
             }
-            return;
+            return KEPT.load(Ordering::Relaxed);
         }
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     tracing::warn!("project not kept after the GPU was lost: it stayed locked");
+    false
+}
+
+/// Before the window closes on a lost GPU: the copy of the project once more
+/// when the first try failed, which the frame that lost the device may have
+/// caused by holding the project. A frame that draws nothing holds nothing.
+/// A window that cannot draw cannot ask about unsaved changes either, so it
+/// closes even when this fails; the failure is in the log.
+pub(crate) fn keep_before_closing() {
+    if !keep_project() {
+        tracing::error!("the GPU was lost and the project could not be copied before closing");
+    }
 }
 
 /// Marks a crash report as a lost GPU when it is one, and keeps the project.
@@ -339,33 +378,125 @@ pub(crate) fn uncaptured(
     }
 }
 
+/// Keeps wgpu's errors on `device` from closing the window: by default wgpu
+/// panics on every one.
+fn handle_errors(device: &eframe::wgpu::Device) {
+    let seen = Arc::new(Mutex::new(std::collections::HashSet::new()));
+    device.on_uncaptured_error(Arc::new(move |error: eframe::wgpu::Error| {
+        let mut seen = seen
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        match uncaptured(&error, &mut seen) {
+            Uncaptured::OutOfMemory => {
+                OUT_OF_MEMORY.store(true, Ordering::Relaxed);
+                tracing::warn!("GPU out of memory: {error}");
+            }
+            Uncaptured::Report => tracing::error!("wgpu error: {error}"),
+            Uncaptured::Repeat => tracing::debug!("wgpu error again: {error}"),
+        }
+    }));
+}
+
+/// The device the window draws with, made here rather than by eframe, and
+/// tried on egui's own pipeline before any window opens.
+///
+/// eframe makes its device and builds egui's pipeline on it in one step, so
+/// an error there met wgpu's default handler, which panics. On a Mac that
+/// panic happens where nothing can unwind, and the editor aborted at launch:
+/// an old Intel Mac on macOS 15 has a Metal compiler that refuses the
+/// language version wgpu asks for there (`metal3.2`). Here the device gets
+/// the window's handler first, and a GPU that cannot build the pipeline is
+/// said so, in a dialog, instead of closing the editor.
+///
+/// Only the Mac uses it: there is no other backend to fall back on, and its
+/// one backend needs nothing from the window to pick a device. Elsewhere the
+/// window's own fallbacks (see the top of this file) take care of it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn checked_device(
+    setup: &eframe::egui_wgpu::WgpuSetup,
+) -> Result<eframe::egui_wgpu::WgpuSetup, eframe::egui_wgpu::WgpuError> {
+    use eframe::egui_wgpu::{RendererOptions, WgpuError, WgpuSetup, WgpuSetupExisting};
+    use eframe::wgpu;
+    let WgpuSetup::CreateNew(create) = setup else {
+        return Ok(setup.clone());
+    };
+    pollster::block_on(async {
+        let instance = setup.new_instance().await;
+        let adapter = instance
+            .request_adapter(&wgpu::RequestAdapterOptions {
+                power_preference: create.power_preference,
+                force_fallback_adapter: false,
+                compatible_surface: None,
+                apply_limit_buckets: false,
+            })
+            .await?;
+        let (device, queue) = adapter
+            .request_device(&(create.device_descriptor)(&adapter))
+            .await?;
+        handle_errors(&device);
+        let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
+        let internal = device.push_error_scope(wgpu::ErrorFilter::Internal);
+        drop(eframe::egui_wgpu::Renderer::new(
+            &device,
+            wgpu::TextureFormat::Bgra8Unorm,
+            RendererOptions::default(),
+        ));
+        let internal = internal.pop().await;
+        let validation = validation.pop().await;
+        if let Some(error) = internal.or(validation) {
+            let detail = summary(&error.to_string());
+            tracing::error!("the GPU cannot build the window's pipeline: {detail}");
+            return Err(WgpuError::CustomNativeAdapterSelectionError(detail));
+        }
+        Ok(WgpuSetup::Existing(WgpuSetupExisting {
+            instance,
+            adapter,
+            device,
+            queue,
+        }))
+    })
+}
+
+/// The part of a wgpu error a person can read in a dialog: its first lines,
+/// without the shader compiler's notes on every version it would take.
+pub(crate) fn summary(error: &str) -> String {
+    error
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("note:"))
+        .take(4)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// What is left of a frame once the GPU is lost: nothing to upload, and the
+/// window closes. egui would otherwise upload the frame to the lost device,
+/// fail to get a staging buffer for it, and panic; the program now opens
+/// again by itself (see [`after_window`]) with the project offered back.
+pub(crate) fn stop_drawing(output: &mut eframe::egui::FullOutput) {
+    use eframe::egui::{ViewportCommand, ViewportId};
+    output.shapes.clear();
+    output.textures_delta = eframe::egui::TexturesDelta::default();
+    if let Some(root) = output.viewport_output.get_mut(&ViewportId::ROOT)
+        && !root.commands.contains(&ViewportCommand::Close)
+    {
+        root.commands.push(ViewportCommand::Close);
+    }
+}
+
 /// Tags reports with the backend in use, keeps wgpu's errors from closing
 /// the window, and keeps the project when the GPU device is lost.
 pub(crate) fn watch_device(state: &eframe::egui_wgpu::RenderState) {
     let info = state.adapter.get_info();
     newera_telemetry::set_tag("gpu.backend", &format!("{:?}", info.backend));
     newera_telemetry::set_tag("gpu.device_type", &format!("{:?}", info.device_type));
-    let seen = Arc::new(Mutex::new(std::collections::HashSet::new()));
-    state
-        .device
-        .on_uncaptured_error(Arc::new(move |error: eframe::wgpu::Error| {
-            let mut seen = seen
-                .lock()
-                .unwrap_or_else(std::sync::PoisonError::into_inner);
-            match uncaptured(&error, &mut seen) {
-                Uncaptured::OutOfMemory => {
-                    OUT_OF_MEMORY.store(true, Ordering::Relaxed);
-                    tracing::warn!("GPU out of memory: {error}");
-                }
-                Uncaptured::Report => tracing::error!("wgpu error: {error}"),
-                Uncaptured::Repeat => tracing::debug!("wgpu error again: {error}"),
-            }
-        }));
+    handle_errors(&state.device);
     state.device.set_device_lost_callback(|reason, message| {
         if reason == eframe::wgpu::DeviceLostReason::Destroyed {
             tracing::debug!("GPU device closed: {message}");
         } else {
             tracing::warn!("GPU device lost ({reason:?}): {message}");
+            DEVICE_LOST.store(true, Ordering::Relaxed);
             rescue();
         }
     });
@@ -618,6 +749,55 @@ mod tests {
             source: Box::new(std::io::Error::other("x")),
         };
         assert_eq!(uncaptured(&oom, &mut seen), Uncaptured::OutOfMemory);
+    }
+
+    /// The error an old Intel Mac on macOS 15 gave while egui built its
+    /// pipeline, which aborted the editor at launch: the dialog says what
+    /// failed, without the compiler's list of versions.
+    #[test]
+    fn a_pipeline_the_gpu_cannot_build_is_said_in_a_few_words() {
+        let error = "Validation Error\n\nCaused by:\n  In Device::create_render_pipeline, label = 'egui_pipeline'\n    Internal error in ShaderStages(VERTEX) shader: Metal: error: invalid value 'metal3.2' in '-std=metal3.2'\nnote: use 'ios-metal1.0' for 'Metal 1.0 (iOS)' standard\nnote: use 'metal3.1' for 'Metal 3.1' standard\n\n\n";
+        let said = summary(error);
+        assert_eq!(
+            said,
+            "Validation Error Caused by: In Device::create_render_pipeline, label = 'egui_pipeline' Internal error in ShaderStages(VERTEX) shader: Metal: error: invalid value 'metal3.2' in '-std=metal3.2'"
+        );
+        assert!(!said.contains("note:"));
+    }
+
+    /// Once the GPU is lost, a frame uploads nothing and closes the window:
+    /// egui panicked on the staging buffer of the frame after the loss.
+    #[test]
+    fn a_frame_after_the_gpu_is_lost_draws_nothing_and_closes() {
+        use eframe::egui::{
+            self, ViewportBuilder, ViewportClass, ViewportCommand, ViewportId, ViewportOutput,
+        };
+        let mut output = egui::FullOutput::default();
+        output.shapes.push(egui::epaint::ClippedShape {
+            clip_rect: egui::Rect::EVERYTHING,
+            shape: egui::Shape::Noop,
+            transform_after_tessellation: egui::emath::TSTransform::default(),
+        });
+        output.viewport_output.insert(
+            ViewportId::ROOT,
+            ViewportOutput {
+                parent: ViewportId::ROOT,
+                class: ViewportClass::Root,
+                builder: ViewportBuilder::default(),
+                viewport_ui_cb: None,
+                commands: Vec::new(),
+                repaint_delay: std::time::Duration::ZERO,
+            },
+        );
+        stop_drawing(&mut output);
+        stop_drawing(&mut output);
+        assert!(output.shapes.is_empty());
+        assert!(output.textures_delta.is_empty());
+        assert_eq!(
+            output.viewport_output[&ViewportId::ROOT].commands,
+            vec![ViewportCommand::Close],
+            "closed once, however many frames see the loss"
+        );
     }
 
     #[test]

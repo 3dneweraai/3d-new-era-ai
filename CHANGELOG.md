@@ -17,6 +17,18 @@ All notable changes to this project are documented here. The format follows
   The old address redirects. Install scripts, release links, the update check, the MCP and
   plugin manifests, the site and the docs point at the new one.
 
+### Fixed
+
+- A GPU lost while the editor draws no longer ends in a crash. The window used to hand egui
+  one more frame for the lost device, and egui panicked when it got no staging buffer for it.
+  From the loss on the window draws nothing and closes, and the editor opens again with the
+  project offered back, as it already did after the panic.
+- On a Mac whose GPU cannot build the window's pipeline, the editor says so in a dialog instead
+  of aborting at launch. An old Intel Mac on macOS 15 has a Metal compiler that refuses the
+  language version wgpu asks for there (`metal3.2`); the error met wgpu's default handler,
+  which panics, where a panic cannot unwind. On a Mac the device is now made before the window,
+  with the editor's own error handler, and egui's pipeline is tried on it first.
+
 ## [3.9.0] - 2026-12-07
 
 The hosted service no longer locks an account after a render the client gave up on, and it
