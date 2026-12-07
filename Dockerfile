@@ -21,9 +21,6 @@ WORKDIR /src
 FROM chef AS plan
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-# Every workspace member has to be there for cargo to read the workspace,
-# even one this image never builds (the agent benchmark).
-COPY examples/agent-bench ./examples/agent-bench
 RUN cargo chef prepare --recipe-path recipe.json
 
 FROM chef AS build
@@ -31,7 +28,6 @@ COPY --from=plan /src/recipe.json recipe.json
 RUN cargo chef cook --release -p newera-cloud --locked --recipe-path recipe.json
 COPY Cargo.toml Cargo.lock ./
 COPY crates ./crates
-COPY examples/agent-bench ./examples/agent-bench
 RUN cargo build --release -p newera-cloud --locked
 
 FROM gcr.io/distroless/cc-debian12:nonroot

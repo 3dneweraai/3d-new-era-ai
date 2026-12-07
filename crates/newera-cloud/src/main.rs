@@ -63,22 +63,6 @@ async fn main() -> anyhow::Result<()> {
         }
     });
 
-    // The hosted assistant's books, checked against Anthropic's once a day
-    // (I7): only with the hosted assistant on and an admin key to read with.
-    #[cfg(feature = "hosted-ai")]
-    if state.config.ai.on() && state.config.ai.admin_key.is_some() {
-        let app = state.clone();
-        tokio::spawn(async move {
-            let mut every = tokio::time::interval(std::time::Duration::from_hours(24));
-            loop {
-                every.tick().await;
-                if let Err(err) = newera_cloud::reconcile::run_daily(&app).await {
-                    tracing::error!("reconciliation failed: {err:#}");
-                }
-            }
-        });
-    }
-
     let listener = tokio::net::TcpListener::bind(("0.0.0.0", port)).await?;
     tracing::info!("newera-cloud on http://0.0.0.0:{port}");
     axum::serve(

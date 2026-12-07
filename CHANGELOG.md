@@ -6,6 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Removed
+
+- The paid parts of the hosted service leave this repository: the assistant on prepaid credits
+  (`/ai/v1/*`), its ledger and migration `0007_ai_credits`, the billing and the daily
+  reconciliation. The production service, which builds on `newera-cloud` as a library,
+  brings them. What v3.7.0 to v3.8.0 published stays under its license.
+  - `newera-cloud` no longer has the `hosted-ai` feature. A database that already applied `0007`
+    is still accepted: `database` leaves alone migrations it does not know.
+  - The assistant's benchmark (`examples/agent-bench`) and its measured runs leave too.
+  - The deployment of the hosted service (`deploy-vps.yml`, `deploy/`, `app.onboard`) moves
+    with it. A release of this repository no longer deploys anything.
+
 ### Added
 
 - On the hosted service, renders and exports run as jobs. A call waits up to 45 s; one that
@@ -20,6 +32,10 @@ All notable changes to this project are documented here. The format follows
   tab.
 
 ### Changed
+
+- The assistant with your own key starts from a basic prompt (`PROMPT_VERSION`
+  `2026-12-07.basic`): read the project first, do the whole request, check the layout after
+  placing furniture, and sum up at the end.
 
 - `newera-cloud` can also be used as a library by a service that adds routes of its own.
   - `router_with` mounts extra routes beside the service's own, and `connect` opens the

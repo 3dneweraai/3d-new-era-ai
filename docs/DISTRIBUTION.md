@@ -69,7 +69,7 @@ apart.
 | Flathub (`io.github.leandrodaf.newera`): GNOME Software, KDE Discover | Flatpak built from source, offline ([`packaging/flatpak/`](../packaging/flatpak)) | Flathub's own build from its repository; [`flatpak.yml`](../.github/workflows/flatpak.yml) builds and runs it here on pull requests |
 | Homebrew (`leandrodaf/tap/3d-new-era-ai`) | cask in [leandrodaf/homebrew-tap](https://github.com/leandrodaf/homebrew-tap) | `release.yml` job `homebrew` ([`scripts/homebrew.sh`](../scripts/homebrew.sh)) |
 | One-click install buttons (Cursor, VS Code, LM Studio) | links in the README and on the site | by hand when the URL changes |
-| Claude and ChatGPT custom connectors | `https://mcp.3dneweraai.com/mcp` | `deploy-vps.yml` on a release tag |
+| Claude and ChatGPT custom connectors | `https://mcp.3dneweraai.com/mcp` | the production service, deployed from the project's private platform repository |
 
 Reviewer material for the connector directories (descriptions, example prompts,
 test cases, screenshots) is in [CONNECTOR-REVIEW.md](CONNECTOR-REVIEW.md).
@@ -104,8 +104,10 @@ checkout links in tool output.
 The tag triggers:
 
 - `release.yml`: builds every platform, packs the `.mcpb`, publishes the GitHub
-  release, the MCP Registry entry, the winget PR and the Homebrew cask;
-- `deploy-vps.yml`: the `newera-cloud` image, rolled out with a health check.
+  release, the MCP Registry entry, the winget PR and the Homebrew cask.
+
+The hosted service at `mcp.3dneweraai.com` is deployed from the project's private
+platform repository, which builds on `newera-cloud` as a library.
 
 The site and the browser editor (`publish.yml`, `pages.yml`) deploy from every
 push to `main` that touches them.
@@ -148,11 +150,9 @@ docker compose -f crates/newera-cloud/local/docker-compose.yml up --build
 Sign-in links are printed to the log. Every setting is documented in
 [`crates/newera-cloud/local/app.env.example`](../crates/newera-cloud/local/app.env.example).
 
-Production runs on the maintainer's VPS. [`app.onboard`](../app.onboard) describes it
-to the provisioning tool, which generates [`deploy/`](../deploy) and
-[`.github/workflows/deploy-vps.yml`](../.github/workflows/deploy-vps.yml). Those files are
-rewritten on every provisioning run, so change the manifest or the tool's templates rather
-than editing them by hand.
+Production runs on the maintainer's VPS. It is built and deployed from the project's
+private platform repository, which runs this library's routes with the paid parts (credits,
+the assistant on credits, renders in the cloud) added through `router_with`.
 
 - **Accounts:** our own account id; identity is a verified email (magic link or
   Google).

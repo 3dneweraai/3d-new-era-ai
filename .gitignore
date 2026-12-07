@@ -23,12 +23,9 @@ web/editor/assets/
 web/*.newera
 # except the home the browser editor opens on, which ships with the page
 !web/demo.newera
-# and the projects the assistant's benchmark starts from
-!examples/agent-bench/projects/*.newera
-# the lock a benchmark run holds on its folder
-examples/agent-bench/**/.lock
-# what a benchmark run writes; what is kept goes to measured/
-examples/agent-bench/results*/
+# the assistant's benchmark moved out of this repository; old local runs stay
+# out of it
+examples/agent-bench/
 
 # Built by `scripts/site-build.sh`, published to Cloudflare Pages
 /_site
