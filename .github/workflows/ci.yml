@@ -150,6 +150,22 @@ jobs:
         with:
           name: golden-snapshots
           path: crates/newera-ergonomics/tests/fixtures/*.txt
+      # Pictures of the editor's panels (egui_kittest), drawn by lavapipe so
+      # every run gets the same pixels. They are #[ignore]d in the test job:
+      # a runner's own GPU would draw them a few pixels apart. A picture that
+      # moved, or a new one, is drawn again and kept as an artifact to read
+      # and commit; the job still fails.
+      - uses: ./.github/actions/linux-deps
+      - run: sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers
+      - id: ui
+        run: "cargo test --profile quick -p newera-app --lib --locked -- --ignored snapshots::"
+      - if: failure() && steps.ui.outcome == 'failure'
+        run: "UPDATE_SNAPSHOTS=1 cargo test --profile quick -p newera-app --lib --locked -- --ignored snapshots:: || true"
+      - if: failure() && steps.ui.outcome == 'failure'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ui-snapshots
+          path: crates/newera-app/tests/snapshots/
 
   msrv:
     name: MSRV (1.95)

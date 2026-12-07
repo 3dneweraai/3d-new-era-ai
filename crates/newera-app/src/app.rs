@@ -364,7 +364,7 @@ impl NewEraApp {
             #[cfg(target_arch = "wasm32")]
             ai_link: crate::ai_web::Shared::default(),
             renaming_variant: None,
-            assistant: crate::assistant::Assistant::default(),
+            assistant: crate::assistant::Assistant::at_launch(),
         };
         // The work of the last visit comes back before anything else opens
         // over it. A browser tab closes without asking, and nobody expects a

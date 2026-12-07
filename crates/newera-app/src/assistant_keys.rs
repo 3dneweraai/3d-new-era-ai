@@ -26,6 +26,11 @@ mod native {
 
     /// The key kept for the provider, if any.
     pub(crate) fn load(provider: &str) -> Option<String> {
+        // A test never reads the machine's keychain: it could ask to be
+        // unlocked, and the keys in it are not the test's.
+        if cfg!(test) {
+            return None;
+        }
         if let Ok(entry) = keyring::Entry::new(SERVICE, &account(provider))
             && let Ok(key) = entry.get_password()
             && !key.trim().is_empty()

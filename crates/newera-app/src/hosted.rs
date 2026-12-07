@@ -421,7 +421,7 @@ pub(crate) struct RenderPrice {
 
 /// The credits panel (`GET /credits/v1`), its fields named as the service
 /// names them.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 #[allow(clippy::struct_field_names)]
 pub(crate) struct Credits {
     pub(crate) credits: i64,
@@ -432,6 +432,180 @@ pub(crate) struct Credits {
     pub(crate) prices_version: String,
     pub(crate) renders: Vec<RenderPrice>,
     pub(crate) ai_enabled: bool,
+    /// Where credits are bought, and the code that ties a payment to this
+    /// account.
+    pub(crate) buy: Buy,
+    /// The free cloud photos, when the service says.
+    pub(crate) free_photos: Option<FreePhotos>,
+}
+
+impl Credits {
+    /// What a good cloud photo costs once the free ones are spent, when the
+    /// price table lists it.
+    pub(crate) fn photo_price(&self) -> Option<u64> {
+        self.renders
+            .iter()
+            .find(|r| r.item == "photo" && r.quality == "good")
+            .map(|r| r.credits)
+    }
+}
+
+/// Where credits are bought (Buy Me a Coffee), as `/credits/v1` gives it.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(crate) struct Buy {
+    pub(crate) membership_url: String,
+    pub(crate) extras_url: String,
+    /// `NE-XXXXXXXX`: pasted in the payment's note when the buyer's email is
+    /// not the account's.
+    pub(crate) link_code: String,
+    pub(crate) memberships: Vec<Offer>,
+    pub(crate) packages: Vec<Offer>,
+}
+
+/// A membership or a credit pack.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct Offer {
+    /// `month` or `year`, for a membership; empty for a pack.
+    pub(crate) period: String,
+    pub(crate) usd: f64,
+    pub(crate) credits: i64,
+}
+
+/// Where the account stands on the free cloud photos.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct FreePhotos {
+    pub(crate) used: u64,
+    pub(crate) quota: u64,
+}
+
+impl FreePhotos {
+    pub(crate) fn left(self) -> u64 {
+        self.quota.saturating_sub(self.used)
+    }
+}
+
+/// How many cloud photos a new account gets free, for the sign-in card
+/// (before there is an account to ask).
+pub(crate) const FREE_CLOUD_PHOTOS: u64 = 20;
+
+/// Where Pro is bought when the service did not say (an older service).
+const MEMBERSHIP_URL: &str = "https://buymeacoffee.com/leandrodaf/membership";
+/// Where credit packs are bought when the service did not say.
+const EXTRAS_URL: &str = "https://buymeacoffee.com/leandrodaf/extras";
+
+impl Buy {
+    pub(crate) fn membership_url(&self) -> &str {
+        if self.membership_url.is_empty() {
+            MEMBERSHIP_URL
+        } else {
+            &self.membership_url
+        }
+    }
+
+    pub(crate) fn extras_url(&self) -> &str {
+        if self.extras_url.is_empty() {
+            EXTRAS_URL
+        } else {
+            &self.extras_url
+        }
+    }
+
+    /// The memberships, or the published ones when the service listed none:
+    /// Pro at US$ 15 a month or US$ 150 a year.
+    pub(crate) fn memberships(&self) -> Vec<Offer> {
+        if !self.memberships.is_empty() {
+            return self.memberships.clone();
+        }
+        [("month", 15.0), ("year", 150.0)]
+            .map(|(period, usd)| Offer {
+                period: period.to_owned(),
+                usd,
+                credits: 0,
+            })
+            .to_vec()
+    }
+
+    /// The credit packs, or the published ones when the service listed
+    /// none: 1,000 credits for US$ 10 and 2,100 for US$ 20.
+    pub(crate) fn packages(&self) -> Vec<Offer> {
+        if !self.packages.is_empty() {
+            return self.packages.clone();
+        }
+        [(10.0, 1000), (20.0, 2100)]
+            .map(|(usd, credits)| Offer {
+                period: String::new(),
+                usd,
+                credits,
+            })
+            .to_vec()
+    }
+}
+
+/// Dollars as a price tag: `15`, `9,90` (with the language's decimal mark).
+pub(crate) fn usd_text(usd: f64, comma: bool) -> String {
+    let text = if (usd - usd.round()).abs() < 0.005 {
+        format!("{usd:.0}")
+    } else {
+        format!("{usd:.2}")
+    };
+    if comma { text.replace('.', ",") } else { text }
+}
+
+/// A whole number with the language's thousands mark: `1.000`, `1,000`.
+pub(crate) fn thousands(n: i64, comma: bool) -> String {
+    let digits = n.unsigned_abs().to_string();
+    let mark = if comma { '.' } else { ',' };
+    let mut out = String::new();
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(mark);
+        }
+        out.push(c);
+    }
+    if n < 0 { format!("-{out}") } else { out }
+}
+
+fn read_buy(v: Option<&Value>) -> Buy {
+    let Some(v) = v else {
+        return Buy::default();
+    };
+    let text = |v: &Value, field: &str| {
+        v.get(field)
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let offers = |field: &str| -> Vec<Offer> {
+        v.get(field)
+            .and_then(Value::as_array)
+            .map(|list| {
+                list.iter()
+                    .map(|o| Offer {
+                        period: text(o, "period"),
+                        usd: o.get("usd").and_then(Value::as_f64).unwrap_or(0.0),
+                        credits: o.get("credits").and_then(Value::as_i64).unwrap_or(0),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    Buy {
+        membership_url: https_only(text(v, "membership_url")),
+        extras_url: https_only(text(v, "extras_url")),
+        link_code: text(v, "link_code"),
+        memberships: offers("memberships"),
+        packages: offers("packages"),
+    }
+}
+
+/// A page to open in the browser only when it is `https`; anything else is
+/// dropped and the published page opens instead.
+fn https_only(url: String) -> String {
+    if url.starts_with("https://") {
+        url
+    } else {
+        String::new()
+    }
 }
 
 pub(crate) fn read_credits(body: &str) -> Result<Credits, String> {
@@ -480,6 +654,13 @@ pub(crate) fn read_credits(body: &str) -> Result<Credits, String> {
             .get("ai_enabled")
             .and_then(Value::as_bool)
             .unwrap_or(false),
+        buy: read_buy(v.get("buy")),
+        free_photos: v.get("free_photos").and_then(|f| {
+            Some(FreePhotos {
+                used: f.get("used")?.as_u64()?,
+                quota: f.get("quota")?.as_u64()?,
+            })
+        }),
     })
 }
 
@@ -763,9 +944,45 @@ mod tests {
         assert_eq!(c.renders.len(), 2);
         assert_eq!(c.renders[0].credits, 10);
         assert_eq!(c.renders[1].item, "video_second");
+        assert!(c.free_photos.is_none(), "an older service says nothing");
+        assert_eq!(c.buy.membership_url(), MEMBERSHIP_URL);
+        assert_eq!(c.buy.packages().len(), 2);
+        assert_eq!(c.photo_price(), Some(10));
         assert!(read_credits("{}").is_err(), "no balance, no panel");
         let empty = read_credits(r#"{"credits": 0}"#).unwrap();
         assert!(empty.statement.is_empty() && !empty.ai_enabled);
+    }
+
+    /// What to buy and where, and the free photos, as the service sends them.
+    #[test]
+    fn the_credits_answer_says_where_to_buy() {
+        let body = r#"{
+            "credits": 491, "plan": 0, "topup": 491, "statement": [],
+            "ai_enabled": true,
+            "free_photos": {"used": 3, "quota": 20},
+            "buy": {
+                "membership_url": "https://buymeacoffee.com/x/membership",
+                "extras_url": "javascript:alert(1)",
+                "link_code": "NE-AB12CD34",
+                "memberships": [{"id": "pro-m", "period": "month", "usd": 15, "credits": 1500}],
+                "packages": [{"id": "p1", "usd": 10, "credits": 1000}, {"id": "p2", "usd": 20, "credits": 2100}]
+            }
+        }"#;
+        let c = read_credits(body).unwrap();
+        assert_eq!(c.free_photos.map(FreePhotos::left), Some(17));
+        assert_eq!(c.buy.link_code, "NE-AB12CD34");
+        assert_eq!(
+            c.buy.membership_url(),
+            "https://buymeacoffee.com/x/membership"
+        );
+        assert_eq!(c.buy.extras_url(), EXTRAS_URL, "only https opens");
+        assert_eq!(c.buy.memberships()[0].credits, 1500);
+        assert_eq!(c.buy.packages()[1].credits, 2100);
+        assert_eq!(usd_text(15.0, true), "15");
+        assert_eq!(usd_text(9.9, true), "9,90");
+        assert_eq!(thousands(2100, true), "2.100");
+        assert_eq!(thousands(1000, false), "1,000");
+        assert_eq!(thousands(42, false), "42");
     }
 
     #[test]

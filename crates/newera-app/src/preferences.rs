@@ -58,6 +58,10 @@ fn contents(app: &mut NewEraApp, ui: &mut egui::Ui) {
             #[cfg(not(target_arch = "wasm32"))]
             reports(ui);
         });
+    // The assistant on the person's own key or a local model, out of the
+    // panel's way: the panel runs on the credits.
+    ui.separator();
+    crate::assistant::advanced(ui, app);
     #[cfg(not(target_arch = "wasm32"))]
     {
         ui.separator();
@@ -281,6 +285,26 @@ mod tests {
         h.get_by_label("Desligado").click();
         h.run_steps(3);
         assert_eq!(h.state().settings.autosave, crate::autosave::Interval(0));
+    }
+
+    /// The person's own key and the local model live here, folded away:
+    /// every provider is still a click from the window.
+    #[test]
+    fn the_own_key_is_in_the_advanced_section() {
+        let mut h = app();
+        h.state_mut().preferences = true;
+        h.run_steps(6);
+        assert!(h.query_by_label_contains("OpenRouter").is_none(), "folded");
+        h.get_by_label_contains("Avançado: usar sua própria chave")
+            .click();
+        h.run_steps(3);
+        h.get_by_label_contains("OpenRouter").click();
+        h.run_steps(3);
+        assert_eq!(
+            serde_json::to_value(&h.state().settings.assistant).unwrap()["mode"],
+            "OpenRouter"
+        );
+        h.get_by_label("Sua chave de API");
     }
 
     /// The language is global to the process and the other window tests read

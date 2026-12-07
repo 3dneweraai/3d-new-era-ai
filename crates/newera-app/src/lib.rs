@@ -9,6 +9,7 @@ mod ai_web;
 mod app;
 mod arrange;
 mod assistant;
+mod assistant_chat;
 mod assistant_keys;
 mod assistant_run;
 mod autosave;

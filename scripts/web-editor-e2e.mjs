@@ -169,13 +169,15 @@ await send("Page.enable");
       await send("Page.captureScreenshot", { format: "png" });
       await sleep(200);
     }
-    // Wall tool (W), then a wall drawn right of the demo house on the plan.
+    // Wall tool (W), then a wall drawn on the plan. The assistant's panel
+    // opens with the editor and takes the right 360 px, so the wall stays
+    // left of it.
     await send("Input.dispatchKeyEvent", { type: "keyDown", key: "w", code: "KeyW", text: "w" });
     await send("Input.dispatchKeyEvent", { type: "keyUp", key: "w", code: "KeyW" });
     await sleep(200);
-    await click(1150, 250);
-    await click(1350, 250);
-    await click(1350, 250, 2);
+    await click(800, 250);
+    await click(1000, 250);
+    await click(1000, 250, 2);
     await sleep(1500);
     await shot(webgpu ? "web-editor-wall.png" : "web-editor-wall-webgl.png");
 

@@ -118,6 +118,28 @@ there, since it would hold the tab for minutes.
 Then just ask, for example: *"Draw a 4 × 5 m bedroom with a door and a window, furnish it
 and render a photo."*
 
+### The built-in assistant
+
+The editor also has an assistant of its own, in the panel that opens with it (the wand on
+the toolbar opens and closes it): ask in words and it draws, furnishes and renders in the
+open project, and each request undoes with one Ctrl+Z. It uses the same tools as the MCP
+server.
+
+- **On credits (default).** Sign in with your 3D New Era account: new accounts get 20 free
+  cloud photos. The assistant runs on prepaid credits, from Pro (US$ 15 a month or US$ 150
+  a year) or credit packs (1,000 credits for US$ 10, 2,100 for US$ 20), bought through Buy
+  Me a Coffee. Paying with another email? Paste your account's link code (`NE-…`, shown in
+  the panel) in the payment's note.
+- **Free, with your own key or a local model.** In *Edit → Preferences → Advanced: use your
+  own key*, pick Anthropic, OpenAI or OpenRouter and paste your API key, which goes straight
+  to the provider and is billed by it, or pick Ollama and run a model on your machine for
+  nothing. The key stays in the system keychain. Where there is no keychain (a Linux without
+  a desktop session, say), it goes in a file only you can read, `assistant/<provider>.key`
+  in the app's settings folder (`$XDG_CONFIG_HOME/3d-new-era-ai` when that is set, otherwise
+  `~/.config/3d-new-era-ai` on Linux, `~/Library/Application
+  Support/3d-new-era-ai` on macOS, `%APPDATA%\3d-new-era-ai` on Windows); *Forget the key*
+  removes it. In the browser, it stays in the page's storage.
+
 ### Client setup
 
 One click, with the app installed:
@@ -434,8 +456,10 @@ out.
 
 ## Support the project
 
-Everything above is free, with no limits, and stays free. There is no paid plan, and support
-unlocks nothing extra: everyone already has everything. It pays for the server, the
+Everything above is free, with no limits, and stays free. The one thing paid is the
+[built-in assistant](#the-built-in-assistant) on the project's credits, and it also runs
+free with your own key or a local model. Support unlocks nothing extra: everyone already
+has everything. It pays for the server, the
 code-signing certificates and the store fees, and buys the time that turns into new
 features. If 3D New Era AI saves you time, you can help in two ways:
 
