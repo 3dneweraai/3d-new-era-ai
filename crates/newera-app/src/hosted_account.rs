@@ -29,6 +29,10 @@ const SIGN_IN_WAIT: Duration = Duration::from_mins(10);
 /// How old the balance in the header may get while the panel is open.
 const BALANCE_AGE: Duration = Duration::from_secs(60);
 
+/// How long the whole credits (the free photos with them) are taken as fresh:
+/// the lighter balance is read in between.
+const CREDITS_AGE: Duration = Duration::from_secs(180);
+
 /// After a failed renewal, how long before trying again on its own.
 const RETRY_AFTER: Duration = Duration::from_secs(30);
 
@@ -146,6 +150,10 @@ pub(crate) struct Account {
     pub(crate) sign_in_url: Option<String>,
     pub(crate) balance: Option<Balance>,
     balance_at: Option<Instant>,
+    /// When a balance last came back from the service.
+    balance_seen: Option<Instant>,
+    /// When the whole credits last came back.
+    credits_at: Option<Instant>,
     pub(crate) credits: Option<Credits>,
     want_credits: bool,
     /// The last problem, for the panel.
@@ -359,7 +367,8 @@ impl Account {
         let access = tokens.access.clone();
         // The header needs what only the credits carry (where to buy, the
         // link code, the free photos): read once, then the lighter balance.
-        if self.want_credits || self.credits.is_none() {
+        let credits_stale = self.credits_at.is_none_or(|at| at.elapsed() > CREDITS_AGE);
+        if self.want_credits || self.credits.is_none() || credits_stale {
             self.want_credits = false;
             // A failed read waits as long as a stale balance does.
             self.balance_at = Some(Instant::now());
@@ -486,6 +495,7 @@ impl Account {
             Outcome::Balance(answer) => match answer {
                 Ok(balance) => {
                     self.balance = Some(balance);
+                    self.balance_seen = Some(Instant::now());
                     self.unauthorized = 0;
                 }
                 Err(failure) => return self.failed(failure),
@@ -497,6 +507,8 @@ impl Account {
                         enabled: credits.ai_enabled,
                     });
                     self.balance_at = Some(Instant::now());
+                    self.balance_seen = Some(Instant::now());
+                    self.credits_at = Some(Instant::now());
                     self.credits = Some(credits);
                     self.unauthorized = 0;
                 }
@@ -530,6 +542,17 @@ impl Account {
             }
         }
         None
+    }
+
+    /// When a balance last came back from the service.
+    pub(crate) fn balance_seen(&self) -> Option<Instant> {
+        self.balance_seen
+    }
+
+    /// Reads the whole credits again on the next frame.
+    pub(crate) fn read_credits_soon(&mut self) {
+        self.want_credits = true;
+        self.balance_at = None;
     }
 
     /// The session is no longer good: it is forgotten, and the person signs

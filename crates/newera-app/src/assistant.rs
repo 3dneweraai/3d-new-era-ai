@@ -239,6 +239,9 @@ pub(crate) struct Assistant {
     /// The balance when the service last refused a request for want of
     /// credits: the "out of credits" card stays until the balance grows.
     out_at: Option<i64>,
+    /// A request was refused for want of credits and the balance after it
+    /// is still on its way: the card shows meanwhile.
+    refused_at: Option<web_time::Instant>,
 }
 
 impl std::fmt::Debug for Assistant {
@@ -317,6 +320,7 @@ impl Assistant {
     fn out_of_credits(&self) -> bool {
         let balance = self.account.balance.map(|b| b.credits);
         balance.is_some_and(|b| b <= 0)
+            || self.refused_at.is_some()
             || self
                 .out_at
                 .is_some_and(|at| balance.is_none_or(|b| b <= at))
@@ -373,14 +377,29 @@ pub(crate) fn tick(app: &mut NewEraApp, ctx: &egui::Context) {
     match a.account.tick(ctx, watching) {
         Some(Happened::SignedIn) => {
             app.settings.assistant.mode = Mode::Hosted;
+            // Another account, or the same one again: no card carried over.
+            a.out_at = None;
+            a.refused_at = None;
         }
-        Some(Happened::SignedOut) if a.queued => {
-            a.queued = false;
-            a.cannot(crate::i18n::tr(
-                "A sessão terminou. Entre de novo com a sua conta.",
-            ));
+        Some(Happened::SignedOut) => {
+            a.out_at = None;
+            a.refused_at = None;
+            if a.queued {
+                a.queued = false;
+                a.cannot(crate::i18n::tr(
+                    "A sessão terminou. Entre de novo com a sua conta.",
+                ));
+            }
         }
-        _ => {}
+        None => {}
+    }
+    // The balance read after a refusal sets the mark the card waits past:
+    // the one held before the request may be long spent.
+    if let Some(refused) = a.refused_at
+        && a.account.balance_seen().is_some_and(|seen| seen > refused)
+    {
+        a.out_at = Some(a.account.balance.map_or(0, |b| b.credits));
+        a.refused_at = None;
     }
     // Credits bought since the refusal: the card goes.
     if let (Some(at), Some(b)) = (a.out_at, a.account.balance)
@@ -506,8 +525,11 @@ fn finished(app: &mut NewEraApp, done: Done) {
 fn hosted_note(a: &mut Assistant, trouble: Trouble, steps: u32) -> Option<String> {
     let said = match trouble {
         Trouble::NoCredits => {
-            // The card with the ways to buy says the rest.
-            a.out_at = Some(a.account.balance.map_or(0, |b| b.credits));
+            // The card with the ways to buy says the rest; its mark comes
+            // from the balance read after this refusal.
+            a.out_at = None;
+            a.refused_at = Some(web_time::Instant::now());
+            a.account.read_credits_soon();
             crate::i18n::tr("Sem créditos para este pedido.")
         }
         Trouble::Off => crate::i18n::tr(
@@ -716,14 +738,14 @@ fn header(ui: &mut egui::Ui, a: &mut Assistant, asked: &mut Asked) {
             };
             if ui
                 .add(quiet(icon::X))
-                .on_hover_text(crate::i18n::tr("Fechar"))
+                .named(crate::i18n::tr("Fechar"))
                 .clicked()
             {
                 a.open = false;
             }
             if ui
                 .add(quiet(icon::SLIDERS_HORIZONTAL))
-                .on_hover_text(crate::i18n::tr("Preferências"))
+                .named(crate::i18n::tr("Preferências"))
                 .clicked()
             {
                 asked.settings = true;
@@ -732,7 +754,7 @@ fn header(ui: &mut egui::Ui, a: &mut Assistant, asked: &mut Asked) {
                 && !a.running()
                 && ui
                     .add(quiet(icon::PLUS))
-                    .on_hover_text(crate::i18n::tr("Nova conversa"))
+                    .named(crate::i18n::tr("Nova conversa"))
                     .clicked()
             {
                 a.new_conversation();
@@ -740,6 +762,19 @@ fn header(ui: &mut egui::Ui, a: &mut Assistant, asked: &mut Asked) {
         });
     });
     ui.add_space(4.0);
+}
+
+/// An icon-only control's name, for screen readers and as its tooltip.
+trait Named {
+    fn named(self, words: &str) -> Self;
+}
+
+impl Named for egui::Response {
+    fn named(self, words: &str) -> Self {
+        let enabled = self.enabled();
+        self.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, words));
+        self.on_hover_text(words)
+    }
 }
 
 /// Under the title: the account on credits — the sign-in, or the balance and
@@ -756,8 +791,14 @@ fn account(ui: &mut egui::Ui, a: &mut Assistant, s: &mut Settings) {
                 crate::i18n::fill("Sua chave: {}", &[&mode.label()])
             };
             ui.label(RichText::new(who).small().color(t.ink_dim));
+            // A request keeps the provider it started with.
             if ui
-                .link(RichText::new(crate::i18n::tr("Usar créditos do 3D New Era")).small())
+                .add_enabled(
+                    !a.running(),
+                    egui::Link::new(
+                        RichText::new(crate::i18n::tr("Usar créditos do 3D New Era")).small(),
+                    ),
+                )
                 .clicked()
             {
                 s.mode = Mode::Hosted;
@@ -964,7 +1005,7 @@ fn link_code(ui: &mut egui::Ui, buy: &crate::hosted::Buy) {
         ui.label(RichText::new(&buy.link_code).monospace().color(t.ink));
         if ui
             .add(egui::Button::new(RichText::new(icon::COPY).color(t.ink_dim)).frame(false))
-            .on_hover_text(crate::i18n::tr("Copiar"))
+            .named(crate::i18n::tr("Copiar"))
             .clicked()
         {
             ui.ctx().copy_text(buy.link_code.clone());
@@ -1132,7 +1173,7 @@ fn composer(ui: &mut egui::Ui, a: &mut Assistant, s: &mut Settings, asked: &mut 
                                 .corner_radius(8)
                                 .min_size(egui::vec2(32.0, 28.0)),
                             )
-                            .on_hover_text(crate::i18n::tr("Enviar"));
+                            .named(crate::i18n::tr("Enviar"));
                         if send.clicked() {
                             asked.send = true;
                         }
@@ -1179,7 +1220,7 @@ fn mode_chip(ui: &mut egui::Ui, s: &mut Settings, asked: &mut Asked) {
     if !matches!(mode, Mode::Hosted | Mode::Anthropic) {
         let text = format!("{} · {}", mode.label(), s.model());
         if chat::chip(ui, RichText::new(text).small())
-            .on_hover_text(crate::i18n::tr("Preferências"))
+            .named(crate::i18n::tr("Preferências"))
             .clicked()
         {
             asked.settings = true;
@@ -1232,7 +1273,14 @@ pub(crate) fn advanced(ui: &mut egui::Ui, app: &mut NewEraApp) {
             Mode::Hosted.label(),
             crate::i18n::tr("créditos da sua conta")
         );
-        let mut changed = ui.radio_value(&mut s.mode, Mode::Hosted, credits).changed();
+        // A request keeps the provider it started with.
+        let idle = !a.running();
+        let mut changed = ui
+            .add_enabled(idle, egui::RadioButton::new(s.mode == Mode::Hosted, credits))
+            .clicked();
+        if changed {
+            s.mode = Mode::Hosted;
+        }
         for mode in Mode::CHOICES {
             let label = if mode == Mode::Ollama {
                 format!(
@@ -1243,7 +1291,13 @@ pub(crate) fn advanced(ui: &mut egui::Ui, app: &mut NewEraApp) {
             } else {
                 format!("{} — {}", mode.label(), crate::i18n::tr("sua chave"))
             };
-            changed |= ui.radio_value(&mut s.mode, mode, label).changed();
+            if ui
+                .add_enabled(idle, egui::RadioButton::new(s.mode == mode, label))
+                .clicked()
+            {
+                s.mode = mode;
+                changed = true;
+            }
         }
         if changed {
             a.key_input.clear();
@@ -1596,6 +1650,22 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A refusal for want of credits shows the card until a balance read
+    /// after it sets the mark; a balance held from before does not.
+    #[test]
+    fn the_out_of_credits_mark_comes_after_the_refusal() {
+        let mut a = Assistant::default();
+        assert!(!a.out_of_credits());
+        a.refused_at = Some(web_time::Instant::now());
+        assert!(
+            a.out_of_credits(),
+            "the card shows while the balance is read"
+        );
+        a.refused_at = None;
+        a.out_at = Some(10);
+        assert!(a.out_of_credits());
+    }
 
     #[test]
     fn every_ending_has_a_name_the_count_accepts() {

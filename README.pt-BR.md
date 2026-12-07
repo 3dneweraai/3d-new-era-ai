@@ -132,8 +132,12 @@ servidor MCP.
 - **De graça, com a sua própria chave ou um modelo local.** Em *Editar → Preferências →
   Avançado: usar sua própria chave*, escolha Anthropic, OpenAI ou OpenRouter e cole a sua
   chave de API, que vai direto ao provedor e é cobrada por ele, ou escolha o Ollama e rode
-  um modelo no seu computador sem pagar nada. A chave fica no chaveiro do sistema (no
-  navegador, no armazenamento da página).
+  um modelo no seu computador sem pagar nada. A chave fica no chaveiro do sistema. Onde não
+  há chaveiro (um Linux sem sessão gráfica, por exemplo), ela vai para um arquivo que só você
+  lê, `assistant/<provedor>.key`, na pasta de configurações do app (`~/.config/3d-new-era-ai`
+  no Linux, `~/Library/Application Support/3d-new-era-ai` no macOS,
+  `%APPDATA%\3d-new-era-ai` no Windows); *Esquecer a chave* apaga esse arquivo. No
+  navegador, ela fica no armazenamento da página.
 
 ### Configurar o cliente
 
