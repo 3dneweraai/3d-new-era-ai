@@ -40,11 +40,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- A finish's rotation (`r90`) now turns the pattern or image on the sides of furniture and
-  solids, not only on floors and walls. A wall-mounted wood panel with `wood 270x25 r90` showed
-  horizontal grain and plank joints on its front whatever the angle; its grain now runs up the
-  panel. The server instructions say which way the grain runs at `r0`.
-
 - On the hosted service, a render the client gave up on no longer locks the account. When the
   client stopped waiting (Claude's connector drops a call after 60 s), every render after it,
   cancel included, was refused with "another render is running" until the service restarted.
