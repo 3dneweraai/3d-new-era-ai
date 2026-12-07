@@ -38,13 +38,26 @@ All notable changes to this project are documented here. The format follows
   is refused with "ask again in a minute", instead of answering after the client stopped
   waiting.
 
-- Session replays of the browser editor and viewer show the program. They draw on a canvas,
-  which a replay of the page alone left empty, with its texts masked. The canvas is now
-  recorded a few frames a second, right after each frame is drawn, which WebGPU needs, and
-  texts are no longer masked. Form fields stay masked, and a frame that shows the MCP address,
+- Session replays of the browser editor and viewer show the program. The editor draws on a
+  canvas, which a replay of the page alone left empty, and texts were masked. The canvas is now
+  recorded a few frames a second, right after each frame is drawn, which WebGPU needs; the
+  viewer's 3D view is kept as a data URL, which the replay holds; and texts are no longer
+  masked. Form fields stay masked, and a frame that shows the MCP address,
   which works as a credential, is not recorded. The privacy policy says so.
 
 ### Fixed
+
+- A finish's rotation (`r90`) now turns the pattern or image on the sides of furniture and
+  solids, not only on floors and walls. A wall-mounted wood panel with `wood 270x25 r90` showed
+  horizontal grain and plank joints on its front whatever the angle; its grain now runs up the
+  panel. The server instructions say which way the grain runs at `r0`.
+
+- The 3D opens a door in a wall pulled askew by its junction. A wall whose end joins a
+  partition drawn in two pieces, meeting a few centimetres off the wall's line, comes out with
+  its faces leaning: 5 cm over 90 cm in a reported plan. The plan cut the whole opening, but
+  the 3D only cut faces within 3° of the wall's line, so the leaning faces ran whole over the
+  door leaf. Every face that runs along the wall is now cut at its openings, as in the plan,
+  and the jambs, sill and lintel reach from one face to the other.
 
 - On the hosted service, a render the client gave up on no longer locks the account. When the
   client stopped waiting (Claude's connector drops a call after 60 s), every render after it,
