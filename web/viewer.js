@@ -62,9 +62,11 @@ function renderView() {
     const w = Math.max(64, Math.round(rect.width * scale));
     const h = Math.max(48, Math.round(rect.height * scale));
     if (wasm.render_view_png(w, h, yaw, pitch) > 0) {
-      const url = URL.createObjectURL(new Blob([output()], { type: "image/png" }));
-      image.onload = () => URL.revokeObjectURL(url);
-      image.src = url;
+      // A data URL, not a blob URL: a session replay keeps the image itself,
+      // where a blob URL would point at nothing once the tab is gone.
+      const reader = new FileReader();
+      reader.onload = () => { image.src = reader.result; };
+      reader.readAsDataURL(new Blob([output()], { type: "image/png" }));
     }
     rendering = false;
     if (pending) { pending = false; renderView(); }

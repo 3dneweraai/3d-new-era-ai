@@ -9,10 +9,10 @@
 // (scripts/site-build.sh fetches it at a pinned version and checks its hash).
 //
 // Replays record what happened on the page: every form field is masked. The
-// editor and the viewer draw on a canvas, which a replay of the page alone
-// shows empty, so there the canvas is recorded too, a few frames a second,
-// and texts are not masked: the replay shows the program as the person saw
-// it. One visit in ten is recorded, and every visit that hits an error.
+// editor draws on a canvas, which a replay of the page alone shows empty, so
+// there the canvas is recorded too, a few frames a second; the viewer's 3D
+// view is an image it keeps as a data URL, which the replay holds. In both,
+// texts are not masked: the replay shows the program as the person saw it. One visit in ten is recorded, and every visit that hits an error.
 // Copies of the site served from elsewhere — a local build, the end-to-end
 // checks — report nothing.
 //
