@@ -21,6 +21,10 @@ service, and its deployment, leave this repository.
 
 - `newera agent` runs on the project's credits with `NEWERA_HOSTED_TOKEN` (an access token of
   your account) instead of `ANTHROPIC_API_KEY`.
+- On the hosted service, one network opens at most 3 new accounts in any 24 hours. Another
+  sign-in for an address with no account is refused until the oldest of those is 24 hours old;
+  accounts that exist sign in as before. It keeps what a new account is given (free renders)
+  from being farmed.
 - On the hosted service, renders and exports run as jobs. A call waits up to 45 s; one that
   takes longer answers with a job id, and the new `render_status` tool gives its result once it
   ends (kept for an hour), says it is still running, or with `cancel=true` stops it. The account

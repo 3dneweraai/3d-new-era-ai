@@ -769,6 +769,56 @@ async fn sign_in_never_redirects_elsewhere() {
     }
 }
 
+/// One network opens a few accounts a day: the fourth is refused, and an
+/// account that exists still signs in from there.
+#[tokio::test]
+async fn one_network_opens_few_accounts_a_day() {
+    let Some((base, state)) = service().await else {
+        return;
+    };
+    let http = client();
+    let redeem = |email: String| {
+        let (http, base, db) = (http.clone(), base.clone(), state.db.clone());
+        async move {
+            let asked = http
+                .post(format!("{base}/login"))
+                .header("cf-connecting-ip", "203.0.113.7")
+                .form(&[("email", email.as_str()), ("return_to", "/account")])
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(asked.status(), 200);
+            let token = secret::token();
+            sqlx::query(
+                "update login_links set token_hash = $1 where email = $2 and used_at is null",
+            )
+            .bind(secret::hash(&token))
+            .bind(&email)
+            .execute(&db)
+            .await
+            .unwrap();
+            http.post(format!("{base}/login/link"))
+                .header("cf-connecting-ip", "203.0.113.7")
+                .form(&[("token", token.as_str())])
+                .send()
+                .await
+                .unwrap()
+                .status()
+        }
+    };
+    let first = format!("{}@example.com", secret::id());
+    assert_eq!(redeem(first.clone()).await, 303);
+    for _ in 1..newera_cloud::limits::NEW_ACCOUNTS_PER_DAY {
+        assert_eq!(redeem(format!("{}@example.com", secret::id())).await, 303);
+    }
+    assert_eq!(
+        redeem(format!("{}@example.com", secret::id())).await,
+        429,
+        "one account too many"
+    );
+    assert_eq!(redeem(first).await, 303, "an account that exists signs in");
+}
+
 /// The assistant's "let me know": with no account it goes to sign-in and
 /// back; with one it is noted once, however often the person clicks.
 #[tokio::test]

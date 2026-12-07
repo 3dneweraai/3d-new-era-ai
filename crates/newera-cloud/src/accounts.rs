@@ -23,7 +23,21 @@ pub struct Plan {
     pub limits: serde_json::Value,
 }
 
-/// The account for an address, made the first time the address signs in.
+/// The open account of an address, if it has one.
+///
+/// # Errors
+///
+/// When the database fails.
+pub async fn find(db: &PgPool, email: &str) -> sqlx::Result<Option<Account>> {
+    sqlx::query_as::<_, Account>(
+        "select id, email from accounts where lower(email) = lower($1) and deleted_at is null",
+    )
+    .bind(email.trim())
+    .fetch_optional(db)
+    .await
+}
+
+/// The account of this address, made on its first sign-in.
 ///
 /// # Errors
 ///

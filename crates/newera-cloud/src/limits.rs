@@ -33,6 +33,26 @@ impl Limiter {
     }
 }
 
+/// The address a request came from: Cloudflare's header, the proxy's, or
+/// `unknown`.
+#[must_use]
+pub fn client(headers: &axum::http::HeaderMap) -> String {
+    headers
+        .get("cf-connecting-ip")
+        .or_else(|| headers.get("x-forwarded-for"))
+        .and_then(|v| v.to_str().ok())
+        .unwrap_or("unknown")
+        .split(',')
+        .next()
+        .unwrap_or("unknown")
+        .trim()
+        .to_owned()
+}
+
+/// New accounts one address may open in a day: what keeps anything given to
+/// a new account (the free renders) from being farmed.
+pub const NEW_ACCOUNTS_PER_DAY: usize = 3;
+
 #[cfg(test)]
 mod tests {
     use super::*;
