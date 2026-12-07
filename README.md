@@ -413,7 +413,7 @@ the call it made with its arguments and the answer, which can name rooms and oth
 the plan) — nor the IP address or the machine's name. Log lines may
 name files, with the home folder replaced by `~`, and the MCP token is removed from every
 report (a minidump's stack memory aside, which is sent as it was). The site and the browser editor report their errors,
-load times and masked session replays the same way (see the [privacy policy](https://3dneweraai.com/privacy/)). Notes are always kept locally in the config
+load times and session replays the same way, the editor's drawing area included, with form fields masked (see the [privacy policy](https://3dneweraai.com/privacy/)). Notes are always kept locally in the config
 folder (`notes.jsonl`).
 
 Under the same switch, opening the app counts one `app_open` — a random installation id, the

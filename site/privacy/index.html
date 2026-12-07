@@ -189,9 +189,10 @@
   counts visits with Google Analytics, which sets Google's cookies.</p>
   <p>The site, the editor and the viewer send Sentry the page's errors, how long it took to
   load and, for one visit in ten and every visit with an error, a <em>session replay</em>: a
-  reconstruction of what happened on the page (clicks, scrolling, changes on screen), not a
-  video. Every form field is masked, and in the editor and the viewer every text and image too,
-  so a plan's room names and notes never leave the browser. It all goes through an address of
+  reconstruction of what happened on the page (clicks, scrolling, changes on screen). Every form
+  field is masked. In the editor and the viewer the replay also records the drawing area a few
+  times a second, so it shows the program as you saw it, including the plan open in it (room
+  names, notes, what you type into the program). It all goes through an address of
   ours (<code>3dneweraai.com/ping/sentry</code>), and Sentry never gets your IP address. No
   cookies; the replay keeps an id in the tab's storage, gone when the tab closes.</p>
   <p>In the editor and the viewer, the <em>Report a problem</em> button sends Sentry what you

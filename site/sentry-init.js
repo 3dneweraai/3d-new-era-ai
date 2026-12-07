@@ -8,11 +8,13 @@
 // address never reaches Sentry. The SDK itself is served from here too
 // (scripts/site-build.sh fetches it at a pinned version and checks its hash).
 //
-// Replays record what happened on the page, not a video: every field is
-// masked, and in the editor and the viewer every text too, so a plan's room
-// names and notes never leave the browser. One visit in ten is recorded, and
-// every visit that hits an error. Copies of the site served from elsewhere — a
-// local build, the end-to-end checks — report nothing.
+// Replays record what happened on the page: every form field is masked. The
+// editor and the viewer draw on a canvas, which a replay of the page alone
+// shows empty, so there the canvas is recorded too, a few frames a second,
+// and texts are not masked: the replay shows the program as the person saw
+// it. One visit in ten is recorded, and every visit that hits an error.
+// Copies of the site served from elsewhere — a local build, the end-to-end
+// checks — report nothing.
 //
 // The editor and the viewer also show a small "report a problem" button: what
 // the person writes goes to Sentry's user feedback, with the replay of what
@@ -27,6 +29,39 @@
     }
     if (typeof event.transaction === 'string') event.transaction = event.transaction.split('?')[0];
     return event;
+  }
+  /**
+   * Records the editor's canvas in the replay. A WebGPU canvas holds its
+   * picture only until the task that drew it ends, so the integration's own
+   * timer would copy blank frames: each frame is copied instead right after
+   * the program draws it, in the same animation frame, at most a few times a
+   * second and only while a replay is recording. The integration is loaded
+   * from this site (cdnBaseUrl), checked against its hash at build time.
+   */
+  function recordCanvas() {
+    var FRAME_MS = 250;
+    var last = 0;
+    var canvas = null;
+    window.Sentry.lazyLoadIntegration('replayCanvasIntegration')
+      .then(function (make) {
+        var integration = make({ enableManualSnapshot: true, quality: 'medium' });
+        window.Sentry.addIntegration(integration);
+        var frame = window.requestAnimationFrame.bind(window);
+        window.requestAnimationFrame = function (draw) {
+          return frame(function (time) {
+            draw(time);
+            var now = performance.now();
+            if (now - last < FRAME_MS) return;
+            var replay = window.Sentry.getReplay && window.Sentry.getReplay();
+            if (!replay || !replay.getReplayId()) return;
+            canvas = canvas && canvas.isConnected ? canvas : document.querySelector('canvas');
+            if (!canvas) return;
+            last = now;
+            integration.snapshot(canvas, { skipRequestAnimationFrame: true });
+          });
+        };
+      })
+      .catch(function () {});
   }
   var host = location.hostname;
   if (!window.Sentry || (host !== '3dneweraai.com' && !/\.3dneweraai\.com$/.test(host))) return;
@@ -52,9 +87,9 @@
     integrations: [
       window.Sentry.browserTracingIntegration(),
       window.Sentry.replayIntegration({
-        maskAllText: privateText,
+        maskAllText: false,
         maskAllInputs: true,
-        blockAllMedia: privateText,
+        blockAllMedia: false,
       }),
     ].concat(
       privateText
@@ -97,6 +132,7 @@
     },
     initialScope: { tags: { surface: surface } },
   });
+  if (privateText && window.Sentry.lazyLoadIntegration) recordCanvas();
   // Feedback is sent without passing through beforeSend: cut its URLs here.
   var client = window.Sentry.getClient && window.Sentry.getClient();
   if (client && client.on) {

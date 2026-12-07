@@ -38,6 +38,11 @@ All notable changes to this project are documented here. The format follows
   is refused with "ask again in a minute", instead of answering after the client stopped
   waiting.
 
+- Session replays of the browser editor and viewer show the program. They draw on a canvas,
+  which a replay of the page alone left empty, with its texts masked. The canvas is now
+  recorded a few frames a second, right after each frame is drawn, which WebGPU needs, and
+  texts are no longer masked. Form fields stay masked. The privacy policy says so.
+
 ### Fixed
 
 - On the hosted service, a render the client gave up on no longer locks the account. When the
