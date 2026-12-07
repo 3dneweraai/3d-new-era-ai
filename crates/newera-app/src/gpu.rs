@@ -286,32 +286,56 @@ fn rescue() {
 /// Set once the project was copied after the loss, or had nothing unsaved.
 static KEPT: AtomicBool = AtomicBool::new(false);
 
+/// Held by whoever is copying the project after the loss.
+static KEEPING: Mutex<()> = Mutex::new(());
+
+/// Runs `copy` unless `kept` says a copy was made, one caller at a time:
+/// the device-lost callback and the window's last frame can both try, and
+/// two copies written at once in the same second share a file name. A
+/// caller that waited for another one's copy finds it made and returns.
+fn keep_once(kept: &AtomicBool, lock: &Mutex<()>, copy: impl FnOnce() -> bool) -> bool {
+    if kept.load(Ordering::Acquire) {
+        return true;
+    }
+    let _one = lock
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if kept.load(Ordering::Acquire) {
+        return true;
+    }
+    let done = copy();
+    if done {
+        kept.store(true, Ordering::Release);
+    }
+    done
+}
+
 /// Copies the project where the next window offers it back, unless that was
 /// done already. True once it is kept.
 fn keep_project() -> bool {
-    if KEPT.load(Ordering::Relaxed) {
-        return true;
-    }
-    let Some(document) = DOCUMENT.get() else {
-        KEPT.store(true, Ordering::Relaxed);
-        return true;
-    };
-    for _ in 0..50 {
-        if let Some(doc) = document.try_read() {
-            match crate::autosave::rescue(&doc) {
-                Ok(Some(path)) => {
-                    tracing::info!("project kept in {}", path.display());
-                    KEPT.store(true, Ordering::Relaxed);
-                }
-                Ok(None) => KEPT.store(true, Ordering::Relaxed),
-                Err(err) => tracing::warn!("project not kept after the GPU was lost: {err}"),
+    keep_once(&KEPT, &KEEPING, || {
+        let Some(document) = DOCUMENT.get() else {
+            return true;
+        };
+        for _ in 0..50 {
+            if let Some(doc) = document.try_read() {
+                return match crate::autosave::rescue(&doc) {
+                    Ok(Some(path)) => {
+                        tracing::info!("project kept in {}", path.display());
+                        true
+                    }
+                    Ok(None) => true,
+                    Err(err) => {
+                        tracing::warn!("project not kept after the GPU was lost: {err}");
+                        false
+                    }
+                };
             }
-            return KEPT.load(Ordering::Relaxed);
+            std::thread::sleep(std::time::Duration::from_millis(10));
         }
-        std::thread::sleep(std::time::Duration::from_millis(10));
-    }
-    tracing::warn!("project not kept after the GPU was lost: it stayed locked");
-    false
+        tracing::warn!("project not kept after the GPU was lost: it stayed locked");
+        false
+    })
 }
 
 /// Before the window closes on a lost GPU: the copy of the project once more
@@ -798,6 +822,37 @@ mod tests {
             vec![ViewportCommand::Close],
             "closed once, however many frames see the loss"
         );
+    }
+
+    /// The device-lost callback and the window's last frame both try to
+    /// copy the project: one copy is written, never two at once, and a copy
+    /// that failed is tried again.
+    #[test]
+    fn the_project_is_copied_once_whoever_asks() {
+        use std::sync::atomic::AtomicU32;
+        let kept = AtomicBool::new(false);
+        let lock = Mutex::new(());
+        let copies = AtomicU32::new(0);
+        let writing = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    assert!(keep_once(&kept, &lock, || {
+                        assert!(!writing.swap(true, Ordering::SeqCst), "two writers at once");
+                        std::thread::sleep(std::time::Duration::from_millis(20));
+                        copies.fetch_add(1, Ordering::SeqCst);
+                        writing.store(false, Ordering::SeqCst);
+                        true
+                    }));
+                });
+            }
+        });
+        assert_eq!(copies.load(Ordering::SeqCst), 1);
+
+        let kept = AtomicBool::new(false);
+        assert!(!keep_once(&kept, &lock, || false), "the first copy failed");
+        assert!(keep_once(&kept, &lock, || true), "so the next one is made");
+        assert!(keep_once(&kept, &lock, || unreachable!("kept already")));
     }
 
     #[test]

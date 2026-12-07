@@ -22,7 +22,9 @@ All notable changes to this project are documented here. The format follows
 - A GPU lost while the editor draws no longer ends in a crash. The window used to hand egui
   one more frame for the lost device, and egui panicked when it got no staging buffer for it.
   From the loss on the window draws nothing and closes, and the editor opens again with the
-  project offered back, as it already did after the panic.
+  project offered back, as it already did after the panic. If the first copy of the project
+  failed, it is tried again before the window closes, and only one copy is ever written at a
+  time.
 - On a Mac whose GPU cannot build the window's pipeline, the editor says so in a dialog instead
   of aborting at launch. An old Intel Mac on macOS 15 has a Metal compiler that refuses the
   language version wgpu asks for there (`metal3.2`); the error met wgpu's default handler,
