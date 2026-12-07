@@ -135,7 +135,8 @@ server.
   to the provider and is billed by it, or pick Ollama and run a model on your machine for
   nothing. The key stays in the system keychain. Where there is no keychain (a Linux without
   a desktop session, say), it goes in a file only you can read, `assistant/<provider>.key`
-  in the app's settings folder (`~/.config/3d-new-era-ai` on Linux, `~/Library/Application
+  in the app's settings folder (`$XDG_CONFIG_HOME/3d-new-era-ai` when that is set, otherwise
+  `~/.config/3d-new-era-ai` on Linux, `~/Library/Application
   Support/3d-new-era-ai` on macOS, `%APPDATA%\3d-new-era-ai` on Windows); *Forget the key*
   removes it. In the browser, it stays in the page's storage.
 

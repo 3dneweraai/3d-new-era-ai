@@ -134,7 +134,8 @@ servidor MCP.
   chave de API, que vai direto ao provedor e é cobrada por ele, ou escolha o Ollama e rode
   um modelo no seu computador sem pagar nada. A chave fica no chaveiro do sistema. Onde não
   há chaveiro (um Linux sem sessão gráfica, por exemplo), ela vai para um arquivo que só você
-  lê, `assistant/<provedor>.key`, na pasta de configurações do app (`~/.config/3d-new-era-ai`
+  lê, `assistant/<provedor>.key`, na pasta de configurações do app
+  (`$XDG_CONFIG_HOME/3d-new-era-ai` quando essa variável existe; senão `~/.config/3d-new-era-ai`
   no Linux, `~/Library/Application Support/3d-new-era-ai` no macOS,
   `%APPDATA%\3d-new-era-ai` no Windows); *Esquecer a chave* apaga esse arquivo. No
   navegador, ela fica no armazenamento da página.
