@@ -31,8 +31,8 @@ All notable changes to this project are documented here. The format follows
 - The editor in the browser no longer stops when an AI calls `sessions`, or `render_photo`
   with `max_s`. Both read the system clock, which a browser does not give a program
   (`wasm32-unknown-unknown` panics with "time not implemented on this platform"). They now
-  read the page's clock. A lint checks the browser build of `newera-core`, `newera-mcp` and
-  `newera-app` for std's clock in CI.
+  read the page's clock. A CI lint checks the browser builds of `newera-core`, `newera-mcp` and
+  `newera-app` for std's clock.
 - A panic in the browser editor reaches the error reports with its own message and place
   instead of only "RuntimeError: unreachable". The wasm trap that follows it is not reported a
   second time.

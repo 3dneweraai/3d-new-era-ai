@@ -166,7 +166,7 @@ impl NewEraMcp {
             notes: p.notes,
             references,
             measures: piece.measures.clone(),
-            published_ms: newera_core::collab::now_ms(),
+            published_ms: crate::clock::now_ms(),
             // What was done to the file is part of what was approved.
             materials: piece
                 .materials

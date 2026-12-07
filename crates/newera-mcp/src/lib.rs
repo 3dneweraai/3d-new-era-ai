@@ -10,6 +10,7 @@
 
 pub mod app;
 mod args;
+mod clock;
 mod compact;
 mod edit;
 mod hints;
