@@ -360,6 +360,24 @@ impl Account {
     }
 
     fn start_refresh(&mut self, ctx: &egui::Context) {
+        // Another window or tab of the editor may have renewed the session
+        // already, spending the refresh token held here: presenting it again
+        // would revoke the whole session. What is kept is read first.
+        if let Some(kept) = hosted::load()
+            && kept.client_id == self.stored.client_id
+            && let Some(newer) = kept.tokens
+            && self
+                .stored
+                .tokens
+                .as_ref()
+                .is_some_and(|held| held.refresh != newer.refresh)
+        {
+            let fresh = !newer.needs_refresh(hosted::now());
+            self.stored.tokens = Some(newer);
+            if fresh {
+                return;
+            }
+        }
         let Some(tokens) = &self.stored.tokens else {
             return;
         };
@@ -582,8 +600,8 @@ impl Account {
             &pkce.challenge,
             &state,
         );
-        // A way back left from an older attempt is not this one.
-        web::take_callback();
+        // A way back left from an older attempt carries another state, and
+        // is never taken for this one.
         self.web = Some(WebSignIn {
             pkce,
             state,
@@ -600,13 +618,19 @@ impl Account {
         if self.job.is_some() || self.web.is_none() {
             return;
         }
-        let Some(query) = web::take_callback() else {
+        let Some(query) = web::peek_callback() else {
             return;
         };
         let Some(pending) = self.web.take() else {
             return;
         };
-        match hosted::parse_callback(&query, &pending.state, BASE) {
+        let back = hosted::parse_callback(&query, &pending.state, BASE);
+        // Taken only when it is this tab's: another tab's sign-in stays for
+        // that tab to find.
+        if back != Err(hosted::CallbackError::StateMismatch) {
+            web::clear_callback();
+        }
+        match back {
             Ok(code) => {
                 let call = hosted::code_call(
                     BASE,
@@ -929,12 +953,16 @@ mod web {
         Some(format!("{origin}{path}"))
     }
 
-    /// The way back handed over by the page that received it, taken once.
-    pub(super) fn take_callback() -> Option<String> {
-        let storage = storage()?;
-        let query = storage.get_item(super::CALLBACK_KEY).ok().flatten()?;
-        let _ = storage.remove_item(super::CALLBACK_KEY);
-        Some(query)
+    /// The way back handed over by the page that received it, if any.
+    pub(super) fn peek_callback() -> Option<String> {
+        storage()?.get_item(super::CALLBACK_KEY).ok().flatten()
+    }
+
+    /// Takes the way back away, once the tab it belongs to has it.
+    pub(super) fn clear_callback() {
+        if let Some(storage) = storage() {
+            let _ = storage.remove_item(super::CALLBACK_KEY);
+        }
     }
 
     /// One call through the page's `fetch`.

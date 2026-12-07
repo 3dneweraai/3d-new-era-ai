@@ -363,7 +363,8 @@ fn finished(app: &mut NewEraApp, done: Done) {
     if mode == Mode::Hosted {
         // What the request spent comes off the balance on the service.
         a.account.stale_balance();
-        if matches!(done.finish, Finish::Done) {
+        // The one renewal is per refusal: any other ending starts over.
+        if trouble != Some(Trouble::SignIn) {
             a.renewed = false;
         }
     }
