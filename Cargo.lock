@@ -301,21 +301,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "agent-bench"
-version = "3.8.0"
-dependencies = [
- "anyhow",
- "base64 0.23.1",
- "clap",
- "newera-agent",
- "newera-catalog",
- "newera-core",
- "newera-sh3d",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "ahash"
 version = "0.8.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"

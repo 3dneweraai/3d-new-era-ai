@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "examples/agent-bench"]
+members = ["crates/*"]
 
 [workspace.package]
 version = "3.8.0"

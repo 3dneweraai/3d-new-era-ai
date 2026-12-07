@@ -17,16 +17,11 @@
 //!
 //! It is also a library: a service that adds routes of its own builds on
 //! [`router_with`], [`connect`] and [`MIGRATOR`] (the production service
-//! does, with what is not open source). The assistant on prepaid credits —
-//! `ai`, `billing`, `reconcile` — is the `hosted-ai` feature, on by default;
-//! such a service turns it off and brings its own.
+//! does, with what is not open source: the assistant on prepaid credits and
+//! renders in the cloud).
 
 pub mod account;
 pub mod accounts;
-#[cfg(feature = "hosted-ai")]
-pub mod ai;
-#[cfg(feature = "hosted-ai")]
-pub mod billing;
 pub mod config;
 pub mod engine;
 pub mod files;
@@ -38,8 +33,6 @@ pub mod mail;
 pub mod mcp;
 pub mod oauth;
 pub mod pages;
-#[cfg(feature = "hosted-ai")]
-pub mod reconcile;
 pub mod secret;
 
 use std::sync::Arc;
@@ -200,29 +193,9 @@ pub fn router_with(state: &AppState, extra: Router<AppState>) -> Router {
         .route("/files/{token}", get(files::get))
         .route("/interest/ai", get(interest::ai))
         .merge(site)
-        .merge(hosted_ai())
         .merge(extra)
         .with_state(state.clone());
     newera_relay::router_with(state.rooms.clone()).merge(cloud)
-}
-
-/// The assistant on prepaid credits, with the `hosted-ai` feature.
-#[cfg(feature = "hosted-ai")]
-fn hosted_ai() -> Router<AppState> {
-    use axum::routing::post;
-    Router::new()
-        .route(
-            "/ai/v1/messages",
-            post(ai::messages).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
-        )
-        .route("/ai/v1/balance", get(ai::balance_of))
-}
-
-/// Without the `hosted-ai` feature, the service that builds on this library
-/// brings its own.
-#[cfg(not(feature = "hosted-ai"))]
-fn hosted_ai() -> Router<AppState> {
-    Router::new()
 }
 
 /// The service's own address, opened in a browser: the site, which says
