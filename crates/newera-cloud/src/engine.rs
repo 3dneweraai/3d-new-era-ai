@@ -29,6 +29,14 @@ use crate::secret;
 /// at once than the machine has cores to spare.
 const HEAVY: [&str; 4] = ["render_photo", "render_3d", "render_plan", "export"];
 
+/// The biggest photo the service renders: the machine is shared by every
+/// account, and the client stops waiting after a minute. Good and best
+/// photos are the desktop app's, on the person's own machine.
+const PHOTO_W: u64 = 800;
+const PHOTO_H: u64 = 600;
+/// Seconds a photo may take here, well inside the client's minute.
+const PHOTO_S: f64 = 45.0;
+
 /// How long an export's link works.
 const FILE_HOURS: i32 = 24;
 
@@ -250,6 +258,12 @@ impl Engine {
             }
             _ => {}
         }
+        let mut args = args;
+        let bounded = if name == "render_photo" {
+            bound_photo(&mut args)
+        } else {
+            None
+        };
         // A photo counts against the plan by the quality asked for.
         let photo = (name == "render_photo").then(|| {
             if args["quality"].as_str().unwrap_or("draft") == "draft" {
@@ -268,7 +282,6 @@ impl Engine {
         *loaded.touched.lock().expect("touched") = Instant::now();
 
         // Files go where the engine says, and come back as a link.
-        let mut args = args;
         let export = match name {
             "export" => {
                 let asked = args["path"].as_str().unwrap_or("export");
@@ -326,6 +339,12 @@ impl Engine {
         {
             count(db, account, kind).await?;
         }
+        let mut result = result;
+        if let Some(note) = bounded
+            && let Some(content) = result["content"].as_array_mut()
+        {
+            content.push(json!({"type": "text", "text": note}));
+        }
         if !self.reads.contains(name)
             && loaded.doc.read().revision() != before
             && let Some(why) = self.save(db, account, plan, &loaded).await?
@@ -334,7 +353,6 @@ impl Engine {
         }
         // "Open in the editor" opens this very project there.
         if name == "show_plan" && result["isError"] != true {
-            let mut result = result;
             let file = format!("{public_url}/account/projects/{}", loaded.project);
             result["structuredContent"]["editor"] = json!(format!(
                 "{editor_url}?project={}&relay={}",
@@ -691,6 +709,48 @@ async fn keep_file(
     Ok(format!("{public_url}/files/{token}"))
 }
 
+/// Brings a photo within what the service renders: draft, at most
+/// [`PHOTO_W`] × [`PHOTO_H`] (the shape kept) and [`PHOTO_S`] seconds. What
+/// to tell the caller when anything was lowered, `None` when nothing was.
+fn bound_photo(args: &mut Value) -> Option<String> {
+    if args["cancel"] == true || args["estimate"] == true {
+        return None;
+    }
+    if !args.is_object() {
+        *args = json!({});
+    }
+    let mut lowered = Vec::new();
+    if let Some(quality) = args["quality"].as_str()
+        && quality != "draft"
+    {
+        lowered.push(format!("quality {quality} to draft"));
+    }
+    args["quality"] = json!("draft");
+    let (w, h) = (
+        args["w"].as_u64().unwrap_or(480).max(1),
+        args["h"].as_u64().unwrap_or(360).max(1),
+    );
+    if w > PHOTO_W || h > PHOTO_H {
+        // The largest size of the same shape that fits.
+        let (fw, fh) = if w * PHOTO_H > h * PHOTO_W {
+            (PHOTO_W, (h * PHOTO_W / w).max(64))
+        } else {
+            ((w * PHOTO_H / h).max(64), PHOTO_H)
+        };
+        args["w"] = json!(fw);
+        args["h"] = json!(fh);
+        lowered.push(format!("{w}×{h} to {fw}×{fh}"));
+    }
+    let seconds = args["max_s"].as_f64().filter(|s| *s > 0.0 && *s < PHOTO_S);
+    args["max_s"] = json!(seconds.unwrap_or(PHOTO_S));
+    (!lowered.is_empty()).then(|| {
+        format!(
+            "the hosted service renders draft photos up to {PHOTO_W}×{PHOTO_H} in {PHOTO_S} s, so this one went from {}; for good or best photos at any size, use the desktop app, which renders on your own machine: https://github.com/leandrodaf/3d-new-era-ai/releases/latest",
+            lowered.join(" and ")
+        )
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
@@ -755,6 +815,40 @@ mod tests {
         let ran = tokio::time::timeout(Duration::from_secs(5), render).await;
         assert_eq!(ran.expect("the render must stop").unwrap(), Some("stopped"));
         assert_eq!(gate.run("a", || 2).await.unwrap(), Some(2));
+    }
+
+    /// The shared server renders drafts only, small and quick: a good photo
+    /// at 1200 × 800 ran past the client's minute on one core.
+    #[test]
+    fn a_hosted_photo_is_a_small_quick_draft() {
+        let mut args = serde_json::json!({"quality": "good", "w": 1200, "h": 800, "cam": 0});
+        let note = super::bound_photo(&mut args).expect("it says what it lowered");
+        assert_eq!(args["quality"], "draft");
+        assert_eq!(
+            (args["w"].as_u64(), args["h"].as_u64()),
+            (Some(800), Some(533))
+        );
+        assert_eq!(args["max_s"], 45.0);
+        assert_eq!(args["cam"], 0);
+        assert!(note.contains("good to draft") && note.contains("1200×800 to 800×533"));
+
+        let mut small = serde_json::json!({"w": 480, "h": 360, "max_s": 10.0});
+        assert!(super::bound_photo(&mut small).is_none());
+        assert_eq!(
+            (small["quality"].as_str(), small["max_s"].as_f64()),
+            (Some("draft"), Some(10.0))
+        );
+
+        let mut tall = serde_json::json!({"w": 600, "h": 1200});
+        super::bound_photo(&mut tall);
+        assert_eq!(
+            (tall["w"].as_u64(), tall["h"].as_u64()),
+            (Some(300), Some(600))
+        );
+
+        let mut cancel = serde_json::json!({"cancel": true});
+        assert!(super::bound_photo(&mut cancel).is_none());
+        assert_eq!(cancel, serde_json::json!({"cancel": true}));
     }
 
     #[test]
