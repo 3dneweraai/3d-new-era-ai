@@ -361,6 +361,23 @@ pub(crate) fn button(app: &mut NewEraApp, ui: &mut egui::Ui) {
     }
 }
 
+/// The out-of-credits card follows the balance: the first balance read after
+/// a refusal sets the mark (the one held before the request may be long
+/// spent), and credits bought past it take the card away.
+fn follow_balance(a: &mut Assistant) {
+    if let Some(refused) = a.refused_at
+        && a.account.balance_seen().is_some_and(|seen| seen >= refused)
+    {
+        a.out_at = Some(a.account.balance.map_or(0, |b| b.credits));
+        a.refused_at = None;
+    }
+    if let (Some(at), Some(b)) = (a.out_at, a.account.balance)
+        && b.credits > at
+    {
+        a.out_at = None;
+    }
+}
+
 /// What happened since the last frame: it arrives from the session and goes
 /// into the conversation, and the count goes out when it is time. Runs whether
 /// the panel is open or not.
@@ -393,20 +410,7 @@ pub(crate) fn tick(app: &mut NewEraApp, ctx: &egui::Context) {
         }
         None => {}
     }
-    // The balance read after a refusal sets the mark the card waits past:
-    // the one held before the request may be long spent.
-    if let Some(refused) = a.refused_at
-        && a.account.balance_seen().is_some_and(|seen| seen > refused)
-    {
-        a.out_at = Some(a.account.balance.map_or(0, |b| b.credits));
-        a.refused_at = None;
-    }
-    // Credits bought since the refusal: the card goes.
-    if let (Some(at), Some(b)) = (a.out_at, a.account.balance)
-        && b.credits > at
-    {
-        a.out_at = None;
-    }
+    follow_balance(a);
     if a.queued && a.live.is_none() {
         send(app, ctx);
     }
@@ -1874,8 +1878,10 @@ mod tests {
         hosted_note(&mut a, Trouble::NoCredits, 0);
         assert!(a.out_of_credits());
         a.account = crate::hosted_account::Account::signed_in_for_test(Some(credits(0)));
+        follow_balance(&mut a);
         assert!(a.out_of_credits(), "nothing left");
         a.account = crate::hosted_account::Account::signed_in_for_test(Some(credits(1000)));
+        follow_balance(&mut a);
         assert!(!a.out_of_credits(), "bought");
     }
 

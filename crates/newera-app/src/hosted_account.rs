@@ -256,6 +256,7 @@ impl Account {
                 enabled: c.ai_enabled,
             }),
             balance_at: Some(Instant::now()),
+            balance_seen: credits.as_ref().map(|_| Instant::now()),
             credits,
             ..Self::default()
         }
