@@ -125,7 +125,7 @@ mod tests {
     use super::panic_text;
 
     /// The panic that stopped the editor at /app/ when an AI called
-    /// `sessions`: reported as "RuntimeError: unreachable", while what
+    /// `sessions`: reported as "`RuntimeError`: unreachable", while what
     /// happened was only in the console.
     #[test]
     fn a_panic_is_reported_with_its_own_words_and_place() {
