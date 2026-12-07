@@ -17,8 +17,6 @@ All notable changes to this project are documented here. The format follows
   - The assistant on prepaid credits (`/ai/v1/*`, its ledger and the daily reconciliation) is
     the `hosted-ai` feature, on by default. The public service works as before.
 
-### Changed
-
 - On the hosted service, `render_photo` renders small, quick drafts: quality draft, at most
   800 × 600 with the shape kept, and 45 s. The server gives renders one core shared by every
   account, and the client stops waiting after a minute. The answer says what was lowered and
