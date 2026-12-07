@@ -31,6 +31,7 @@ pub mod config;
 pub mod engine;
 pub mod files;
 pub mod interest;
+pub mod jobs;
 pub mod limits;
 pub mod login;
 pub mod mail;

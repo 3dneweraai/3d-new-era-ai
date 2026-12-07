@@ -11,8 +11,9 @@
 
 use serde_json::{Value, json};
 
-/// Tools the hosted service adds of its own: the account's projects.
-pub const HOSTED_ONLY: [&str; 1] = ["projects"];
+/// Tools the hosted service adds of its own: the account's projects, and how
+/// a render that outlived its call stands.
+pub const HOSTED_ONLY: [&str; 2] = ["projects", "render_status"];
 
 /// Where the tools are served.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -217,9 +218,13 @@ pub fn instructions_with(transport: Transport, intro: &str) -> String {
                 .copied()
                 .filter(|n| transport.offers(n))
                 .collect();
-            // The hosted service adds the account's project list.
+            // The hosted service adds the account's project list, and the
+            // status of renders that outlive their call.
             if transport == Transport::Cloud && *what == "project" {
                 offered.push(HOSTED_ONLY[0]);
+            }
+            if transport == Transport::Cloud && *what == "images and files" {
+                offered.push(HOSTED_ONLY[1]);
             }
             (!offered.is_empty()).then(|| format!("{what}: {}", offered.join(", ")))
         })

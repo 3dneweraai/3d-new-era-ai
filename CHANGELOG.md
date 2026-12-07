@@ -6,6 +6,19 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- On the hosted service, renders and exports run as jobs. A call waits up to 45 s; one that
+  takes longer answers with a job id, and the new `render_status` tool gives its result once it
+  ends (kept for an hour), says it is still running, or with `cancel=true` stops it. The account
+  can render again once the stopped work has really ended. Each heavy tool also has a time limit,
+  its wait for a slot included: a photo or a plan 60 s, a 3D view 120 s, an export 300 s.
+- `newera-cloud` as a library: a service built on it can render elsewhere. `Engine::set_remote`
+  takes a `Remote`, which says which tools it renders now, adds tools of its own to the list
+  (a video, say), and renders a call from the project as it is. Those calls run as jobs too, with
+  the remote's own time limit, and its tools always run on the service, never in an open editor
+  tab.
+
 ### Changed
 
 - `newera-cloud` can also be used as a library by a service that adds routes of its own.

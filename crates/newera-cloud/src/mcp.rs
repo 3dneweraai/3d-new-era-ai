@@ -95,9 +95,11 @@ fn failure(id: &Value, code: i32, message: &str) -> Value {
 
 /// The tools a client sees: the editor's, minus what is only for a desktop,
 /// with the file tools saying what they do here, and the projects list.
-fn hosted_tools() -> Vec<Value> {
+fn hosted_tools(remote: Vec<Value>) -> Vec<Value> {
     // What the service offers and how it words it is the MCP crate's to say.
     let mut tools = newera_mcp::surface::tools(newera_mcp::Transport::Cloud);
+    // Renders done elsewhere, when a renderer there is on.
+    tools.extend(remote);
     tools.push(json!({
         "name": newera_mcp::surface::HOSTED_ONLY[0],
         "title": "List your projects",
@@ -114,6 +116,20 @@ fn hosted_tools() -> Vec<Value> {
             },
             "required": ["rows", "columns", "used_kb", "limits"],
         },
+    }));
+    tools.push(json!({
+        "name": newera_mcp::surface::HOSTED_ONLY[1],
+        "title": "Render status",
+        "description": "How a render or an export that outlived its call stands: a call that takes longer than about 45 s answers a job id instead of waiting; this gives that job's result once it ends (the image or the link), says it is still running, or with cancel=true stops it and lets the account render again. Without job, says whether one is running.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "job": {"type": "string", "description": "The job id the render answered"},
+                "cancel": {"type": "boolean", "description": "Stop the job and free the account for another render"},
+            },
+            "additionalProperties": false,
+        },
+        "annotations": {"title": "Render status", "readOnlyHint": false, "destructiveHint": false, "idempotentHint": false, "openWorldHint": false},
     }));
     // Every tool here works on the account: say so per tool, the way the
     // OpenAI Apps SDK reads it, so ChatGPT signs the person in first.
@@ -161,7 +177,10 @@ async fn answer(
         }
         _ if notification => None,
         "ping" => Some(result(&id, json!({}))),
-        "tools/list" => Some(result(&id, json!({ "tools": hosted_tools() }))),
+        "tools/list" => Some(result(
+            &id,
+            json!({ "tools": hosted_tools(app.engine.remote_tools()) }),
+        )),
         "resources/list" => Some(result(&id, newera_mcp::app::resource_list())),
         "resources/read" => {
             let uri = params
@@ -178,17 +197,18 @@ async fn answer(
                 .get("name")
                 .and_then(Value::as_str)
                 .unwrap_or_default();
-            if name != "projects" && !newera_mcp::Transport::Cloud.offers(name) {
+            let own =
+                newera_mcp::surface::HOSTED_ONLY.contains(&name) || app.engine.remote_only(name);
+            if !own && !newera_mcp::Transport::Cloud.offers(name) {
                 return Some(result(
                     &id,
                     json!({"content": [{"type": "text", "text": format!("{name} runs only in the desktop app")}], "isError": true}),
                 ));
             }
             // The person's own editor, when it is open and signed in; the
-            // cloud project otherwise. `projects` is always the cloud's.
-            if name != "projects"
-                && let Some(room) = app.rooms.owned_by(&account.id)
-            {
+            // cloud project otherwise. `projects` and `render_status` are
+            // always the cloud's.
+            if !own && let Some(room) = app.rooms.owned_by(&account.id) {
                 // The tab may run an editor older than this service: its
                 // answer gets its fields here, as the engine's do.
                 let mut answer = newera_relay::answer_in(&app.rooms, &room, message).await;
@@ -253,7 +273,7 @@ mod tests {
     #[test]
     fn the_instructions_name_every_hosted_tool() {
         let said = newera_mcp::surface::instructions(newera_mcp::Transport::Cloud);
-        for tool in hosted_tools() {
+        for tool in hosted_tools(Vec::new()) {
             let name = tool["name"].as_str().unwrap();
             assert!(
                 said.contains(&format!(" {name}")),
@@ -265,8 +285,12 @@ mod tests {
     /// No hosted tool works without the account, and each one says so.
     #[test]
     fn every_hosted_tool_asks_for_the_account() {
-        let tools = hosted_tools();
+        let tools = hosted_tools(vec![json!({"name": "render_video"})]);
         assert!(tools.iter().any(|t| t["name"] == "projects"));
+        assert!(
+            tools.iter().any(|t| t["name"] == "render_video"),
+            "a remote renderer's tools are listed"
+        );
         for tool in &tools {
             assert_eq!(
                 tool["securitySchemes"],
