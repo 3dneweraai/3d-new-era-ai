@@ -15,6 +15,10 @@ All notable changes to this project are documented here. The format follows
 - The crash reporter failing to open its socket where the system does not allow one (a
   sandbox, a locked-down temporary folder) is no longer reported: it is expected there.
 
+- The editor no longer opens on a request for support. The tool bar's right end, where the
+  coffee button was, is now the assistant's button, in the accent colour, and the assistant
+  says, under its first prompt, that the app is free and open and that the assistant on
+  credits is what pays for its development. Supporting on Buy Me a Coffee is in the Help menu.
 - The repository moved to the `3dneweraai` organization: [github.com/3dneweraai/3d-new-era-ai](https://github.com/3dneweraai/3d-new-era-ai).
   The old address redirects. Install scripts, release links, the update check, the MCP and
   plugin manifests, the site and the docs point at the new one.

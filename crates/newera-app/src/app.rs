@@ -90,8 +90,6 @@ impl FurnitureLook {
 const SETTINGS_KEY: &str = "newera-settings";
 /// Where the support button goes: a donation, which buys nothing.
 const SUPPORT_URL: &str = "https://buymeacoffee.com/leandrodaf";
-/// Where issues and pull requests go.
-const REPOSITORY_URL: &str = "https://github.com/3dneweraai/3d-new-era-ai";
 /// Where a newer release is downloaded from.
 const RELEASES_URL: &str = "https://github.com/3dneweraai/3d-new-era-ai/releases/latest";
 
@@ -243,7 +241,6 @@ pub(crate) struct NewEraApp {
     pub(crate) restored: bool,
     /// Whether the window still has to ask for support. The app turns it on
     /// at every launch; a window built for a test leaves it off.
-    pub(crate) support_ask: bool,
     /// A release newer than this build, once the check at launch finds one.
     pub(crate) newer: std::sync::Arc<std::sync::OnceLock<String>>,
     /// The last autosave attempt revision and time; not confirmation of persistence.
@@ -348,7 +345,6 @@ impl NewEraApp {
             #[cfg(target_arch = "wasm32")]
             background_dir: None,
             restored: false,
-            support_ask: false,
             newer: std::sync::Arc::default(),
             #[cfg(target_arch = "wasm32")]
             mirrored: (0, Instant::now(), false),
@@ -1455,10 +1451,6 @@ impl NewEraApp {
     // --- Input -----------------------------------------------------------------
 
     fn shortcuts(&mut self, ctx: &egui::Context) {
-        // The request for support is a modal: nothing behind it answers keys.
-        if self.support_ask && self.dialog.is_none() {
-            return;
-        }
         let cmd = Modifiers::COMMAND;
         let cmd_shift = Modifiers::COMMAND.plus(Modifiers::SHIFT);
         let pressed = |m: Modifiers, k: Key| {
@@ -1620,103 +1612,6 @@ impl NewEraApp {
 
     // --- Layout ----------------------------------------------------------------
 
-    /// Buy Me a Coffee's button, at the right end of the tool bar, in the same
-    /// yellow it has on the site. It is the one thing in this bar that is not
-    /// about the drawing, so it sits apart from the tools rather than among
-    /// them: the app is free, and this is how it stays paid for.
-    ///
-    /// Where there is no room for words it becomes one more button the size of
-    /// the others, with the cup and nothing else — the name still reaches a
-    /// screen reader and a hover.
-    fn support_button(ui: &mut egui::Ui, narrow: bool) {
-        // The brand's yellow and its near-black, both fixed: the button reads
-        // the same in the light theme and the dark one, as it does on the site.
-        let yellow = egui::Color32::from_rgb(0xff, 0xdd, 0x00);
-        let ink = egui::Color32::from_rgb(0x0d, 0x0c, 0x0c);
-        let words = crate::i18n::tr("Me paga um café");
-        let label = if narrow {
-            // The size the tools beside it are drawn at.
-            RichText::new(icon::COFFEE).size(17.0)
-        } else {
-            RichText::new(format!("{} {}", icon::COFFEE, words))
-        };
-        let button = egui::Button::new(label.color(ink))
-            .fill(yellow)
-            .corner_radius(egui::CornerRadius::same(7));
-        let response = ui.add(button);
-        // Narrowed to the cup, the button's own text is one glyph of an icon
-        // font, which is what a screen reader would otherwise be handed. The
-        // hover text is a picture; this is the name.
-        response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, words));
-        if response.on_hover_text(words).clicked() {
-            ui.ctx().open_url(egui::OpenUrl::new_tab(SUPPORT_URL));
-        }
-    }
-
-    /// The request for support shown at every launch: why the project needs
-    /// it, where to give it, and that issues and pull requests are welcome.
-    /// Returns what closed it — `coffee`, `github` or `dismiss` — on the
-    /// frame it closes, and `None` while it is still up.
-    fn support_dialog(ctx: &egui::Context) -> Option<&'static str> {
-        let mut answer = None;
-        let title = crate::i18n::tr("Apoiar o projeto");
-        let modal = crate::theme::modal(ctx, egui::Id::unique("newera-support"));
-        let response =
-            modal.show(ctx, |ui| {
-                // As wide as the other dialogs, less on a phone: the modal's
-                // own margins and the window's edge take the rest.
-                let width = (ctx.content_rect().width() - 64.0).clamp(200.0, 480.0);
-                ui.set_width(width);
-                crate::theme::title(ui, title);
-                crate::theme::body(ui, |ui| {
-                    for paragraph in [
-                        crate::i18n::tr(
-                            "Muita gente usa o 3D New Era AI todos os dias, mas quase ninguém apoia o projeto.",
-                        ),
-                        crate::i18n::tr(
-                            "As IAs que usam a ferramenta enviam sozinhas relatos de problemas e sugestões de melhoria, e eles chegam em grande número. Quero corrigir todos, mas me falta tempo e dinheiro para pagar as ferramentas de IA e os tokens que esse trabalho exige.",
-                        ),
-                        crate::i18n::tr(
-                            "Se a ferramenta é útil para você, considere apoiar no Buy Me a Coffee.",
-                        ),
-                        crate::i18n::tr(
-                            "Também dá para ajudar com código: abra issues e pull requests no GitHub. Todos serão avaliados, e o que for aceito entra na próxima versão.",
-                        ),
-                    ] {
-                        ui.label(paragraph);
-                        ui.add_space(8.0);
-                    }
-                });
-                let actions = |ui: &mut egui::Ui, answer: &mut Option<&'static str>| {
-                    if crate::theme::primary(ui, crate::i18n::tr("Apoiar no Buy Me a Coffee"))
-                        .clicked()
-                    {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(SUPPORT_URL));
-                        *answer = Some("coffee");
-                    }
-                    if crate::theme::secondary(ui, crate::i18n::tr("Abrir o GitHub")).clicked() {
-                        ui.ctx().open_url(egui::OpenUrl::new_tab(REPOSITORY_URL));
-                        *answer = Some("github");
-                    }
-                    if crate::theme::secondary(ui, crate::i18n::tr("Agora não")).clicked() {
-                        *answer = Some("dismiss");
-                    }
-                };
-                // Three buttons do not fit side by side on a phone: there
-                // they stack, the one the dialog is for on top.
-                if width >= 420.0 {
-                    crate::theme::footer(ui, |ui| actions(ui, &mut answer));
-                } else {
-                    ui.add_space(14.0);
-                    crate::theme::hairline(ui);
-                    ui.add_space(10.0);
-                    ui.vertical_centered_justified(|ui| actions(ui, &mut answer));
-                }
-            });
-        // Escape or a click beside it is a "not now" too.
-        answer.or_else(|| response.should_close().then_some("dismiss"))
-    }
-
     /// Looks for a newer release in the background; the status bar says so
     /// when there is one. The browser editor is always the latest already.
     #[cfg(not(target_arch = "wasm32"))]
@@ -1729,12 +1624,6 @@ impl NewEraApp {
                 ctx.request_repaint();
             }
         });
-    }
-
-    /// Asks for support on this launch, and counts that it was asked.
-    pub(crate) fn ask_support(&mut self) {
-        self.support_ask = true;
-        count_support("shown");
     }
 
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
@@ -2298,6 +2187,20 @@ impl NewEraApp {
             #[cfg(not(target_arch = "wasm32"))]
             self.plugins_menu(ui);
             ui.menu_button(crate::i18n::tr("Ajuda"), |ui| {
+                // The app is free; this is the other way to keep it going,
+                // beside the assistant on credits.
+                if ui
+                    .button(format!(
+                        "{} {}",
+                        icon::COFFEE,
+                        crate::i18n::tr("Apoiar no Buy Me a Coffee")
+                    ))
+                    .clicked()
+                {
+                    ui.ctx().open_url(egui::OpenUrl::new_tab(SUPPORT_URL));
+                    count_support("coffee");
+                    ui.close();
+                }
                 let title = format!("{} {}", icon::TRANSLATE, crate::i18n::language_menu_label());
                 ui.menu_button(title, |ui| {
                     let current = crate::i18n::lang();
@@ -2349,7 +2252,7 @@ impl NewEraApp {
             // window they scroll underneath it rather than pushing it off the
             // edge, which is the one thing that must not happen to it.
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                Self::support_button(ui, narrow);
+                crate::assistant::call_to_action(self, ui, narrow);
                 ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                     // Narrow enough and the tools do not fit on one line: they
                     // scroll sideways rather than falling off the edge.
@@ -2509,7 +2412,6 @@ impl NewEraApp {
                     }
                 }
             });
-            keys(ui, |ui| crate::assistant::button(self, ui));
             keys(ui, |ui| crate::ai::button(self, ui));
         });
         ui.add_space(2.0);
@@ -3265,11 +3167,6 @@ impl eframe::App for NewEraApp {
                 }
                 DialogOutcome::Close => {}
             }
-        } else if self.support_ask
-            && let Some(action) = Self::support_dialog(&ctx)
-        {
-            self.support_ask = false;
-            count_support(action);
         }
 
         ctx.request_repaint_after(EXTERNAL_CHANGES_POLL);
@@ -3347,23 +3244,6 @@ mod tests {
         h.state_mut().newer.set("99.0.0".to_owned()).unwrap();
         h.run_steps(3);
         h.get_by_label("Nova versão 99.0.0 disponível");
-    }
-
-    #[test]
-    fn the_request_for_support_shows_until_it_is_answered() {
-        let mut h = app_with_wall();
-        assert!(
-            h.query_by_label("Agora não").is_none(),
-            "off in a test window"
-        );
-        h.state_mut().support_ask = true;
-        h.run_steps(3);
-        h.get_by_label("Apoiar no Buy Me a Coffee");
-        h.get_by_label("Abrir o GitHub");
-        h.get_by_label("Agora não").click();
-        h.run_steps(3);
-        assert!(h.query_by_label("Agora não").is_none());
-        assert!(!h.state().support_ask);
     }
 
     #[test]

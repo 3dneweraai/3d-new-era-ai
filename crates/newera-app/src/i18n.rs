@@ -2064,6 +2064,20 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Soutenir le projet",
             "Підтримати проєкт",
         ],
+        "Assistente IA" => [
+            "AI assistant",
+            "Asistente IA",
+            "Assistant IA",
+            "ШІ-асистент",
+        ],
+        "O 3D New Era AI é grátis e aberto. O assistente com créditos é o que paga o desenvolvimento: cada pedido ajuda o projeto a seguir." => {
+            [
+                "3D New Era AI is free and open source. The assistant on credits is what pays for its development: every request helps the project go on.",
+                "3D New Era AI es gratuito y abierto. El asistente con créditos es lo que paga el desarrollo: cada pedido ayuda a que el proyecto siga.",
+                "3D New Era AI est gratuit et libre. L'assistant à crédits est ce qui finance le développement : chaque demande aide le projet à continuer.",
+                "3D New Era AI безкоштовний і відкритий. Асистент на кредитах оплачує розробку: кожен запит допомагає проєкту рухатися далі.",
+            ]
+        }
         "Apoiar no Buy Me a Coffee" => [
             "Support on Buy Me a Coffee",
             "Apoyar en Buy Me a Coffee",
