@@ -179,21 +179,43 @@ fn run(
                     // (and the browser with it) would stop answering. They go
                     // to the render worker, the one the MCP already uses, and
                     // the session gets their answers ready.
-                    let renders: Vec<(String, String, serde_json::Value)> = reply
-                        .tool_uses()
-                        .filter(|(_, name, _)| in_worker(name))
-                        .map(|(id, name, input)| (id.to_owned(), name.to_owned(), input.clone()))
-                        .collect();
-                    let mut ready = std::collections::HashMap::new();
-                    for (id, name, input) in renders {
-                        let outcome = match crate::render_web::mcp(&doc, &name, input, &ctx).await {
-                            Ok(result) => newera_agent::tools::from_result(&result),
-                            Err(why) => newera_agent::tools::Outcome {
-                                content: vec![newera_agent::ResultPart::Text(why)],
-                                is_error: true,
-                            },
+                    // Only a reply that ends asking for its tools runs them,
+                    // and then in the order asked: a view stored before a
+                    // render of it is there when the render looks.
+                    let calls: Vec<(String, String, serde_json::Value)> =
+                        if reply.stop == newera_agent::Stop::ToolUse {
+                            reply
+                                .tool_uses()
+                                .map(|(id, name, input)| {
+                                    (id.to_owned(), name.to_owned(), input.clone())
+                                })
+                                .collect()
+                        } else {
+                            Vec::new()
                         };
-                        ready.insert(id, outcome);
+                    let mut ready = std::collections::HashMap::new();
+                    if calls.iter().any(|(_, name, _)| in_worker(name)) {
+                        for (id, name, input) in calls {
+                            let outcome = if in_worker(&name) {
+                                match crate::render_web::mcp(
+                                    &doc,
+                                    &name,
+                                    without_nulls(input),
+                                    &ctx,
+                                )
+                                .await
+                                {
+                                    Ok(result) => newera_agent::tools::from_result(&result),
+                                    Err(why) => newera_agent::tools::Outcome {
+                                        content: vec![newera_agent::ResultPart::Text(why)],
+                                        is_error: true,
+                                    },
+                                }
+                            } else {
+                                newera_agent::tools::run(&doc, &name, input)
+                            };
+                            ready.insert(id, outcome);
+                        }
                     }
                     session.absorb_with(
                         reply,
@@ -223,6 +245,16 @@ fn run(
             },
         );
     });
+}
+
+/// A call's arguments without the ones given as `null`: the tool reads those
+/// as left out, the worker's bounds would read them as a value.
+#[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
+fn without_nulls(mut input: serde_json::Value) -> serde_json::Value {
+    if let Some(fields) = input.as_object_mut() {
+        fields.retain(|_, v| !v.is_null());
+    }
+    input
 }
 
 /// Tools the browser runs in the render worker, never on the page's thread:
@@ -280,6 +312,16 @@ mod tests {
         assert!(super::in_worker("render_3d"));
         assert!(!super::in_worker("home"));
         assert!(!super::in_worker("place"));
+    }
+
+    /// A dimension given as null is left out, as the tool itself reads it.
+    #[test]
+    fn nulls_are_left_out_for_the_worker() {
+        let input = serde_json::json!({"w": null, "h": 300, "view": "aerial"});
+        assert_eq!(
+            super::without_nulls(input),
+            serde_json::json!({"h": 300, "view": "aerial"})
+        );
     }
 
     use newera_agent::script::{Script, reply};
