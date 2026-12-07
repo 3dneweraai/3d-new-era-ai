@@ -77,6 +77,9 @@ pub struct Ai {
     pub min_margin: f64,
     /// `AI_ALERT_EMAIL`: where the reconciliation's alarms go.
     pub alert_email: Option<String>,
+    /// `CREDITS_ADMIN_TOKEN`: what `POST /admin/credits/grant` asks for.
+    /// Without it, nobody can grant credits.
+    pub credits_admin_token: Option<String>,
 }
 
 impl Default for Ai {
@@ -93,6 +96,7 @@ impl Default for Ai {
             calls_per_minute: 20,
             min_margin: 0.4,
             alert_email: None,
+            credits_admin_token: None,
         }
     }
 }
@@ -143,6 +147,7 @@ impl Ai {
                 .transpose()?
                 .unwrap_or(defaults.min_margin),
             alert_email: var("AI_ALERT_EMAIL"),
+            credits_admin_token: var("CREDITS_ADMIN_TOKEN").filter(|t| t.len() >= 32),
         };
         if ai.enabled && ai.anthropic_key.is_none() {
             tracing::warn!(
@@ -179,6 +184,10 @@ impl std::fmt::Debug for Ai {
             )
             .field("anthropic_url", &self.anthropic_url)
             .field("admin_key", &self.admin_key.as_ref().map(|_| "<hidden>"))
+            .field(
+                "credits_admin_token",
+                &self.credits_admin_token.as_ref().map(|_| "<hidden>"),
+            )
             .field("daily_cap_micro", &self.daily_cap_micro)
             .field("monthly_cap_micro", &self.monthly_cap_micro)
             .field("max_tokens", &self.max_tokens)

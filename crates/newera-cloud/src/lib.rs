@@ -20,6 +20,7 @@ pub mod accounts;
 pub mod ai;
 pub mod billing;
 pub mod config;
+pub mod credits;
 pub mod engine;
 pub mod files;
 pub mod interest;
@@ -29,6 +30,7 @@ pub mod mail;
 pub mod mcp;
 pub mod oauth;
 pub mod pages;
+pub mod prices;
 pub mod reconcile;
 pub mod secret;
 
@@ -170,6 +172,8 @@ pub fn router(state: &AppState) -> Router {
             post(ai::messages).layer(axum::extract::DefaultBodyLimit::max(16 * 1024 * 1024)),
         )
         .route("/ai/v1/balance", get(ai::balance_of))
+        .route("/credits/v1", get(credits::show))
+        .route("/admin/credits/grant", post(credits::grant))
         .merge(site)
         .with_state(state.clone());
     newera_relay::router_with(state.rooms.clone()).merge(cloud)

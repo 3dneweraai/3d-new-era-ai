@@ -8,28 +8,33 @@
 
 use sqlx::PgPool;
 
-/// A package on sale. Price and credit in micro-dollars; the credit is the
-/// net revenue times (1 − target margin), as in section 8 of the plan.
+/// A package on sale: its price in micro-dollars, and the credits it
+/// delivers to the `topup` bucket, lapsing 12 months after the purchase.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Package {
     pub id: &'static str,
     pub price_micro: u64,
-    pub credit_micro: u64,
+    pub credits: u64,
 }
 
-/// The stage 2 packages (US$ 10 and US$ 20), with a 50% margin over what is
-/// left after an example fee (5% + US$ 0.50). Another payment provider may
-/// charge another fee, and then these numbers change.
+/// Days a package's credits last.
+pub const TOPUP_DAYS: i32 = 365;
+
+/// Placeholder packages until credits are sold (R-3 sets the real ones). At
+/// the reference value of a credit (US$ 0.01 of price, `prices.rs`), what a
+/// package delivers stays below what is left of its price after an example
+/// fee (5% + US$ 0.50): no package can be spent at a loss, even on the
+/// renders priced closest to their worst case.
 pub const PACKAGES: [Package; 2] = [
     Package {
         id: "usd10",
         price_micro: 10_000_000,
-        credit_micro: 4_500_000,
+        credits: 800,
     },
     Package {
         id: "usd20",
         price_micro: 20_000_000,
-        credit_micro: 9_250_000,
+        credits: 1_700,
     },
 ];
 
@@ -74,9 +79,10 @@ fn micro(v: u64) -> i64 {
 
 /// Credits the paid package to the ledger, once per reference.
 pub async fn credit(db: &PgPool, payment: &Payment) -> sqlx::Result<Credited> {
+    let milli = payment.package.credits * crate::prices::MILLI;
     let mut tx = db.begin().await?;
     let new = sqlx::query(
-        "insert into ai_payments (ref, account_id, package, gross_micro, fee_micro, credit_micro)
+        "insert into ai_payments (ref, account_id, package, gross_micro, fee_micro, credit_milli)
          values ($1, $2, $3, $4, $5, $6) on conflict (ref) do nothing",
     )
     .bind(&payment.reference)
@@ -84,7 +90,7 @@ pub async fn credit(db: &PgPool, payment: &Payment) -> sqlx::Result<Credited> {
     .bind(payment.package.id)
     .bind(micro(payment.gross_micro))
     .bind(micro(payment.fee_micro))
-    .bind(micro(payment.package.credit_micro))
+    .bind(micro(milli))
     .execute(&mut *tx)
     .await?
     .rows_affected()
@@ -93,11 +99,13 @@ pub async fn credit(db: &PgPool, payment: &Payment) -> sqlx::Result<Credited> {
         return Ok(Credited::Already);
     }
     sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'purchase', $3)",
+        "insert into credit_ledger (account_id, bucket, delta_milli, kind, ref, expires_at)
+         values ($1, 'topup', $2, 'purchase', $3, now() + make_interval(days => $4))",
     )
     .bind(&payment.account_id)
-    .bind(micro(payment.package.credit_micro))
+    .bind(micro(milli))
     .bind(&payment.reference)
+    .bind(TOPUP_DAYS)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -108,20 +116,23 @@ pub async fn credit(db: &PgPool, payment: &Payment) -> sqlx::Result<Credited> {
 mod tests {
     use super::*;
 
-    /// Every package delivers less credit than the net revenue it brings: the
-    /// margin exists before any call is made (section 8 of the plan).
+    /// Every package delivers, at the reference value of a credit, less than
+    /// the net revenue it brings: spent entirely at the worst cost a price
+    /// allows, it still does not lose money.
     #[test]
     fn every_package_keeps_a_margin() {
         for p in PACKAGES {
             let fee = p.price_micro / 20 + 500_000;
             let net = p.price_micro - fee;
             assert!(
-                p.credit_micro * 2 <= net + 10_000,
-                "{}: credit above half the net",
-                p.id
+                p.credits * crate::prices::CREDIT_MICRO_USD <= net,
+                "{}: {} credits are worth more than the US$ {} left of its price",
+                p.id,
+                p.credits,
+                net / 1_000_000
             );
         }
-        assert_eq!(package("usd10").map(|p| p.credit_micro), Some(4_500_000));
+        assert_eq!(package("usd10").map(|p| p.credits), Some(800));
         assert!(
             package("usd5").is_none(),
             "a US$ 5 package loses too much to the fixed fee"

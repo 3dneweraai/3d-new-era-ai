@@ -12,15 +12,16 @@
 //! 3. the request only uses what the price table knows how to charge: a model
 //!    with a price (I9), `max_tokens` within the cap (I5), no feature priced
 //!    on its own;
-//! 4. in one transaction: the balance covers the call's worst case, and so do
-//!    the daily and monthly caps for everyone (I1, I3); only then is the worst
-//!    case reserved in the ledger;
+//! 4. in one transaction: the balance covers the price of the call's worst
+//!    case in credits, and its worst real cost fits the daily and monthly caps
+//!    for everyone (I1, I3); only then is that price reserved;
 //! 5. the call goes out with the key of the project's own workspace (I4, the
 //!    spending limit set in the Console itself);
-//! 6. the whole reservation comes back and the real cost is debited; a failure
-//!    gives the reservation back with no debit.
+//! 6. the whole reservation comes back and the price of the real cost is
+//!    debited (`prices::ai_milli`); a failure gives the reservation back with
+//!    no debit.
 //!
-//! The ledger only takes inserts, in micro-dollars (A11). The balance is its
+//! The books are `credits.rs`: milli-credits, insert only, the balance their
 //! sum.
 
 use axum::body::Bytes;
@@ -30,7 +31,8 @@ use axum::response::{IntoResponse, Response};
 use serde_json::{Value, json};
 use sqlx::PgPool;
 
-use crate::{AppState, oauth, secret};
+use crate::credits::{self, Caps, Charge, Hold, Refusal};
+use crate::{AppState, oauth, prices, secret};
 
 /// Fields a request may carry. Any other could switch on something priced
 /// outside the table (fast mode, a fallback to another model…), and is
@@ -52,17 +54,8 @@ const ALLOWED: [&str; 12] = [
     "context_management",
 ];
 
-/// A reservation open for longer than this belongs to a call that died half
-/// way (the service restarted): it goes back to the account. Longer than a
-/// call can live: the provider's 10 minutes, plus the settlement's retries.
-const STALE_MINUTES: i32 = 15;
-
-/// The lock that puts reservations, settlements and the sweep of stale
-/// reservations in one line: whoever holds it sees the books as they are.
-const BOOKS_LOCK: i64 = 7_006_007;
-
 /// When a settlement fails (the database away for a moment), it is tried
-/// again after these many seconds, all within [`STALE_MINUTES`].
+/// again after these many seconds, all within `credits::STALE_MINUTES`.
 const SETTLE_RETRIES: [u64; 6] = [5, 15, 30, 60, 120, 240];
 
 /// A refusal, in the Messages API's error format.
@@ -74,164 +67,6 @@ fn refuse(status: StatusCode, kind: &str, message: &str) -> Response {
         .into_response()
 }
 
-/// Why a reservation could not be made.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Refusal {
-    /// The account's balance does not cover the worst case (I1).
-    Balance,
-    /// The day's spending, open reservations included, would pass the cap (I3).
-    DailyCap,
-    /// The month's would too (I3).
-    MonthlyCap,
-}
-
-/// The caps that hold for every account together.
-#[derive(Debug, Clone, Copy)]
-pub struct Caps {
-    pub daily_micro: u64,
-    pub monthly_micro: u64,
-}
-
-fn micro(v: u64) -> i64 {
-    i64::try_from(v).unwrap_or(i64::MAX)
-}
-
-/// The account's balance: the sum of its ledger.
-pub async fn balance(db: &PgPool, account_id: &str) -> sqlx::Result<i64> {
-    sqlx::query_scalar(
-        "select coalesce(sum(delta_micro), 0)::bigint from credit_ledger where account_id = $1",
-    )
-    .bind(account_id)
-    .fetch_one(db)
-    .await
-}
-
-/// Gives back the reservations that have been open for too long. It holds
-/// the books' lock, so a settlement sees either the reservation still open or
-/// already given back, never both (see [`settle`]).
-pub async fn release_stale(db: &PgPool) -> sqlx::Result<u64> {
-    let mut tx = db.begin().await?;
-    lock_books(&mut tx).await?;
-    let done = sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref)
-         select r.account_id, -r.delta_micro, 'refund', r.ref from credit_ledger r
-         where r.kind = 'reserve'
-           and r.created_at < now() - make_interval(mins => $1)
-           and not exists (select 1 from credit_ledger f where f.kind = 'refund' and f.ref = r.ref)
-         on conflict (ref) where kind = 'refund' do nothing",
-    )
-    .bind(STALE_MINUTES)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
-    Ok(done.rows_affected())
-}
-
-/// Takes the books' lock for the transaction, waiting 10 seconds at most: a
-/// call never waits long enough in line for its reservation to look stale.
-async fn lock_books(tx: &mut sqlx::PgConnection) -> sqlx::Result<()> {
-    sqlx::query("set local lock_timeout = '10s'")
-        .execute(&mut *tx)
-        .await?;
-    sqlx::query("select pg_advisory_xact_lock($1)")
-        .bind(BOOKS_LOCK)
-        .execute(&mut *tx)
-        .await?;
-    Ok(())
-}
-
-/// What the provider cost in a period (the `settle` debits) plus the worst
-/// case of everything in flight: what the global caps compare against.
-async fn committed(tx: &mut sqlx::PgConnection, period: Period) -> sqlx::Result<i64> {
-    let query = match period {
-        Period::Day => {
-            "select (
-                coalesce((select -sum(delta_micro) from credit_ledger
-                          where kind = 'settle' and created_at >= date_trunc('day', now())), 0)
-              + coalesce((select -sum(delta_micro) from credit_ledger where kind = 'reserve'), 0)
-              - coalesce((select sum(delta_micro) from credit_ledger where kind = 'refund'), 0)
-            )::bigint"
-        }
-        Period::Month => {
-            "select (
-                coalesce((select -sum(delta_micro) from credit_ledger
-                          where kind = 'settle' and created_at >= date_trunc('month', now())), 0)
-              + coalesce((select -sum(delta_micro) from credit_ledger where kind = 'reserve'), 0)
-              - coalesce((select sum(delta_micro) from credit_ledger where kind = 'refund'), 0)
-            )::bigint"
-        }
-    };
-    sqlx::query_scalar(query).fetch_one(tx).await
-}
-
-#[derive(Debug, Clone, Copy)]
-enum Period {
-    Day,
-    Month,
-}
-
-/// Reserves the call's worst case, if the balance and the caps allow it (I1,
-/// I3). A global lock serializes reservations: two calls at the same time do
-/// not both get through a balance that only covered one.
-pub async fn reserve(
-    db: &PgPool,
-    account_id: &str,
-    worst_micro: u64,
-    call: &str,
-    caps: Caps,
-) -> sqlx::Result<Result<(), Refusal>> {
-    let mut tx = db.begin().await?;
-    lock_books(&mut tx).await?;
-    let worst = micro(worst_micro);
-    let balance: i64 = sqlx::query_scalar(
-        "select coalesce(sum(delta_micro), 0)::bigint from credit_ledger where account_id = $1",
-    )
-    .bind(account_id)
-    .fetch_one(&mut *tx)
-    .await?;
-    if balance < worst {
-        return Ok(Err(Refusal::Balance));
-    }
-    if committed(&mut tx, Period::Day).await? + worst > micro(caps.daily_micro) {
-        return Ok(Err(Refusal::DailyCap));
-    }
-    if committed(&mut tx, Period::Month).await? + worst > micro(caps.monthly_micro) {
-        return Ok(Err(Refusal::MonthlyCap));
-    }
-    // Stamped when it is written, not when the transaction began: the time
-    // spent waiting for the lock does not age the reservation.
-    sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref, created_at)
-         values ($1, $2, 'reserve', $3, clock_timestamp())",
-    )
-    .bind(account_id)
-    .bind(-worst)
-    .bind(call)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
-    Ok(Ok(()))
-}
-
-/// Gives back the reservation of a call that did not happen.
-pub async fn refund(
-    db: &PgPool,
-    account_id: &str,
-    worst_micro: u64,
-    call: &str,
-) -> sqlx::Result<()> {
-    sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'refund', $3)
-         on conflict (ref) where kind = 'refund' do nothing",
-    )
-    .bind(account_id)
-    .bind(micro(worst_micro))
-    .bind(call)
-    .execute(db)
-    .await?;
-    Ok(())
-}
-
 /// What the call used, according to the provider.
 #[derive(Debug, Clone)]
 pub struct Used {
@@ -241,125 +76,52 @@ pub struct Used {
     pub cost_micro: u64,
 }
 
-/// Closes the call: gives the reservation back, debits the real cost and
-/// records the call, in one transaction under the books' lock. The debit
-/// never goes past the reservation, so the balance never turns negative
-/// (I1); a real cost above it is an alarm.
-///
-/// If the sweep already gave the reservation back (the call outlived
-/// [`STALE_MINUTES`]), those credits may have been spent since: the debit then
-/// takes no more than the balance holds, and the rest is left for the
-/// reconciliation to flag. Settling twice (a retry after a commit whose
-/// answer was lost) changes nothing the second time.
-pub async fn settle(
-    db: &PgPool,
-    account_id: &str,
-    worst_micro: u64,
-    call: &str,
-    used: &Used,
-) -> sqlx::Result<()> {
-    if used.cost_micro > worst_micro {
-        tracing::error!(
-            call,
-            cost = used.cost_micro,
-            reserved = worst_micro,
-            "ai: the call cost more than its reservation; debit capped at the reservation"
-        );
-    }
-    let mut charged = used.cost_micro.min(worst_micro);
-    let mut tx = db.begin().await?;
-    lock_books(&mut tx).await?;
-    let settled: bool = sqlx::query_scalar(
-        "select exists (select 1 from credit_ledger where kind = 'settle' and ref = $1)",
-    )
-    .bind(call)
-    .fetch_one(&mut *tx)
-    .await?;
-    if settled {
-        return Ok(());
-    }
-    let released = sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'refund', $3)
-         on conflict (ref) where kind = 'refund' do nothing",
-    )
-    .bind(account_id)
-    .bind(micro(worst_micro))
-    .bind(call)
-    .execute(&mut *tx)
-    .await?
-    .rows_affected()
-        == 1;
-    if !released {
-        let balance: i64 = sqlx::query_scalar(
-            "select coalesce(sum(delta_micro), 0)::bigint from credit_ledger where account_id = $1",
-        )
-        .bind(account_id)
-        .fetch_one(&mut *tx)
-        .await?;
-        let room = u64::try_from(balance).unwrap_or(0);
-        if charged > room {
-            tracing::error!(
-                call,
-                cost = charged,
-                balance,
-                "ai: a call outlived its reservation and the balance no longer covers it; debit capped at the balance"
-            );
-            charged = room;
+impl Used {
+    /// The call as the books charge it: its price by the table, and what it
+    /// was.
+    #[must_use]
+    pub fn charge(&self) -> Charge {
+        Charge {
+            item: "ai",
+            detail: json!({
+                "model": self.model,
+                "message": self.message_id,
+                "input": self.usage.input,
+                "cache_read": self.usage.cache_read,
+                "cache_write": self.usage.cache_write,
+                "output": self.usage.output,
+            }),
+            cost_micro: self.cost_micro,
+            milli: prices::ai_milli(self.cost_micro),
         }
     }
-    sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'settle', $3)
-         on conflict (ref) where kind = 'settle' do nothing",
-    )
-    .bind(account_id)
-    .bind(-micro(charged))
-    .bind(call)
-    .execute(&mut *tx)
-    .await?;
-    let tokens = |n: u64| i32::try_from(n).unwrap_or(i32::MAX);
-    let id = if used.message_id.is_empty() {
-        call.to_owned()
-    } else {
-        used.message_id.clone()
-    };
-    sqlx::query(
-        "insert into ai_calls (id, account_id, model, input_tokens, cache_read, cache_write, output_tokens, cost_micro)
-         values ($1, $2, $3, $4, $5, $6, $7, $8) on conflict (id) do nothing",
-    )
-    .bind(id)
-    .bind(account_id)
-    .bind(&used.model)
-    .bind(tokens(used.usage.input))
-    .bind(tokens(used.usage.cache_read))
-    .bind(tokens(used.usage.cache_write))
-    .bind(tokens(used.usage.output))
-    .bind(micro(used.cost_micro))
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await
 }
 
 /// Settles a call that came back with its usage, and keeps trying in the
 /// background when the database fails: a call the provider charged is never
 /// left for the sweep to give back as if it had not happened. If every try
 /// fails, the usage goes to the error log for the reconciliation.
-async fn settle_durably(db: &PgPool, account_id: &str, worst_micro: u64, call: &str, used: Used) {
-    let Err(first) = settle(db, account_id, worst_micro, call, &used).await else {
+async fn settle_durably(db: &PgPool, hold: Hold, used: Used) {
+    let charge = used.charge();
+    let Err(first) = credits::settle(db, &hold, &charge).await else {
         return;
     };
-    tracing::warn!("ai: settling {call} failed, trying again: {first}");
-    let (db, account_id, call) = (db.clone(), account_id.to_owned(), call.to_owned());
+    tracing::warn!(
+        "ai: settling {} failed, trying again: {first}",
+        hold.reference
+    );
+    let db = db.clone();
     tokio::spawn(async move {
         for wait in SETTLE_RETRIES {
             tokio::time::sleep(std::time::Duration::from_secs(wait)).await;
-            match settle(&db, &account_id, worst_micro, &call, &used).await {
+            match credits::settle(&db, &hold, &charge).await {
                 Ok(()) => return,
-                Err(err) => tracing::warn!("ai: settling {call} failed again: {err}"),
+                Err(err) => tracing::warn!("ai: settling {} failed again: {err}", hold.reference),
             }
         }
         tracing::error!(
-            call,
-            account = account_id,
+            call = hold.reference,
+            account = hold.account_id,
             cost = used.cost_micro,
             model = used.model,
             message = used.message_id,
@@ -503,14 +265,23 @@ pub async fn messages(State(app): State<AppState>, headers: HeaderMap, body: Byt
         .worst_case_micro(prompt_estimate(&body), max_tokens)
         .saturating_mul(runs);
     let call = secret::id();
-    if let Err(err) = release_stale(&app.db).await {
+    if let Err(err) = credits::release_stale(&app.db).await {
         tracing::warn!("ai: stale reservations: {err}");
     }
     let caps = Caps {
         daily_micro: ai.daily_cap_micro,
         monthly_micro: ai.monthly_cap_micro,
     };
-    match reserve(&app.db, &account.id, worst, &call, caps).await {
+    let hold = match credits::reserve(
+        &app.db,
+        &account.id,
+        prices::ai_milli(worst),
+        worst,
+        &call,
+        caps,
+    )
+    .await
+    {
         Err(err) => {
             tracing::error!("ai: reservation failed: {err}");
             return refuse(StatusCode::SERVICE_UNAVAILABLE, "api_error", "try again");
@@ -531,8 +302,8 @@ pub async fn messages(State(app): State<AppState>, headers: HeaderMap, body: Byt
                 "the assistant on credits reached its limit for today; use your own key",
             );
         }
-        Ok(Ok(())) => {}
-    }
+        Ok(Ok(hold)) => hold,
+    };
 
     let key = ai.anthropic_key.clone().unwrap_or_default();
     let mut call_out = app
@@ -552,7 +323,7 @@ pub async fn messages(State(app): State<AppState>, headers: HeaderMap, body: Byt
         }
         Err(err) => {
             tracing::warn!("ai: Anthropic did not answer: {err}");
-            if let Err(err) = refund(&app.db, &account.id, worst, &call).await {
+            if let Err(err) = credits::refund(&app.db, &hold).await {
                 tracing::error!("ai: refund failed: {err}");
             }
             return refuse(
@@ -574,12 +345,12 @@ pub async fn messages(State(app): State<AppState>, headers: HeaderMap, body: Byt
                 model: reply.model,
                 usage: reply.usage,
             };
-            settle_durably(&app.db, &account.id, worst, &call, used).await;
+            settle_durably(&app.db, hold, used).await;
         }
         // With no readable answer there is no usage to charge: the whole
         // reservation goes back.
         None => {
-            if let Err(err) = refund(&app.db, &account.id, worst, &call).await {
+            if let Err(err) = credits::refund(&app.db, &hold).await {
                 tracing::error!("ai: closing call {call} failed: {err}");
             }
         }
@@ -592,14 +363,18 @@ pub async fn messages(State(app): State<AppState>, headers: HeaderMap, body: Byt
         .into_response()
 }
 
-/// `GET /ai/v1/balance`: the account's balance, for the panel.
+/// `GET /ai/v1/balance`: the account's credits, for the panel.
 pub async fn balance_of(State(app): State<AppState>, headers: HeaderMap) -> Response {
     let Some(account) = oauth::bearer(&app, &headers).await else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
-    match balance(&app.db, &account.id).await {
-        Ok(micro) => axum::Json(json!({"balance_micro": micro, "enabled": app.config.ai.on()}))
-            .into_response(),
+    match credits::balance(&app.db, &account.id).await {
+        Ok(balance) => axum::Json(json!({
+            "credits": prices::shown_credits(balance.total()),
+            "milli": balance,
+            "enabled": app.config.ai.on(),
+        }))
+        .into_response(),
         Err(_) => StatusCode::SERVICE_UNAVAILABLE.into_response(),
     }
 }

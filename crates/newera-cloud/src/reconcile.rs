@@ -20,7 +20,9 @@ pub const TOLERANCE: f64 = 0.05;
 pub struct Numbers {
     /// The cost according to Anthropic's Usage & Cost API.
     pub provider_cost: u64,
-    /// What the ledger debited from the accounts (`settle`).
+    /// What the usage record says the AI calls really cost: every call that
+    /// was settled. (What the accounts were charged for them, in credits, is
+    /// above it by the price table's multiplier.)
     pub debited: u64,
     /// What came in: gross minus the payment provider's fee.
     pub revenue_net: u64,
@@ -29,7 +31,8 @@ pub struct Numbers {
 /// An alarm of the reconciliation.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Alert {
-    /// The provider charged more than the accounts were debited.
+    /// The provider charged more than the calls on record cost: a call went
+    /// out without being settled.
     CostAboveDebits { cost: u64, debited: u64 },
     /// The month's margin fell below the minimum.
     MarginBelow { margin: f64, minimum: f64 },
@@ -39,7 +42,7 @@ impl Alert {
     pub fn describe(&self) -> String {
         match self {
             Self::CostAboveDebits { cost, debited } => format!(
-                "Anthropic cost US$ {:.4} is above the debits of US$ {:.4} by more than {:.0}%",
+                "Anthropic cost US$ {:.4} is above the US$ {:.4} the calls on record cost by more than {:.0}%",
                 usd(*cost),
                 usd(*debited),
                 TOLERANCE * 100.0
@@ -84,12 +87,13 @@ pub fn check(day: Numbers, month: Numbers, min_margin: f64) -> Vec<Alert> {
     alerts
 }
 
-/// The ledger's debits and net revenue between two dates (UTC, `[from, to)`).
+/// The real cost of the AI calls on record and the net revenue between two
+/// dates (UTC, `[from, to)`).
 pub async fn ledger(db: &PgPool, from: &str, to: &str) -> sqlx::Result<(u64, u64)> {
     let (debited, revenue): (i64, i64) = sqlx::query_as(
         "select
-           coalesce((select -sum(delta_micro) from credit_ledger
-                     where kind = 'settle'
+           coalesce((select sum(cost_micro) from credit_usage
+                     where item = 'ai'
                        and created_at >= ($1::date)::timestamp at time zone 'UTC'
                        and created_at < ($2::date)::timestamp at time zone 'UTC'), 0)::bigint,
            coalesce((select sum(gross_micro - fee_micro) from ai_payments

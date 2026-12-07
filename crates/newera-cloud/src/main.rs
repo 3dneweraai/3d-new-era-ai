@@ -60,6 +60,13 @@ async fn main() -> anyhow::Result<()> {
                 Ok(n) => tracing::info!("purged {n} closed accounts"),
                 Err(err) => tracing::warn!("purge failed: {err}"),
             }
+            // What is left of credit past its date lapses (a plan's month, a
+            // package's year).
+            match newera_cloud::credits::expire_due(&db).await {
+                Ok(0) => {}
+                Ok(n) => tracing::info!("credits lapsed on {n} buckets"),
+                Err(err) => tracing::warn!("credit expiry failed: {err}"),
+            }
         }
     });
 

@@ -8,7 +8,8 @@ use std::sync::{Arc, Mutex};
 
 use newera_cloud::billing::{self, Credited, Payment};
 use newera_cloud::config::{Ai, Mail};
-use newera_cloud::{AppState, Config, ai, secret};
+use newera_cloud::credits::{self, Bucket, Caps, Charge, Hold};
+use newera_cloud::{AppState, Config, secret};
 use serde_json::{Value, json};
 
 /// What the fake Anthropic saw, and what it answers.
@@ -21,7 +22,8 @@ struct Upstream {
 type Seen = Arc<Mutex<Upstream>>;
 
 /// An Anthropic that always answers the same usage: 1000 input tokens and 500
-/// output tokens (on Haiku 5.5, 100 + 250 = 350 micro-dollars).
+/// output tokens (on Haiku 5.5, 100 + 250 = 350 micro-dollars, which the
+/// price table charges as its minimum, 1 credit).
 async fn fake_anthropic() -> (String, Seen) {
     use axum::routing::post;
     let seen: Seen = Arc::new(Mutex::new(Upstream {
@@ -159,12 +161,24 @@ fn request(max_tokens: u32) -> Value {
     })
 }
 
-async fn kinds(state: &AppState, account_id: &str) -> Vec<(String, i64)> {
-    sqlx::query_as("select kind, delta_micro from credit_ledger where account_id = $1 order by id")
-        .bind(account_id)
-        .fetch_all(&state.db)
+/// A US$ 10 package: 800 credits in the topup bucket.
+const PACKAGE: i64 = 800_000;
+
+async fn kinds(state: &AppState, account_id: &str) -> Vec<(String, String, i64)> {
+    sqlx::query_as(
+        "select kind, bucket, delta_milli from credit_ledger where account_id = $1 order by id",
+    )
+    .bind(account_id)
+    .fetch_all(&state.db)
+    .await
+    .unwrap()
+}
+
+async fn total(state: &AppState, account_id: &str) -> i64 {
+    credits::balance(&state.db, account_id)
         .await
         .unwrap()
+        .total()
 }
 
 /// I6: switched off (the default), nothing goes through, even with a balance.
@@ -196,17 +210,18 @@ async fn a_new_account_has_no_free_credit() {
         return;
     };
     let (id, token) = account(&state, "new@example.com").await;
-    assert_eq!(ai::balance(&state.db, &id).await.unwrap(), 0);
+    assert_eq!(total(&state, &id).await, 0);
     let (status, answer) = call(&base, &token, &request(100)).await;
     assert_eq!(status, 402, "{answer}");
     assert!(seen.lock().unwrap().calls.is_empty());
     assert!(kinds(&state, &id).await.is_empty(), "nothing reserved");
 }
 
-/// I1 and I4: with a balance, the call reserves its worst case before it goes
-/// out, goes out with the key of the project's workspace (never the person's
-/// token), and at the end the reservation comes back and only the real cost
-/// stays debited.
+/// I1 and I4: with credits, the call reserves the price of its worst case
+/// before it goes out, goes out with the key of the project's workspace
+/// (never the person's token), and at the end the reservation comes back and
+/// only the price of the real cost stays debited, with the real cost on
+/// record.
 #[tokio::test]
 async fn a_call_reserves_first_and_settles_the_real_cost() {
     let (upstream, seen) = fake_anthropic().await;
@@ -230,20 +245,31 @@ async fn a_call_reserves_first_and_settles_the_real_cost() {
         assert_eq!(seen.calls[0].1["model"], "claude-haiku-5-5");
     }
     let rows = kinds(&state, &id).await;
-    let names: Vec<&str> = rows.iter().map(|(k, _)| k.as_str()).collect();
+    let names: Vec<&str> = rows.iter().map(|(k, _, _)| k.as_str()).collect();
     assert_eq!(names, ["purchase", "reserve", "refund", "settle"]);
-    assert_eq!(rows[1].1, -rows[2].1, "the whole reservation comes back");
-    assert_eq!(rows[3].1, -350, "the real cost, by the table");
-    assert_eq!(ai::balance(&state.db, &id).await.unwrap(), 4_500_000 - 350);
-    let logged: i64 = sqlx::query_scalar("select count(*) from ai_calls where account_id = $1")
-        .bind(&id)
-        .fetch_one(&state.db)
-        .await
-        .unwrap();
-    assert_eq!(logged, 1);
+    assert!(rows.iter().all(|(_, b, _)| b == "topup"), "{rows:?}");
+    assert_eq!(rows[1].2, -rows[2].2, "the whole reservation comes back");
+    assert_eq!(
+        rows[3].2, -1_000,
+        "350 µUS$ comes to the least price, 1 credit"
+    );
+    assert_eq!(total(&state, &id).await, PACKAGE - 1_000);
+    let (cost, charged): (i64, i64) = sqlx::query_as(
+        "select cost_micro, charged_milli from credit_usage where account_id = $1 and item = 'ai'",
+    )
+    .bind(&id)
+    .fetch_one(&state.db)
+    .await
+    .unwrap();
+    assert_eq!(
+        (cost, charged),
+        (350, 1_000),
+        "the real cost beside the price"
+    );
 }
 
-/// I1: the balance has to cover the whole worst case, not the likely cost.
+/// I1: the balance has to cover the price of the whole worst case, not of
+/// the likely cost.
 #[tokio::test]
 async fn the_balance_must_cover_the_worst_case() {
     let (upstream, seen) = fake_anthropic().await;
@@ -251,18 +277,14 @@ async fn the_balance_must_cover_the_worst_case() {
         return;
     };
     let (id, token) = account(&state, "little@example.com").await;
-    sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind) values ($1, 1000, 'grant')",
-    )
-    .bind(&id)
-    .execute(&state.db)
-    .await
-    .unwrap();
-    // 16,000 output tokens on Haiku may cost up to US$ 0.04: more than 1000 µUS$.
+    credits::add(&state.db, &id, Bucket::Topup, 1_000, "grant", None, None)
+        .await
+        .unwrap();
+    // 16,000 output tokens on Haiku may cost up to US$ 0.04: 12 credits.
     let (status, _) = call(&base, &token, &request(16_000)).await;
     assert_eq!(status, 402);
     assert!(seen.lock().unwrap().calls.is_empty());
-    assert!(ai::balance(&state.db, &id).await.unwrap() >= 0);
+    assert_eq!(total(&state, &id).await, 1_000);
 }
 
 /// A provider failure gives the reservation back with no debit at all.
@@ -277,11 +299,11 @@ async fn a_failed_call_costs_nothing() {
     buy(&state, &id, "pay_3").await;
     let (status, _) = call(&base, &token, &request(100)).await;
     assert_eq!(status, 529);
-    assert_eq!(ai::balance(&state.db, &id).await.unwrap(), 4_500_000);
+    assert_eq!(total(&state, &id).await, PACKAGE);
 }
 
-/// I3: the daily cap holds for every account together, open reservations
-/// included.
+/// I3: the daily cap on what the provider may cost holds for every account
+/// together, open reservations included.
 #[tokio::test]
 async fn the_daily_cap_stops_everyone() {
     let (upstream, seen) = fake_anthropic().await;
@@ -333,7 +355,23 @@ async fn limits_per_call_and_per_account() {
     assert_eq!(call(&base, "fake-token", &request(100)).await.0, 401);
 }
 
-/// The reservation of a call that died half way goes back to the account.
+fn caps() -> Caps {
+    Caps {
+        daily_micro: u64::MAX / 4,
+        monthly_micro: u64::MAX / 4,
+    }
+}
+
+fn charge(milli: u64, cost_micro: u64) -> Charge {
+    Charge {
+        item: "ai",
+        detail: json!({}),
+        cost_micro,
+        milli,
+    }
+}
+
+/// The reservation of an action that died half way goes back to the account.
 #[tokio::test]
 async fn a_stale_reservation_comes_back() {
     let Some((_, state)) = service(Ai::default()).await else {
@@ -342,20 +380,25 @@ async fn a_stale_reservation_comes_back() {
     let (id, _) = account(&state, "stale@example.com").await;
     buy(&state, &id, "pay_6").await;
     sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref, created_at)
-         values ($1, -1000000, 'reserve', 'dead', now() - interval '1 hour')",
+        "insert into credit_ledger (account_id, bucket, delta_milli, kind, ref, created_at)
+         values ($1, 'topup', -100000, 'reserve', 'dead', now() - interval '1 hour')",
     )
     .bind(&id)
     .execute(&state.db)
     .await
     .unwrap();
-    assert_eq!(ai::balance(&state.db, &id).await.unwrap(), 3_500_000);
-    assert_eq!(ai::release_stale(&state.db).await.unwrap(), 1);
-    assert_eq!(ai::release_stale(&state.db).await.unwrap(), 0, "only once");
-    assert_eq!(ai::balance(&state.db, &id).await.unwrap(), 4_500_000);
+    assert_eq!(total(&state, &id).await, PACKAGE - 100_000);
+    assert_eq!(credits::release_stale(&state.db).await.unwrap(), 1);
+    assert_eq!(
+        credits::release_stale(&state.db).await.unwrap(),
+        0,
+        "only once"
+    );
+    assert_eq!(total(&state, &id).await, PACKAGE);
 }
 
-/// I7: the debits and net revenue the reconciliation reads from the database.
+/// I7: the real cost of the calls on record and the net revenue the
+/// reconciliation reads from the database.
 #[tokio::test]
 async fn the_reconciliation_reads_the_books() {
     let (upstream, _) = fake_anthropic().await;
@@ -365,81 +408,99 @@ async fn the_reconciliation_reads_the_books() {
     let (id, token) = account(&state, "books@example.com").await;
     buy(&state, &id, "pay_7").await;
     assert_eq!(call(&base, &token, &request(1000)).await.0, 200);
-    let (today, tomorrow): (String, String) =
-        sqlx::query_as("select current_date::text, (current_date + 1)::text")
-            .fetch_one(&state.db)
-            .await
-            .unwrap();
-    let (debited, revenue) = newera_cloud::reconcile::ledger(&state.db, &today, &tomorrow)
+    let (today, tomorrow): (String, String) = sqlx::query_as(
+        "select (now() at time zone 'UTC')::date::text, ((now() at time zone 'UTC')::date + 1)::text",
+    )
+    .fetch_one(&state.db)
+    .await
+    .unwrap();
+    let (cost, revenue) = newera_cloud::reconcile::ledger(&state.db, &today, &tomorrow)
         .await
         .unwrap();
-    assert_eq!((debited, revenue), (350, 9_000_000));
+    assert_eq!((cost, revenue), (350, 9_000_000));
 }
 
-/// I1: if the provider charges more than the reservation (an answer longer
-/// than the `max_tokens` asked for, a wrong price in the table), the debit
-/// stops at the reservation and the balance does not turn negative; the rest
-/// is an alarm for the reconciliation.
+/// I1: a price above the reservation is charged only the reservation, and
+/// the real cost stays on record for the reconciliation.
 #[tokio::test]
-async fn a_call_never_debits_past_its_reservation() {
-    let (upstream, _) = fake_anthropic().await;
-    let Some((base, state)) = service(on(&upstream)).await else {
-        return;
-    };
-    let (id, token) = account(&state, "overrun@example.com").await;
-    buy(&state, &id, "pay_8").await;
-    // 100 output tokens reserved; the fake answers 500.
-    assert_eq!(call(&base, &token, &request(100)).await.0, 200);
-    let rows = kinds(&state, &id).await;
-    let reserved = -rows[1].1;
-    assert!(reserved < 350, "the reservation is below the reported cost");
-    assert_eq!(rows[3], ("settle".to_owned(), -reserved));
-    let real: i64 = sqlx::query_scalar("select cost_micro from ai_calls where account_id = $1")
-        .bind(&id)
-        .fetch_one(&state.db)
-        .await
-        .unwrap();
-    assert_eq!(
-        real, 350,
-        "the real cost is recorded for the reconciliation"
-    );
-}
-
-/// A reservation given back by the sweep and then closed by its call (which
-/// took more than 15 minutes) comes back only once: the balance keeps the
-/// debit and nothing more.
-#[tokio::test]
-async fn a_reservation_is_given_back_once() {
+async fn a_charge_never_goes_past_its_reservation() {
     let Some((_, state)) = service(Ai::default()).await else {
         return;
     };
-    let (id, _) = account(&state, "twice@example.com").await;
-    buy(&state, &id, "pay_9").await;
-    sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref, created_at)
-         values ($1, -1000, 'reserve', 'slow', now() - interval '1 hour')",
-    )
-    .bind(&id)
-    .execute(&state.db)
-    .await
-    .unwrap();
-    assert_eq!(ai::release_stale(&state.db).await.unwrap(), 1);
-    let used = ai::Used {
-        message_id: "msg_slow".into(),
-        model: "claude-haiku-5-5".into(),
-        usage: newera_agent::Usage::default(),
-        cost_micro: 300,
-    };
-    ai::settle(&state.db, &id, 1000, "slow", &used)
+    let (id, _) = account(&state, "overrun@example.com").await;
+    buy(&state, &id, "pay_8").await;
+    let hold = credits::reserve(&state.db, &id, 1_000, 300, "over", caps())
+        .await
+        .unwrap()
+        .unwrap();
+    credits::settle(&state.db, &hold, &charge(5_000, 1_700))
         .await
         .unwrap();
-    ai::refund(&state.db, &id, 1000, "slow").await.unwrap();
-    assert_eq!(ai::balance(&state.db, &id).await.unwrap(), 4_500_000 - 300);
+    assert_eq!(total(&state, &id).await, PACKAGE - 1_000);
+    let (cost, charged): (i64, i64) =
+        sqlx::query_as("select cost_micro, charged_milli from credit_usage where ref = 'over'")
+            .fetch_one(&state.db)
+            .await
+            .unwrap();
+    assert_eq!((cost, charged), (1_700, 1_000));
 }
 
-/// A call that outlived its reservation, whose credits were spent after the
-/// sweep gave them back: the debit stops at what the balance holds, so it
-/// never turns negative (I1). Settling it again debits nothing more.
+/// The plan's credit is spent before the topup's, a reservation that spans
+/// both comes back to each, and a settlement takes from the plan first.
+#[tokio::test]
+async fn the_plan_is_spent_first() {
+    let Some((_, state)) = service(Ai::default()).await else {
+        return;
+    };
+    let (id, _) = account(&state, "plan@example.com").await;
+    buy(&state, &id, "pay_9").await;
+    credits::add(
+        &state.db,
+        &id,
+        Bucket::Plan,
+        3_000,
+        "grant",
+        Some("month-1"),
+        Some(30),
+    )
+    .await
+    .unwrap();
+    let hold = credits::reserve(&state.db, &id, 5_000, 1_000, "both", caps())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!((hold.plan_milli, hold.topup_milli), (3_000, 2_000));
+    let mid = credits::balance(&state.db, &id).await.unwrap();
+    assert_eq!((mid.plan, mid.topup), (0, PACKAGE - 2_000));
+    credits::settle(&state.db, &hold, &charge(4_000, 900))
+        .await
+        .unwrap();
+    let end = credits::balance(&state.db, &id).await.unwrap();
+    assert_eq!(
+        (end.plan, end.topup),
+        (0, PACKAGE - 1_000),
+        "3 from the plan, 1 from topup"
+    );
+    // A grant given a reference comes in once.
+    assert!(
+        !credits::add(
+            &state.db,
+            &id,
+            Bucket::Plan,
+            3_000,
+            "grant",
+            Some("month-1"),
+            Some(30)
+        )
+        .await
+        .unwrap()
+    );
+}
+
+/// A reservation given back by the sweep and then settled by its action
+/// (which took more than 15 minutes) comes back only once, and after the
+/// credits were spent elsewhere the debit takes no more than is left: no
+/// bucket turns negative (I1). Settling again debits nothing more.
 #[tokio::test]
 async fn a_late_settlement_never_takes_the_balance_below_zero() {
     let Some((_, state)) = service(Ai::default()).await else {
@@ -448,45 +509,71 @@ async fn a_late_settlement_never_takes_the_balance_below_zero() {
     let (id, _) = account(&state, "late@example.com").await;
     buy(&state, &id, "pay_10").await;
     sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref, created_at)
-         values ($1, -1000, 'reserve', 'late', now() - interval '1 hour')",
+        "insert into credit_ledger (account_id, bucket, delta_milli, kind, ref, created_at)
+         values ($1, 'topup', -1000, 'reserve', 'late', now() - interval '1 hour')",
     )
     .bind(&id)
     .execute(&state.db)
     .await
     .unwrap();
-    assert_eq!(ai::release_stale(&state.db).await.unwrap(), 1);
-    // The credits given back are spent by other calls: 100 micro-dollars left.
+    assert_eq!(credits::release_stale(&state.db).await.unwrap(), 1);
+    // The credits given back are spent elsewhere: 100 milli-credits left.
     sqlx::query(
-        "insert into credit_ledger (account_id, delta_micro, kind, ref) values ($1, $2, 'adjust', 'spent')",
+        "insert into credit_ledger (account_id, bucket, delta_milli, kind, ref)
+         values ($1, 'topup', $2, 'adjust', 'spent')",
     )
     .bind(&id)
-    .bind(-(4_500_000_i64 - 100))
+    .bind(-(PACKAGE - 100))
     .execute(&state.db)
     .await
     .unwrap();
-    let used = ai::Used {
-        message_id: "msg_late".into(),
-        model: "claude-haiku-5-5".into(),
-        usage: newera_agent::Usage::default(),
-        cost_micro: 300,
+    let hold = Hold {
+        reference: "late".into(),
+        account_id: id.clone(),
+        plan_milli: 0,
+        topup_milli: 1_000,
     };
-    ai::settle(&state.db, &id, 1000, "late", &used)
+    credits::settle(&state.db, &hold, &charge(1_000, 300))
         .await
         .unwrap();
-    assert_eq!(ai::balance(&state.db, &id).await.unwrap(), 0);
-    ai::settle(&state.db, &id, 1000, "late", &used)
+    assert_eq!(total(&state, &id).await, 0);
+    credits::settle(&state.db, &hold, &charge(1_000, 300))
         .await
         .unwrap();
-    assert_eq!(
-        ai::balance(&state.db, &id).await.unwrap(),
-        0,
-        "settled once"
-    );
+    assert_eq!(total(&state, &id).await, 0, "settled once");
 }
 
-/// A closed account's ledger outlives it, without the account: its debits
-/// still count against the month's caps and in the reconciliation.
+/// What is left of credit past its date lapses; what was spent of it, and
+/// credit still in date, stays.
+#[tokio::test]
+async fn credit_past_its_date_lapses() {
+    let Some((_, state)) = service(Ai::default()).await else {
+        return;
+    };
+    let (id, _) = account(&state, "lapse@example.com").await;
+    // Last month's plan: 5 credits, of which 2 were spent; and a topup in date.
+    sqlx::query(
+        "insert into credit_ledger (account_id, bucket, delta_milli, kind, ref, expires_at)
+         values ($1, 'plan', 5000, 'grant', 'm0', now() - interval '1 day'),
+                ($1, 'plan', -2000, 'settle', 's0', null),
+                ($1, 'topup', 7000, 'grant', 't0', now() + interval '300 days')",
+    )
+    .bind(&id)
+    .execute(&state.db)
+    .await
+    .unwrap();
+    assert_eq!(credits::expire_due(&state.db).await.unwrap(), 1);
+    assert_eq!(
+        credits::expire_due(&state.db).await.unwrap(),
+        0,
+        "only once"
+    );
+    let b = credits::balance(&state.db, &id).await.unwrap();
+    assert_eq!((b.plan, b.topup), (0, 7_000));
+}
+
+/// A closed account's ledger outlives it, without the account: its usage
+/// still counts against the month's caps and in the reconciliation.
 #[tokio::test]
 async fn a_purged_account_leaves_its_books() {
     let (upstream, _) = fake_anthropic().await;
@@ -501,11 +588,66 @@ async fn a_purged_account_leaves_its_books() {
         .execute(&state.db)
         .await
         .unwrap();
-    let settled: i64 = sqlx::query_scalar(
-        "select count(*) from credit_ledger where kind = 'settle' and account_id is null and ref is not null",
+    let kept: i64 = sqlx::query_scalar(
+        "select count(*) from credit_usage where account_id is null and cost_micro = 350",
     )
     .fetch_one(&state.db)
     .await
     .unwrap();
-    assert!(settled >= 1, "the settlement is still in the books");
+    assert_eq!(kept, 1, "the usage is still in the books");
+}
+
+/// The admin grants credits with its token, and nobody grants without it.
+#[tokio::test]
+async fn only_the_admin_grants_credits() {
+    let token = "a".repeat(40);
+    let Some((base, state)) = service(Ai {
+        credits_admin_token: Some(token.clone()),
+        ..Ai::default()
+    })
+    .await
+    else {
+        return;
+    };
+    let (id, user) = account(&state, "beta@example.com").await;
+    let grant = |bearer: String, credits: u64| {
+        let base = base.clone();
+        async move {
+            reqwest::Client::new()
+                .post(format!("{base}/admin/credits/grant"))
+                .bearer_auth(bearer)
+                .json(&json!({"email": "BETA@example.com", "credits": credits, "reference": "beta-1"}))
+                .send()
+                .await
+                .unwrap()
+                .status()
+                .as_u16()
+        }
+    };
+    assert_eq!(
+        grant(user.clone(), 100).await,
+        401,
+        "an account's token is not the admin's"
+    );
+    assert_eq!(grant(token.clone(), 0).await, 400);
+    assert_eq!(grant(token.clone(), 100).await, 200);
+    assert_eq!(
+        grant(token.clone(), 100).await,
+        200,
+        "the same reference again"
+    );
+    assert_eq!(total(&state, &id).await, 100_000, "granted once");
+    // The panel's view.
+    let shown: Value = reqwest::Client::new()
+        .get(format!("{base}/credits/v1"))
+        .bearer_auth(&user)
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(shown["credits"], 100);
+    assert_eq!(shown["statement"][0]["what"], "grant");
+    assert_eq!(shown["prices"]["renders"][0]["credits"], 10);
 }

@@ -6,6 +6,26 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Everything paid for in the hosted service is counted in credits. 1 credit stands for
+  US$ 0.01 of price. The ledger keeps milli-credits in two buckets:
+  - `plan`, a subscription's monthly credit, spent first and lapsing at the end of its cycle;
+  - `topup`, credit from packages, lapsing after 12 months.
+
+  An AI request is charged its real cost times 3, at least 1 credit. A render has a fixed
+  price, which a test keeps above the worst case its time limit allows. Every item records
+  what it really cost beside what it was charged, under a versioned price table. What is left
+  of credit past its date lapses once an hour. The hosted service stays off
+  (`AI_HOSTED_ENABLED`), and nothing is sold yet.
+
+### Added
+
+- `GET /credits/v1` gives the account's credits, its statement and the price of each render.
+- `POST /admin/credits/grant` gives credits to an account by email, for tests and the beta.
+  It needs `CREDITS_ADMIN_TOKEN` (32 characters or more) as the bearer, and without that
+  variable nobody can grant.
+
 ### Security
 
 - `serde_json` moves to 1.0.157: before it, deserializing a `RawValue` from a map skipped JSON
