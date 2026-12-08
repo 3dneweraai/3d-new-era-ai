@@ -373,6 +373,9 @@ pub(crate) fn watch_panics() {
 pub(crate) enum Uncaptured {
     /// Out of memory: the window warns and keeps drawing what it can.
     OutOfMemory,
+    /// A use of an object the GPU had no memory left to make, after it ran
+    /// out: the same shortage again, not a mistake of the editor's own.
+    AfterOutOfMemory,
     /// A kind not seen yet in this process: reported once.
     Report,
     /// Seen already: logged only, so a mistake made every frame is not
@@ -380,20 +383,39 @@ pub(crate) enum Uncaptured {
     Repeat,
 }
 
+/// The uncaptured errors seen so far in this process.
+#[derive(Debug, Default)]
+pub(crate) struct Seen {
+    /// The first line of each validation or internal error reported.
+    kinds: std::collections::HashSet<String>,
+    /// Whether the GPU ran out of memory.
+    out_of_memory: bool,
+}
+
 /// How to take an uncaptured error, given the ones seen so far.
-#[allow(clippy::implicit_hasher)]
-pub(crate) fn uncaptured(
-    error: &eframe::wgpu::Error,
-    seen: &mut std::collections::HashSet<String>,
-) -> Uncaptured {
+///
+/// When the GPU runs out of memory, the object it was making (egui's font
+/// atlas, a mesh's buffer) comes back invalid, and every later use of it is a
+/// validation error naming that object: `Texture with 'egui_texid_Managed(0)'
+/// label is invalid`. Those are the shortage already warned about, so they
+/// are logged but not reported as a fault of their own.
+pub(crate) fn uncaptured(error: &eframe::wgpu::Error, seen: &mut Seen) -> Uncaptured {
     match error {
-        eframe::wgpu::Error::OutOfMemory { .. } => Uncaptured::OutOfMemory,
+        eframe::wgpu::Error::OutOfMemory { .. } => {
+            seen.out_of_memory = true;
+            Uncaptured::OutOfMemory
+        }
+        eframe::wgpu::Error::Validation { description, .. }
+            if seen.out_of_memory && names_an_invalid_object(description) =>
+        {
+            Uncaptured::AfterOutOfMemory
+        }
         eframe::wgpu::Error::Validation { description, .. }
         | eframe::wgpu::Error::Internal { description, .. } => {
             // The first line names the call; what follows carries the ids of
             // the objects, which differ every time.
             let kind = description.lines().next().unwrap_or_default().to_owned();
-            if seen.insert(kind) {
+            if seen.kinds.insert(kind) {
                 Uncaptured::Report
             } else {
                 Uncaptured::Repeat
@@ -402,10 +424,18 @@ pub(crate) fn uncaptured(
     }
 }
 
+/// Whether a validation error is about an object wgpu could not make, as
+/// wgpu-core writes it: "Texture with 'label' label is invalid".
+fn names_an_invalid_object(description: &str) -> bool {
+    description
+        .lines()
+        .any(|line| line.trim_end().ends_with(" label is invalid"))
+}
+
 /// Keeps wgpu's errors on `device` from closing the window: by default wgpu
 /// panics on every one.
 fn handle_errors(device: &eframe::wgpu::Device) {
-    let seen = Arc::new(Mutex::new(std::collections::HashSet::new()));
+    let seen = Arc::new(Mutex::new(Seen::default()));
     device.on_uncaptured_error(Arc::new(move |error: eframe::wgpu::Error| {
         let mut seen = seen
             .lock()
@@ -414,6 +444,9 @@ fn handle_errors(device: &eframe::wgpu::Device) {
             Uncaptured::OutOfMemory => {
                 OUT_OF_MEMORY.store(true, Ordering::Relaxed);
                 tracing::warn!("GPU out of memory: {error}");
+            }
+            Uncaptured::AfterOutOfMemory => {
+                tracing::warn!("GPU object missing after running out of memory: {error}");
             }
             Uncaptured::Report => tracing::error!("wgpu error: {error}"),
             Uncaptured::Repeat => tracing::debug!("wgpu error again: {error}"),
@@ -756,7 +789,7 @@ mod tests {
             source: Box::new(std::io::Error::other("x")),
             description: description.to_owned(),
         };
-        let mut seen = std::collections::HashSet::new();
+        let mut seen = Seen::default();
         assert_eq!(
             uncaptured(&validation("In a draw command\n  buffer Id(1)"), &mut seen),
             Uncaptured::Report
@@ -773,6 +806,44 @@ mod tests {
             source: Box::new(std::io::Error::other("x")),
         };
         assert_eq!(uncaptured(&oom, &mut seen), Uncaptured::OutOfMemory);
+    }
+
+    /// After the GPU ran out of memory, the object it could not make is
+    /// invalid and each use of it is a validation error. Those are the same
+    /// shortage, not a new fault: an integrated AMD GPU on Windows reported
+    /// `Texture with 'egui_texid_Managed(0)' label is invalid` a millisecond
+    /// after running out (3D-NEW-ERA-AI-AY).
+    #[test]
+    fn an_object_missing_after_running_out_of_memory_is_not_reported() {
+        use eframe::wgpu::Error;
+        let validation = |description: &str| Error::Validation {
+            source: Box::new(std::io::Error::other("x")),
+            description: description.to_owned(),
+        };
+        let oom = Error::OutOfMemory {
+            source: Box::new(std::io::Error::other("x")),
+        };
+        let invalid =
+            "In Texture::create_view\n    Texture with 'egui_texid_Managed(0)' label is invalid\n";
+
+        // Before any shortage, an invalid object is a mistake: reported.
+        let mut seen = Seen::default();
+        assert_eq!(
+            uncaptured(&validation(invalid), &mut seen),
+            Uncaptured::Report
+        );
+
+        let mut seen = Seen::default();
+        assert_eq!(uncaptured(&oom, &mut seen), Uncaptured::OutOfMemory);
+        assert_eq!(
+            uncaptured(&validation(invalid), &mut seen),
+            Uncaptured::AfterOutOfMemory
+        );
+        // Any other mistake after the shortage is still reported.
+        assert_eq!(
+            uncaptured(&validation("In a draw command\n  buffer Id(1)"), &mut seen),
+            Uncaptured::Report
+        );
     }
 
     /// The error an old Intel Mac on macOS 15 gave while egui built its
