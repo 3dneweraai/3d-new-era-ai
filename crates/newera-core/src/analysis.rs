@@ -198,6 +198,22 @@ pub enum Issue {
         /// `flap_up`.
         how: &'static str,
     },
+    /// A free wall end that stops close to a face or an outline end of
+    /// another wall square to it, and not on it: walls are kept by their
+    /// middle line, so two walls "as long" end half a thickness apart on the
+    /// drawing when one meets a wall and the other stops free.
+    MisalignedEnd {
+        wall: WallId,
+        /// Which end: its start when true.
+        at_start: bool,
+        /// The wall whose face or end it is meant to line up with.
+        with: WallId,
+        /// How far the end moves to line up, cm; more than zero makes the
+        /// wall longer.
+        off: f64,
+        /// Where the end goes.
+        to: Point2,
+    },
 }
 
 impl Issue {
@@ -224,6 +240,7 @@ impl Issue {
                 vec![(*piece).into()]
             }
             Self::OpensInto { front, against, .. } => vec![(*front).into(), *against],
+            Self::MisalignedEnd { wall, with, .. } => vec![(*wall).into(), (*with).into()],
             Self::NoDoor { room, passages } => std::iter::once((*room).into())
                 .chain(passages.iter().map(|p| (*p).into()))
                 .collect(),
@@ -259,6 +276,7 @@ impl Issue {
             Self::UnratedLight(_) => "unrated_light",
             Self::AboveCeiling { .. } => "above_ceiling",
             Self::OpensInto { .. } => "opens_into",
+            Self::MisalignedEnd { .. } => "misaligned_end",
         }
     }
 
@@ -289,8 +307,9 @@ impl Issue {
     /// Whether an accepted key names a layout finding (and not an
     /// ergonomics one, which shares the project's list of acceptances).
     pub fn is_layout_key(key: &str) -> bool {
-        const FAMILIES: [&str; 18] = [
+        const FAMILIES: [&str; 19] = [
             "opens_into",
+            "misaligned_end",
             "backwards",
             "faces_away",
             "blocks_passage",
@@ -952,6 +971,34 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
             issues.push(Issue::Loose {
                 piece: piece.id,
                 why: why.to_string(),
+            });
+        }
+    }
+
+    // Free wall ends a few centimetres off a face of the drawing.
+    let mut storeys: Vec<Option<LevelId>> = home
+        .walls
+        .iter()
+        .filter(|w| wanted(w.level))
+        .map(|w| home.resolve_level(w.level))
+        .collect();
+    storeys.dedup();
+    storeys.sort_by_key(|l| l.map(|id| id.0));
+    storeys.dedup();
+    for storey in storeys {
+        let walls: Vec<crate::Wall> = home
+            .walls
+            .iter()
+            .filter(|w| home.resolve_level(w.level) == storey)
+            .cloned()
+            .collect();
+        for slip in crate::wall_ends::misaligned(&walls) {
+            issues.push(Issue::MisalignedEnd {
+                wall: slip.wall,
+                at_start: slip.at_start,
+                with: slip.line.wall,
+                off: round_mm(slip.line.off),
+                to: Point2::new(round_mm(slip.line.end.x), round_mm(slip.line.end.y)),
             });
         }
     }

@@ -745,6 +745,32 @@ pub(crate) fn issues(home: &Home, scope: newera_core::Storeys) -> Value {
                 ]),
             ),
             Issue::UnratedLight(f) => push("unrated_light", keyed(issue_ref(home, f.into()), &key)),
+            Issue::MisalignedEnd {
+                wall,
+                at_start,
+                with,
+                off,
+                to,
+            } => push(
+                "misaligned_end",
+                obj([
+                    ("key", json!(key)),
+                    ("wall", issue_ref(home, wall.into())),
+                    ("end", json!(if at_start { "start" } else { "end" })),
+                    ("with", issue_ref(home, with.into())),
+                    ("off", num(off)),
+                    ("fix", {
+                        let (point, end) = if at_start { ("a", "a") } else { ("b", "b") };
+                        let mut fix = serde_json::Map::new();
+                        fix.insert(point.into(), json!([num(to.x), num(to.y)]));
+                        fix.insert(
+                            "or".into(),
+                            json!(format!("edit_walls align id={wall} end={end} to={with}")),
+                        );
+                        Value::Object(fix)
+                    }),
+                ]),
+            ),
             Issue::NoDoor { room, passages } => push(
                 "no_door",
                 obj([

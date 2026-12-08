@@ -25,8 +25,29 @@ All notable changes to this project are documented here. The format follows
 - The connector shows the 3D New Era AI icon: `mcp.3dneweraai.com/favicon.ico` answered 404
   and the site's `/favicon.ico` an HTML page, so chat apps and browsers showed a blank globe.
   Both now serve the icon, and the service's own pages name it.
+- A room's dialog paints its walls: "Paredes" gives one finish (paint and its color, tiles,
+  wood, an image) to the face of every wall that looks into the room, and leaves their other
+  faces and the room next door alone. Until now a wall could only be painted from its own
+  dialog, side by side as "Lado esquerdo" and "Lado direito".
+- Free wall ends line up by the faces. Walls are kept by their middle line: one that meets a
+  wall is drawn on to that wall's outer face, one that stops free ends on its line, so two
+  walls "as long" ended half a thickness apart. Drawing or dragging a free end within 10 cm
+  of a face or a drawn end of another wall square to it now stops it on that line, with a
+  dashed guide up to it. Where a join makes the drawn length differ from the middle line,
+  the length shown while drawing gives both ("pelo eixo", "por fora"). The layout review
+  reports a free end a few centimetres off such a line as `misaligned_end`, with where it
+  goes, and `edit_walls` action=align {id, end, to} puts it there.
 
 ### Fixed
+
+- Paint on a wall looks like paint. A mural or tiles laid as thin sheets on a wall (a shape
+  or a box no thicker than 3 cm) were drawn as boards proud of it, layered a centimetre
+  apart: the mountains read as cut-out plywood and the moon as a puck. Such a sheet is now
+  drawn a millimetre thick on the wall's face, its layers in the same order, a hair apart.
+- In the "Recortadas" and "Baixas" views, what covers a wall comes down with it: tiles and
+  murals laid on a lowered wall are cut at its height instead of standing on as a loose
+  skin, and a lowered plasterboard ceiling or a cove hung as a piece goes, as the rooms'
+  own ceilings do. A mezzanine with something on it, a pendant and a shelf stay.
 
 - Elevations with a cut (`render_3d` with `view=front|back|left|right` and `cut`) no longer
   come out grainy and blotted. The walls the plane cuts show a solid cap across their

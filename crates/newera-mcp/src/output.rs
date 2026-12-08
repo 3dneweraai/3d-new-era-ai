@@ -384,6 +384,12 @@ fn issues() -> Vec<(&'static str, Value)> {
         ),
         ("outside_rooms", list("Pieces in no room")),
         ("loose_opening", list("Doors or windows in no wall")),
+        (
+            "misaligned_end",
+            list(
+                "Free wall ends a few cm off another wall's face or end: {key, wall, end, with, off, fix}",
+            ),
+        ),
         ("unrated_light", list("Lights without a rating")),
         (
             "loose",

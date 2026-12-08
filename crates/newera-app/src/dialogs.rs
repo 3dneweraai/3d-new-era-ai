@@ -20,7 +20,15 @@ pub(crate) enum Dialog {
         arc: f64,
         finish: WallFinish,
     },
-    ModifyRoom(Room),
+    ModifyRoom {
+        room: Room,
+        /// The finish of the wall sides facing the room, given to all of
+        /// them when changed.
+        walls: Option<Material>,
+        /// Whether `walls` was read from them yet: on the first frame.
+        walls_read: bool,
+        walls_changed: bool,
+    },
     ModifyDimension(Dimension),
     ModifyLabel(Label),
     ModifyFurniture {
@@ -99,6 +107,43 @@ impl WallFinish {
             wall.right_side.clone_from(&self.right);
         }
     }
+}
+
+/// The sides of `walls` that face `room`: `(wall, left)` for each wall
+/// that borders it along some stretch, `left` when it is the side on the
+/// left of start → end. A wall with the room on both sides is not one.
+pub(crate) fn sides_facing(walls: &[Wall], room: &Room) -> Vec<(WallId, bool)> {
+    walls
+        .iter()
+        .filter_map(|wall| {
+            let len = wall.start.distance(wall.end);
+            if len < 1e-6 {
+                return None;
+            }
+            let (dx, dy) = (
+                (wall.end.x - wall.start.x) / len,
+                (wall.end.y - wall.start.y) / len,
+            );
+            let reach = wall.thickness / 2.0 + 2.0;
+            let inside = |sign: f64| {
+                (1..8).any(|k| {
+                    let t = len * f64::from(k) / 8.0;
+                    let p = Point2::new(
+                        wall.start.x + dx * t - dy * reach * sign,
+                        wall.start.y + dy * t + dx * reach * sign,
+                    );
+                    newera_core::electrical::inside_room(&room.points, p, 0.0)
+                })
+            };
+            // Left of start → end is -y when the wall runs along +x: the
+            // side `inside(-1.0)` looks at.
+            match (inside(-1.0), inside(1.0)) {
+                (true, false) => Some((wall.id, true)),
+                (false, true) => Some((wall.id, false)),
+                _ => None,
+            }
+        })
+        .collect()
 }
 
 /// The named materials of a piece's imported model with the color the file
@@ -304,7 +349,12 @@ impl Dialog {
             });
         }
         match elements {
-            [Element::Room(r)] => Some(Self::ModifyRoom(r.clone())),
+            [Element::Room(r)] => Some(Self::ModifyRoom {
+                room: r.clone(),
+                walls: None,
+                walls_read: false,
+                walls_changed: false,
+            }),
             [Element::Dimension(d)] => Some(Self::ModifyDimension(d.clone())),
             [Element::Label(l)] => Some(Self::ModifyLabel(l.clone())),
             [Element::Level(l)] => Some(Self::ModifyLevel(l.clone())),
@@ -796,7 +846,29 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context, dialog: Dialog) -> 
                 }),
             }
         }
-        Dialog::ModifyRoom(mut room) => {
+        Dialog::ModifyRoom {
+            mut room,
+            mut walls,
+            walls_read,
+            mut walls_changed,
+        } => {
+            let facing = {
+                let doc = app.document.read();
+                let view = doc.home().level_view(room.level);
+                sides_facing(&view.walls, &room)
+                    .into_iter()
+                    .filter_map(|(id, left)| view.wall(id).map(|w| (w.clone(), left)))
+                    .collect::<Vec<_>>()
+            };
+            if !walls_read {
+                walls = facing.first().and_then(|(w, left)| {
+                    if *left {
+                        w.left_side.clone()
+                    } else {
+                        w.right_side.clone()
+                    }
+                });
+            }
             let answer = modal(ctx, crate::i18n::tr("Modificar cômodo"), |ui| {
                 grid(ui, "room", |ui| {
                     ui.label(crate::i18n::tr("Nome"));
@@ -834,6 +906,12 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context, dialog: Dialog) -> 
                     ui.label(crate::i18n::tr("Teto"));
                     material_editor(ui, "room_ceiling", &mut room.ceiling_material);
                     ui.end_row();
+                    ui.label(crate::i18n::tr("Paredes"))
+                        .on_hover_text(crate::i18n::tr(
+                            "A face de cada parede virada para este cômodo",
+                        ));
+                    walls_changed |= material_editor(ui, "room_walls", &mut walls);
+                    ui.end_row();
                 });
             });
             if room.auto {
@@ -847,8 +925,25 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context, dialog: Dialog) -> 
                     room.points = points;
                 }
             }
-            finish(app, answer, Dialog::ModifyRoom(room.clone()), || {
-                Command::update(room)
+            let keep = Dialog::ModifyRoom {
+                room: room.clone(),
+                walls: walls.clone(),
+                walls_read: true,
+                walls_changed,
+            };
+            finish(app, answer, keep, || {
+                let mut commands = vec![Command::update(room)];
+                if walls_changed {
+                    commands.extend(facing.into_iter().map(|(mut wall, left)| {
+                        if left {
+                            wall.left_side.clone_from(&walls);
+                        } else {
+                            wall.right_side.clone_from(&walls);
+                        }
+                        Command::update(wall)
+                    }));
+                }
+                Command::Batch { commands }
             })
         }
         Dialog::ModifyDimension(mut dim) => {
@@ -2050,6 +2145,86 @@ mod tests {
         h.run_steps(4);
         let doc = h.state().document.read();
         assert!(!doc.home().room(id).unwrap().ceiling_flat);
+    }
+
+    /// Two rooms side by side, split by a wall down the middle: the left
+    /// one, and the walls `[top, right, bottom, left, middle]`.
+    fn two_rooms() -> (Document, newera_core::RoomId, Vec<WallId>) {
+        let mut doc = Document::default();
+        let p = |x, y| Point2::new(x, y);
+        let room = Room::new(
+            doc.new_room_id(),
+            "Quarto",
+            vec![p(0.0, 0.0), p(300.0, 0.0), p(300.0, 400.0), p(0.0, 400.0)],
+        );
+        let id = room.id;
+        doc.execute(Command::insert(room)).unwrap();
+        let mut walls = Vec::new();
+        for (a, b) in [
+            (p(0.0, 0.0), p(600.0, 0.0)),
+            (p(600.0, 0.0), p(600.0, 400.0)),
+            (p(600.0, 400.0), p(0.0, 400.0)),
+            (p(0.0, 400.0), p(0.0, 0.0)),
+            (p(300.0, 0.0), p(300.0, 400.0)),
+        ] {
+            let wall = Wall::new(doc.new_wall_id(), a, b);
+            walls.push(wall.id);
+            doc.execute(Command::insert(wall)).unwrap();
+        }
+        (doc, id, walls)
+    }
+
+    /// The sides facing a room are the room's own: the outer walls' inner
+    /// faces and the near face of the wall it shares, never the far room's.
+    #[test]
+    fn a_room_knows_the_wall_sides_facing_it() {
+        let (doc, id, walls) = two_rooms();
+        let home = doc.home();
+        let mut facing = sides_facing(&home.walls, home.room(id).unwrap());
+        facing.sort();
+        // As drawn, the room is on the right of every wall that borders it;
+        // the far wall at x = 600 borders only the room next door.
+        let mut expected = vec![
+            (walls[0], false),
+            (walls[2], false),
+            (walls[3], false),
+            (walls[4], false),
+        ];
+        expected.sort();
+        assert_eq!(facing, expected);
+    }
+
+    /// The room dialog paints the walls' faces toward the room and leaves
+    /// their other faces, and the walls of the room next door, alone.
+    #[test]
+    fn the_room_dialog_paints_its_walls() {
+        let (doc, id, walls) = two_rooms();
+        let mut h = app(doc);
+        h.state_mut().open_modify(&[id.into()]);
+        h.run_steps(3);
+        let green = Material::paint([94, 107, 71]);
+        if let Some(Dialog::ModifyRoom {
+            walls,
+            walls_changed,
+            ..
+        }) = &mut h.state_mut().dialog
+        {
+            *walls = Some(green.clone());
+            *walls_changed = true;
+        } else {
+            panic!("the room dialog is open");
+        }
+        h.run_steps(2);
+        h.get_by_label_contains("OK").click();
+        h.run_steps(4);
+        let doc = h.state().document.read();
+        let wall = |i: usize| doc.home().wall(walls[i]).unwrap().clone();
+        assert_eq!(wall(0).right_side.as_ref(), Some(&green));
+        assert_eq!(wall(4).left_side, None);
+        assert_eq!(wall(4).right_side.as_ref(), Some(&green));
+        assert_eq!(wall(1).left_side, None);
+        assert_eq!(wall(1).right_side, None);
+        assert_eq!(wall(0).left_side, None);
     }
 
     /// A lamp's dialog has its light's color beside its power.

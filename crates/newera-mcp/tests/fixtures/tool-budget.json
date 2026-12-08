@@ -1,5 +1,5 @@
 {
-  "total": 133537,
+  "total": 133878,
   "instructions": 2427,
   "tools": {
     "accept": {
@@ -153,9 +153,9 @@
       "output": 258
     },
     "edit_walls": {
-      "total": 1354,
-      "description": 497,
-      "input": 441,
+      "total": 1645,
+      "description": 619,
+      "input": 610,
       "output": 203
     },
     "electrical": {
@@ -219,10 +219,10 @@
       "output": 295
     },
     "layout": {
-      "total": 2257,
-      "description": 911,
+      "total": 2307,
+      "description": 927,
       "input": 424,
-      "output": 745
+      "output": 779
     },
     "levels": {
       "total": 465,

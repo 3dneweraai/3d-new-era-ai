@@ -1,6 +1,6 @@
 //! Magnetism: snapping points to wall ends, angles, lengths and the grid.
 
-use newera_core::{Home, Point2};
+use newera_core::{Home, Point2, Wall, WallId};
 
 /// Grid step (cm) that feels right at the current zoom (px per cm).
 pub(crate) fn round_step(zoom: f32) -> f64 {
@@ -61,6 +61,40 @@ pub(crate) fn snap_segment(
         anchor.x + length * angle.cos(),
         anchor.y + length * angle.sin(),
     )
+}
+
+/// The end of a wall drawn or dragged from `anchor` ([`snap_segment`]),
+/// then, when it is free, lined up with the drawing: a free end that comes
+/// within 10 cm of a face or a drawn end of another wall square to it stops
+/// on that line — by the faces, as people line walls up, not by the middle
+/// lines the walls are kept by. Returns the end and the guide to show.
+/// `wall` is the wall being dragged, left out.
+pub(crate) fn snap_wall_end(
+    home: &Home,
+    anchor: Point2,
+    p: Point2,
+    zoom: f32,
+    exclude: &[Point2],
+    wall: Option<&Wall>,
+) -> (Point2, Option<(Point2, Point2)>) {
+    let radius = f64::from(10.0 / zoom);
+    if endpoint_near(home, p, radius, exclude).is_some() {
+        return (snap_segment(home, anchor, p, zoom, exclude), None);
+    }
+    let end = snap_segment(home, anchor, p, zoom, exclude);
+    let mut probe = wall
+        .cloned()
+        .unwrap_or_else(|| Wall::new(WallId(0), anchor, end));
+    (probe.start, probe.end) = (anchor, end);
+    if !newera_core::wall_ends::is_free(&home.walls, &probe, end) {
+        return (end, None);
+    }
+    // 10 cm, or less when zoomed in so far that 12 px are less.
+    let tolerance = newera_core::wall_ends::LINE_UP.min(f64::from(12.0 / zoom));
+    match newera_core::wall_ends::line_up(&home.walls, wall.map(|w| w.id), anchor, end, tolerance) {
+        Some(line) => (line.end, Some(line.guide)),
+        None => (end, None),
+    }
 }
 
 /// What a measuring point locked onto.
@@ -194,6 +228,31 @@ mod tests {
     use newera_core::{Wall, WallId};
 
     use super::*;
+
+    /// A wall drawn parallel to one that meets a wall, its end let go a
+    /// few centimetres off: the end stops on the outer face that the other
+    /// one reaches, x = 107, not on the middle line at 114.5, and a guide
+    /// runs up to that face.
+    #[test]
+    fn a_free_end_snaps_to_the_face_with_a_guide() {
+        let mut home = Home::default();
+        let p = Point2::new;
+        home.walls = vec![
+            Wall::new(WallId(1), p(114.5, 0.0), p(114.5, 200.0)),
+            Wall::new(WallId(2), p(114.5, 200.0), p(407.5, 200.0)),
+        ];
+        let (end, guide) = snap_wall_end(&home, p(407.5, 300.0), p(111.0, 302.0), 1.0, &[], None);
+        assert!(
+            (end.x - 107.0).abs() < 1e-9 && (end.y - 300.0).abs() < 1e-9,
+            "{end:?}"
+        );
+        let (a, b) = guide.expect("a guide");
+        assert!((a.x - 107.0).abs() < 1e-9 && (b.x - 107.0).abs() < 1e-9);
+        // Far from any face the grid rules.
+        let (end, guide) = snap_wall_end(&home, p(407.5, 300.0), p(61.0, 300.0), 1.0, &[], None);
+        assert!(guide.is_none());
+        assert!((end.x - 62.5).abs() < 1e-9, "{end:?}");
+    }
 
     #[test]
     fn segments_snap_to_15_degrees_and_round_lengths() {
