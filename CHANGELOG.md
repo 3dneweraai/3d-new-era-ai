@@ -35,8 +35,6 @@ All notable changes to this project are documented here. The format follows
   editor opened an empty home without a word. It now sends the person to sign in and back
   to the same link, and opens the project.
 
-||||||| parent of 01e09b0 (feat(mcp): the skills as prompts for connector users, and the connector's icon)
-
 ## [3.11.0] - 2026-12-08
 
 ### Added
