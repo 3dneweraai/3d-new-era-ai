@@ -1538,6 +1538,7 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Falta a chave de API. Cole-a em Preferências › Avançado." => {
             "缺少 API 密钥。请在 偏好设置 › 高级 中粘贴。"
         }
+        "Relatar um problema" => "报告问题",
         _ => return None,
     })
 }
