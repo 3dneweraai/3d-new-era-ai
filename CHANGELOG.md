@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The assistant's first screen offers the AI people already have: "Usar a IA que você já
+  tem (Claude, ChatGPT, Codex…)" opens Connect your AI, which now starts with a one-click
+  card. Claude Code, Codex and Gemini CLI found on the PATH are registered by running their
+  own command; Claude Desktop gains `newera` in its settings (over stdio, no Node.js bridge),
+  everything else in them kept and a `.json.bak` copy left beside them; Cursor and VS Code
+  get their install links, and Claude.ai and ChatGPT the steps for the cloud connector. What
+  is found on this computer comes first. The snippets to paste stay below, under "Ou
+  configure à mão".
+
 ## [3.10.0] - 2026-12-07
 
 ### Changed
