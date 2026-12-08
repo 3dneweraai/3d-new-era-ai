@@ -23,6 +23,40 @@ All notable changes to this project are documented here. The format follows
 - The site's "Copy" button said "Copiado" once pressed, in Portuguese, to whoever read it
   in Spanish or French.
 
+## [3.10.1] - 2026-12-08
+
+### Fixed
+
+- The Snap Store package opens on a computer with an NVIDIA card. snapd hands the snap the
+  NVIDIA driver, with its Vulkan driver file in a folder the Vulkan loader was not told to
+  look in, so the editor found no graphics adapter, every fallback failed the same way and
+  the window closed before drawing. The snap now adds that folder, and its CI checks it.
+- When the GPU runs out of memory, the objects it could not make are no longer reported as
+  faults of their own. Each later use of one was a validation error ("Texture with
+  'egui_texid_Managed(0)' label is invalid") sent as a new crash report, when it was the
+  shortage the window already warns about. Any other validation error is still reported.
+- In the browser editor, the "Report a problem" button no longer floats over the
+  assistant's chat, where people type: the form opens from Help → Report a problem. On the
+  desktop the same item opens the repository's issues. The viewer keeps its button.
+
+### Added
+
+- The hosted service counts, by day, which AI clients reach `/mcp` (their own name and
+  version), how many list the tools and which tools they call, with no account and no
+  arguments, to tell how many load every tool definition.
+
+### Changed
+
+- On the website, the main download button opens the Microsoft Store on Windows and the
+  Snap Store on Linux instead of a list of zips, the Linux tab gives
+  `sudo snap install newera`, and the Snap Store badge sits beside Microsoft's.
+
+- The README opens on what a person gets: a banner, the Microsoft Store and Snap Store
+  badges, a short example of asking the AI, the showcase and the features in plain words,
+  with a section on the ways to help, code or not. The technical reference (MCP tools,
+  command line, project layout, privacy and telemetry) is folded below, unchanged. The
+  Portuguese README follows the same layout.
+
 ## [3.10.0] - 2026-12-07
 
 ### Changed
@@ -2068,7 +2102,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.0...HEAD
+[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.1...HEAD
+[3.10.1]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.1...v3.8.0
