@@ -485,6 +485,7 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Andar" => "Geschoss",
         "Aproximar (Ctrl +)" => "Vergrößern (Strg +)",
         "Apoiar o projeto" => "Projekt unterstützen",
+        "Relatar um problema" => "Problem melden",
         "Apoiar no Buy Me a Coffee" => "Auf Buy Me a Coffee unterstützen",
         "Abrir o GitHub" => "GitHub öffnen",
         "Agora não" => "Nicht jetzt",

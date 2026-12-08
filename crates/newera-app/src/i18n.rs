@@ -2078,6 +2078,12 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
                 "3D New Era AI безкоштовний і відкритий. Асистент на кредитах оплачує розробку: кожен запит допомагає проєкту рухатися далі.",
             ]
         }
+        "Relatar um problema" => [
+            "Report a problem",
+            "Informar un problema",
+            "Signaler un problème",
+            "Повідомити про проблему",
+        ],
         "Apoiar no Buy Me a Coffee" => [
             "Support on Buy Me a Coffee",
             "Apoyar en Buy Me a Coffee",

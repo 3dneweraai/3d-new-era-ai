@@ -163,6 +163,7 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Andar" => "Этаж",
         "Aproximar (Ctrl +)" => "Приблизить (Ctrl +)",
         "Apoiar o projeto" => "Поддержать проект",
+        "Relatar um problema" => "Сообщить о проблеме",
         "Apoiar no Buy Me a Coffee" => "Поддержать на Buy Me a Coffee",
         "Abrir o GitHub" => "Открыть GitHub",
         "Agora não" => "Не сейчас",

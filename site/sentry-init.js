@@ -153,6 +153,11 @@
         privateText
           ? [
               window.Sentry.feedbackIntegration({
+                // In the editor the floating button sat over the assistant's
+                // chat, where people type: there the form opens from
+                // Help → Report a problem (neweraReportProblem, below). The
+                // viewer has no menu and no chat, so it keeps the button.
+                autoInject: surface !== 'editor',
                 colorScheme: 'system',
                 showBranding: false,
                 showName: false,
@@ -191,6 +196,15 @@
       initialScope: { tags: { surface: surface } },
     });
     if (canvasIntegration) copyFrames(canvasIntegration);
+    // The editor's Help menu calls this to open the feedback form.
+    window.neweraReportProblem = function () {
+      var feedback = window.Sentry.getFeedback && window.Sentry.getFeedback();
+      if (!feedback) return;
+      feedback.createForm().then(function (form) {
+        form.appendToDom();
+        form.open();
+      });
+    };
     // Feedback is sent without passing through beforeSend: cut its URLs here.
     var client = window.Sentry.getClient && window.Sentry.getClient();
     if (client && client.on) {
