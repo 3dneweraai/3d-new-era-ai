@@ -90,6 +90,27 @@ impl FurnitureLook {
 const SETTINGS_KEY: &str = "newera-settings";
 /// Where the support button goes: a donation, which buys nothing.
 const SUPPORT_URL: &str = "https://buymeacoffee.com/leandrodaf";
+/// Where the desktop sends a problem: the browser editor opens its own form.
+#[cfg(not(target_arch = "wasm32"))]
+const REPORT_URL: &str = "https://github.com/3dneweraai/3d-new-era-ai/issues/new/choose";
+
+/// Opens the way to report a problem. In the browser it is the page's own
+/// form (`neweraReportProblem`, in site/sentry-init.js), opened from here
+/// rather than from a button floating over the window, where it covered the
+/// assistant's chat; on the desktop, the repository's issues.
+fn report_problem(ctx: &egui::Context) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        use wasm_bindgen::JsCast;
+        let _ = ctx;
+        let open = js_sys::Reflect::get(&js_sys::global(), &"neweraReportProblem".into()).ok();
+        if let Some(open) = open.as_ref().and_then(|f| f.dyn_ref::<js_sys::Function>()) {
+            let _ = open.call0(&wasm_bindgen::JsValue::NULL);
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    ctx.open_url(egui::OpenUrl::new_tab(REPORT_URL));
+}
 /// Where a newer release is downloaded from.
 const RELEASES_URL: &str = "https://github.com/3dneweraai/3d-new-era-ai/releases/latest";
 
@@ -2201,6 +2222,17 @@ impl NewEraApp {
                     count_support("coffee");
                     ui.close();
                 }
+                if ui
+                    .button(format!(
+                        "{} {}",
+                        icon::BUG,
+                        crate::i18n::tr("Relatar um problema")
+                    ))
+                    .clicked()
+                {
+                    report_problem(ui.ctx());
+                    ui.close();
+                }
                 let title = format!("{} {}", icon::TRANSLATE, crate::i18n::language_menu_label());
                 ui.menu_button(title, |ui| {
                     let current = crate::i18n::lang();
@@ -3534,6 +3566,18 @@ mod tests {
         toggle(&mut h);
         assert!(newera_telemetry::enabled(), "and back on");
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// A problem is reported from Help, not from a button floating over the
+    /// window: in the browser that button sat on the assistant's chat, where
+    /// people type.
+    #[test]
+    fn a_problem_is_reported_from_the_help_menu() {
+        let mut h = app_with_wall();
+        h.get_by_label("Ajuda").click();
+        h.run_steps(3);
+        h.get_by_label_contains("Relatar um problema").click();
+        h.run_steps(3);
     }
 
     /// Whoever opens this window has to be able to see that their agent is
