@@ -6,6 +6,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The skills reach everyone who adds 3D New Era AI as a connector, with no plugin: "Design a
+  home", "Trace a floor plan" and "Kitchens and joinery" are MCP prompts of the hosted
+  server and of `newera mcp`. Claude on the web and on the phone lists them in the
+  connector's menu; picked, the skill goes into the conversation with the person's request
+  after it. A test keeps them equal to the plugin's `SKILL.md` files.
+- The connector shows the 3D New Era AI icon: `mcp.3dneweraai.com/favicon.ico` answered 404
+  and the site's `/favicon.ico` an HTML page, so chat apps and browsers showed a blank globe.
+  Both now serve the icon, and the service's own pages name it.
+
 ### Fixed
 
 - "Open editor" under a plan in Claude, ChatGPT and other chats opens that project again in
@@ -14,6 +25,8 @@ All notable changes to this project are documented here. The format follows
   download to its sign-in page, the browser refused the redirect across origins, and the
   editor opened an empty home without a word. It now sends the person to sign in and back
   to the same link, and opens the project.
+
+||||||| parent of 01e09b0 (feat(mcp): the skills as prompts for connector users, and the connector's icon)
 
 ## [3.11.0] - 2026-12-08
 

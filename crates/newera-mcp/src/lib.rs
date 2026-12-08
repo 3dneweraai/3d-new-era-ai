@@ -15,6 +15,7 @@ mod compact;
 mod edit;
 mod hints;
 pub mod output;
+pub mod prompts;
 mod schema;
 #[cfg(not(target_arch = "wasm32"))]
 mod sessions;
