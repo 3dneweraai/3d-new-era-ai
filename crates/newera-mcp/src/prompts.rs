@@ -35,19 +35,21 @@ const SKILLS: [(&str, &str, &str); 3] = [
 const REQUEST: &str = "request";
 
 /// A `SKILL.md` split into the `description` of its front matter and the
-/// text after it.
-fn parts(skill: &str) -> (&str, &str) {
-    let Some(rest) = skill.strip_prefix("---\n") else {
-        return ("", skill);
-    };
-    let Some((front, body)) = rest.split_once("\n---\n") else {
-        return ("", skill);
+/// text after it. A Windows checkout ends its lines with `\r\n`: the text
+/// comes out with `\n` either way.
+fn parts(skill: &str) -> (String, String) {
+    let skill = skill.replace("\r\n", "\n");
+    let Some((front, body)) = skill
+        .strip_prefix("---\n")
+        .and_then(|rest| rest.split_once("\n---\n"))
+    else {
+        return (String::new(), skill.trim().to_owned());
     };
     let description = front
         .lines()
         .find_map(|line| line.strip_prefix("description:"))
         .map_or("", str::trim);
-    (description, body.trim())
+    (description.to_owned(), body.trim().to_owned())
 }
 
 /// What `prompts/list` answers.
@@ -82,7 +84,7 @@ pub fn get(name: &str, arguments: Option<&serde_json::Map<String, Value>>) -> Op
         .filter(|r| !r.is_empty());
     let text = match request {
         Some(request) => format!("{body}\n\n---\n\nMy request: {request}"),
-        None => body.to_owned(),
+        None => body,
     };
     Some(json!({
         "description": format!("{title}: {description}"),
@@ -168,6 +170,16 @@ mod tests {
             .expect("text");
         assert!(!text.contains("My request"));
         assert_eq!(text, parts(SKILLS[0].2).1);
+    }
+
+    /// A Windows checkout gives the files `\r\n` line ends.
+    #[test]
+    fn windows_line_ends_read_the_same() {
+        let crlf =
+            "---\r\nname: x\r\ndescription: Does a thing.\r\n---\r\n\r\n# X\r\n\r\nBody.\r\n";
+        let (description, body) = parts(crlf);
+        assert_eq!(description, "Does a thing.");
+        assert_eq!(body, "# X\n\nBody.");
     }
 
     #[test]

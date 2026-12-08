@@ -268,7 +268,7 @@ async fn answer(
             &id,
             json!({ "tools": hosted_tools(app.engine.remote_tools()) }),
         )),
-        "prompts/list" | "prompts/get" => prompt_answer(&id, method, &params),
+        "prompts/list" | "prompts/get" => Some(prompt_answer(&id, method, &params)),
         "resources/list" => Some(result(&id, newera_mcp::app::resource_list())),
         "resources/read" => {
             let uri = params
@@ -352,24 +352,22 @@ async fn answer(
 }
 
 /// The plugin's skills, as prompts: the same for every account.
-fn prompt_answer(id: &Value, method: &str, params: &Value) -> Option<Value> {
+fn prompt_answer(id: &Value, method: &str, params: &Value) -> Value {
     if method == "prompts/list" {
-        return Some(result(id, newera_mcp::prompts::list()));
+        return result(id, newera_mcp::prompts::list());
     }
     let name = params
         .get("name")
         .and_then(Value::as_str)
         .unwrap_or_default();
-    Some(
-        match newera_mcp::prompts::get(name, params.get("arguments").and_then(Value::as_object)) {
-            Some(found) => result(id, found),
-            None => failure(
-                id,
-                -32602,
-                &format!("no prompt {name}; prompts/list names the ones there are"),
-            ),
-        },
-    )
+    match newera_mcp::prompts::get(name, params.get("arguments").and_then(Value::as_object)) {
+        Some(found) => result(id, found),
+        None => failure(
+            id,
+            -32602,
+            &format!("no prompt {name}; prompts/list names the ones there are"),
+        ),
+    }
 }
 
 #[cfg(test)]
@@ -379,7 +377,7 @@ mod tests {
     #[test]
     fn the_skills_are_prompts() {
         let id = json!(7);
-        let listed = prompt_answer(&id, "prompts/list", &Value::Null).expect("an answer");
+        let listed = prompt_answer(&id, "prompts/list", &Value::Null);
         let names: Vec<&str> = listed["result"]["prompts"]
             .as_array()
             .expect("prompts")
@@ -391,14 +389,12 @@ mod tests {
             &id,
             "prompts/get",
             &json!({"name": "trace-a-floor-plan", "arguments": {"request": "planta.pdf"}}),
-        )
-        .expect("an answer");
+        );
         let text = got["result"]["messages"][0]["content"]["text"]
             .as_str()
             .expect("text");
         assert!(text.contains("edit_background") && text.ends_with("planta.pdf"));
-        let missing =
-            prompt_answer(&id, "prompts/get", &json!({"name": "nothing"})).expect("an answer");
+        let missing = prompt_answer(&id, "prompts/get", &json!({"name": "nothing"}));
         assert_eq!(missing["error"]["code"], -32602);
     }
 
