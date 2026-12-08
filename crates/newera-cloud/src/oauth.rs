@@ -929,14 +929,22 @@ pub async fn revoke(State(app): State<AppState>, Form(r): Form<Revocation>) -> S
 
 /// The account an access token acts for, if it is good.
 pub async fn bearer(app: &AppState, headers: &HeaderMap) -> Option<accounts::Account> {
+    caller(app, headers).await.map(|(account, _)| account)
+}
+
+/// [`bearer`], and the AI client the token was given to: the name it
+/// registered with, or its client id when it gave none.
+pub async fn caller(app: &AppState, headers: &HeaderMap) -> Option<(accounts::Account, String)> {
     let token = headers
         .get(header::AUTHORIZATION)?
         .to_str()
         .ok()?
         .strip_prefix("Bearer ")?
         .trim();
-    sqlx::query_as::<_, accounts::Account>(
-        "select a.id, a.email from oauth_tokens t join accounts a on a.id = t.account_id
+    let (id, email, client) = sqlx::query_as::<_, (String, String, String)>(
+        "select a.id, a.email, coalesce(nullif(c.name, ''), t.client_id)
+         from oauth_tokens t join accounts a on a.id = t.account_id
+         left join oauth_clients c on c.client_id = t.client_id
          where t.token_hash = $1 and t.kind = 'access' and t.revoked_at is null
            and t.expires_at > now() and a.deleted_at is null",
     )
@@ -944,7 +952,8 @@ pub async fn bearer(app: &AppState, headers: &HeaderMap) -> Option<accounts::Acc
     .fetch_optional(&app.db)
     .await
     .ok()
-    .flatten()
+    .flatten()?;
+    Some((accounts::Account { id, email }, client))
 }
 
 #[cfg(test)]
