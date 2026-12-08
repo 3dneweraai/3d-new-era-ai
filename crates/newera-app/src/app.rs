@@ -3580,6 +3580,23 @@ mod tests {
         h.run_steps(3);
     }
 
+    /// The assistant's first screen says the AI people already have can draw
+    /// here too, and one click opens the panel that connects it, with the
+    /// one-click card on top.
+    #[test]
+    fn the_assistant_offers_the_ai_people_already_have() {
+        let mut h = app_with_wall();
+        h.state_mut().assistant.open = true;
+        h.run_steps(3);
+        h.get_by_label_contains("Usar a IA que você já tem").click();
+        h.run_steps(3);
+        assert!(
+            matches!(h.state().dialog, Some(Dialog::ConnectAi { .. })),
+            "the button opens the panel that connects an AI"
+        );
+        h.get_by_label("Conectar com um clique");
+    }
+
     /// Whoever opens this window has to be able to see that their agent is
     /// really talking to it — and find out how, when it is not.
     #[test]
