@@ -77,7 +77,7 @@ fn language(app: &mut NewEraApp, ui: &mut egui::Ui) {
         crate::i18n::language_menu_label()
     ));
     let current = crate::i18n::lang();
-    // Two rows of three: six names one under another made the window tall.
+    // Rows of three: the names one under another made the window tall.
     egui::Grid::new("preferences-langs")
         .num_columns(3)
         .show(ui, |ui| {
