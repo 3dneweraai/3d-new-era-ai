@@ -14,8 +14,25 @@ All notable changes to this project are documented here. The format follows
   NVIDIA driver, with its Vulkan driver file in a folder the Vulkan loader was not told to
   look in, so the editor found no graphics adapter, every fallback failed the same way and
   the window closed before drawing. The snap now adds that folder, and its CI checks it.
+- When the GPU runs out of memory, the objects it could not make are no longer reported as
+  faults of their own. Each later use of one was a validation error ("Texture with
+  'egui_texid_Managed(0)' label is invalid") sent as a new crash report, when it was the
+  shortage the window already warns about. Any other validation error is still reported.
+- In the browser editor, the "Report a problem" button no longer floats over the
+  assistant's chat, where people type: the form opens from Help → Report a problem. On the
+  desktop the same item opens the repository's issues. The viewer keeps its button.
+
+### Added
+
+- The hosted service counts, by day, which AI clients reach `/mcp` (their own name and
+  version), how many list the tools and which tools they call, with no account and no
+  arguments, to tell how many load every tool definition.
 
 ### Changed
+
+- On the website, the main download button opens the Microsoft Store on Windows and the
+  Snap Store on Linux instead of a list of zips, the Linux tab gives
+  `sudo snap install newera`, and the Snap Store badge sits beside Microsoft's.
 
 - The README opens on what a person gets: a banner, the Microsoft Store and Snap Store
   badges, a short example of asking the AI, the showcase and the features in plain words,
