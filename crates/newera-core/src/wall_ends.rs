@@ -51,9 +51,10 @@ pub fn is_free(walls: &[Wall], wall: &Wall, at: Point2) -> bool {
     })
 }
 
-/// Every edge of the drawing that runs square to the straight wall from
-/// `anchor` to `end`, as the line its end would stop on: the faces and the
-/// outline ends of `walls` (one storey's), `skip` left out.
+/// Every line of the drawing square to the straight wall from `anchor` to
+/// `end` that its end could stop on: the faces and outline ends of `walls`
+/// (one storey's) that run square to it, and the corners of each outline
+/// furthest each way along it; `skip` left out.
 pub fn lines(walls: &[Wall], skip: Option<WallId>, anchor: Point2, end: Point2) -> Vec<EndLine> {
     let len = anchor.distance(end);
     if len < 1e-6 {
@@ -104,6 +105,27 @@ pub fn lines(walls: &[Wall], skip: Option<WallId>, anchor: Point2, end: Point2) 
                 guide: (at(t, 0.0), at(t, near)),
             });
         }
+        // Its corners furthest each way along the wall: where a mitred
+        // corner ends the drawing in a point, not an edge.
+        let corner = |p: Point2| {
+            let (t, s) = (along(p), aside(p));
+            EndLine {
+                wall: wall.id,
+                end: at(t, 0.0),
+                off: t - len,
+                side: s.abs(),
+                guide: (at(t, 0.0), p),
+            }
+        };
+        let first = outline
+            .iter()
+            .copied()
+            .min_by(|a, b| along(*a).total_cmp(&along(*b)));
+        let last = outline
+            .iter()
+            .copied()
+            .max_by(|a, b| along(*a).total_cmp(&along(*b)));
+        out.extend(first.into_iter().chain(last).map(corner));
     }
     out
 }

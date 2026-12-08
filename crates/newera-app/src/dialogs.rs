@@ -22,9 +22,11 @@ pub(crate) enum Dialog {
     },
     ModifyRoom {
         room: Room,
-        /// The finish of the wall sides facing the room: read from them
-        /// when the dialog first draws, given to all of them when changed.
-        walls: Option<Option<Material>>,
+        /// The finish of the wall sides facing the room, given to all of
+        /// them when changed.
+        walls: Option<Material>,
+        /// Whether `walls` was read from them yet: on the first frame.
+        walls_read: bool,
         walls_changed: bool,
     },
     ModifyDimension(Dimension),
@@ -350,6 +352,7 @@ impl Dialog {
             [Element::Room(r)] => Some(Self::ModifyRoom {
                 room: r.clone(),
                 walls: None,
+                walls_read: false,
                 walls_changed: false,
             }),
             [Element::Dimension(d)] => Some(Self::ModifyDimension(d.clone())),
@@ -845,7 +848,8 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context, dialog: Dialog) -> 
         }
         Dialog::ModifyRoom {
             mut room,
-            walls,
+            mut walls,
+            walls_read,
             mut walls_changed,
         } => {
             let facing = {
@@ -856,15 +860,15 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context, dialog: Dialog) -> 
                     .filter_map(|(id, left)| view.wall(id).map(|w| (w.clone(), left)))
                     .collect::<Vec<_>>()
             };
-            let mut walls = walls.unwrap_or_else(|| {
-                facing.first().and_then(|(w, left)| {
+            if !walls_read {
+                walls = facing.first().and_then(|(w, left)| {
                     if *left {
                         w.left_side.clone()
                     } else {
                         w.right_side.clone()
                     }
-                })
-            });
+                });
+            }
             let answer = modal(ctx, crate::i18n::tr("Modificar cômodo"), |ui| {
                 grid(ui, "room", |ui| {
                     ui.label(crate::i18n::tr("Nome"));
@@ -923,7 +927,8 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context, dialog: Dialog) -> 
             }
             let keep = Dialog::ModifyRoom {
                 room: room.clone(),
-                walls: Some(walls.clone()),
+                walls: walls.clone(),
+                walls_read: true,
                 walls_changed,
             };
             finish(app, answer, keep, || {
@@ -2204,7 +2209,7 @@ mod tests {
             ..
         }) = &mut h.state_mut().dialog
         {
-            *walls = Some(Some(green.clone()));
+            *walls = Some(green.clone());
             *walls_changed = true;
         } else {
             panic!("the room dialog is open");
