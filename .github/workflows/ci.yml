@@ -201,6 +201,8 @@ jobs:
       - run: node --test scripts/ping.test.mjs
       # Every public page shows a card when its link is shared.
       - run: node --test scripts/share-preview.test.mjs
+      # A project link from a chat opens the project, signing in first if needed.
+      - run: node --test scripts/editor-open-project.test.mjs
       # The pages written in two languages open in the visitor's.
       - run: node --test scripts/bilingual-pages.test.mjs
       # The demo video on the landing page, and its words in every language.

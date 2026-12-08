@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- "Open editor" under a plan in Claude, ChatGPT and other chats opens that project again in
+  a browser that was not signed in to the account. The desktop chat apps sign in in their
+  own window and open links in the system browser; there the service sent the project's
+  download to its sign-in page, the browser refused the redirect across origins, and the
+  editor opened an empty home without a word. It now sends the person to sign in and back
+  to the same link, and opens the project.
+
 ## [3.11.0] - 2026-12-08
 
 ### Added
