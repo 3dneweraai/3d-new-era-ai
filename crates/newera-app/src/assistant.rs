@@ -1991,7 +1991,7 @@ mod snapshots {
             .with_context_setup(|ctx| {
                 let mut fonts = egui::FontDefinitions::default();
                 crate::icon::add_to_fonts(&mut fonts);
-                crate::i18n::add_fonts(&mut fonts);
+                crate::i18n::add_fonts(&mut fonts, crate::i18n::Lang::Pt);
                 ctx.set_fonts(fonts);
                 crate::theme::apply(ctx);
             })

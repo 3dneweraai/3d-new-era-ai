@@ -288,7 +288,7 @@ impl NewEraApp {
     ) -> Self {
         let mut fonts = egui::FontDefinitions::default();
         crate::icon::add_to_fonts(&mut fonts);
-        crate::i18n::add_fonts(&mut fonts);
+        crate::i18n::add_fonts(&mut fonts, crate::i18n::lang());
         cc.egui_ctx.set_fonts(fonts);
         crate::theme::apply(&cc.egui_ctx);
 
@@ -3028,6 +3028,8 @@ impl eframe::App for NewEraApp {
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         let _secrets = crate::ai::FrameSecrets;
         let ctx = ui.ctx().clone();
+        // Arabic puts its font first; any other language keeps it as a fallback.
+        crate::i18n::sync_fonts(&ctx);
         // A lost GPU draws nothing more: `output_hook` closes the window.
         #[cfg(not(target_arch = "wasm32"))]
         if crate::gpu::device_lost() {

@@ -2,6 +2,7 @@
 //! looked up here when another language is chosen; unknown texts stay as
 //! written.
 
+mod ar;
 mod de;
 mod ru;
 mod zh;
@@ -23,11 +24,13 @@ pub(crate) enum Lang {
     Ru,
     /// Simplified Chinese, as mainland China writes it.
     Zh,
+    /// Arabic, written right to left: see [`ar`] for how egui is fed it.
+    Ar,
 }
 
 impl Lang {
     /// Every language, in the order the menu lists them.
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Pt,
         Self::En,
         Self::Es,
@@ -36,6 +39,7 @@ impl Lang {
         Self::Uk,
         Self::Ru,
         Self::Zh,
+        Self::Ar,
     ];
 
     /// How the language names itself — the one name whoever looks for it
@@ -50,6 +54,7 @@ impl Lang {
             Self::Uk => "Українська",
             Self::Ru => "Русский",
             Self::Zh => "简体中文",
+            Self::Ar => "العربية",
         }
     }
 
@@ -64,20 +69,22 @@ impl Lang {
             Self::Uk => "uk",
             Self::Ru => "ru",
             Self::Zh => "zh",
+            Self::Ar => "ar",
         }
     }
 
     /// Whether numbers are written with a comma for the decimals: everyone
-    /// here but English and Chinese.
+    /// here but English, Chinese and Arabic (as Saudi Arabia and the Gulf
+    /// write it, with Western digits).
     pub(crate) const fn decimal_comma(self) -> bool {
-        !matches!(self, Self::En | Self::Zh)
+        !matches!(self, Self::En | Self::Zh | Self::Ar)
     }
 
     /// Which side of a table row the language is on; Portuguese is the key
     /// of the row, not a side of it.
     const fn column(self) -> Option<usize> {
         match self {
-            Self::Pt | Self::De | Self::Ru | Self::Zh => None,
+            Self::Pt | Self::De | Self::Ru | Self::Zh | Self::Ar => None,
             Self::En => Some(0),
             Self::Es => Some(1),
             Self::Fr => Some(2),
@@ -95,6 +102,7 @@ impl Lang {
             Self::Uk => 5,
             Self::Ru => 6,
             Self::Zh => 7,
+            Self::Ar => 8,
         }
     }
 
@@ -107,6 +115,7 @@ impl Lang {
             5 => Self::Uk,
             6 => Self::Ru,
             7 => Self::Zh,
+            8 => Self::Ar,
             _ => Self::Pt,
         }
     }
@@ -141,18 +150,52 @@ impl Lang {
 /// `scripts/cjk-font-subset.sh`): the fonts egui ships draw no Chinese.
 const CHINESE_FONT: &[u8] = include_bytes!("../assets/NotoSansSC-Regular-subset.otf");
 
-/// Adds the Chinese font to `fonts`, last in the text families: a fallback
-/// for the characters the other fonts lack, so Latin and Cyrillic text keeps
-/// the font it has. Loaded whatever the language, since the language menu
-/// names Chinese in Chinese.
-pub(crate) fn add_fonts(fonts: &mut eframe::egui::FontDefinitions) {
+/// Vazirmatn UI (`assets/Vazirmatn-OFL.txt`): the fonts egui ships draw no
+/// Arabic.
+const ARABIC_FONT: &[u8] = include_bytes!("../assets/Vazirmatn-UI-Regular.ttf");
+const ARABIC_FONT_NAME: &str = "vazirmatn";
+
+/// Adds the Chinese and Arabic fonts to `fonts` for the window speaking
+/// `lang`. Chinese goes last in the text families: a fallback for the
+/// characters the other fonts lack, so Latin and Cyrillic text keeps the font
+/// it has. Arabic is a fallback too, before Chinese, except in Arabic, where
+/// it goes first: egui's shaper splits runs by font, and with the Latin font
+/// first every space would come from it, making each Arabic word a run of its
+/// own and the words read left to right. Both are loaded whatever the
+/// language, since the language menu names each language in itself.
+pub(crate) fn add_fonts(fonts: &mut eframe::egui::FontDefinitions, lang: Lang) {
     use eframe::egui::{FontData, FontFamily};
     const NAME: &str = "noto-sans-sc";
     fonts
         .font_data
         .insert(NAME.into(), FontData::from_static(CHINESE_FONT).into());
+    fonts.font_data.insert(
+        ARABIC_FONT_NAME.into(),
+        FontData::from_static(ARABIC_FONT).into(),
+    );
     for family in [FontFamily::Proportional, FontFamily::Monospace] {
-        fonts.families.entry(family).or_default().push(NAME.into());
+        let names = fonts.families.entry(family.clone()).or_default();
+        if lang == Lang::Ar && family == FontFamily::Proportional {
+            names.insert(0, ARABIC_FONT_NAME.into());
+        } else {
+            names.push(ARABIC_FONT_NAME.into());
+        }
+        names.push(NAME.into());
+    }
+}
+
+/// Sets the window's fonts again when the language changed since they were
+/// set: Arabic puts its font first, any other language keeps it as a
+/// fallback. Cheap when nothing changed, so it runs every frame.
+pub(crate) fn sync_fonts(ctx: &eframe::egui::Context) {
+    let lang = lang();
+    let id = eframe::egui::Id::unique("newera-fonts-lang");
+    if ctx.data(|d| d.get_temp::<Lang>(id)) != Some(lang) {
+        ctx.data_mut(|d| d.insert_temp(id, lang));
+        let mut fonts = eframe::egui::FontDefinitions::default();
+        crate::icon::add_to_fonts(&mut fonts);
+        add_fonts(&mut fonts, lang);
+        ctx.set_fonts(fonts);
     }
 }
 
@@ -172,6 +215,7 @@ pub(crate) fn language_menu_label() -> &'static str {
         Lang::De => "Sprache",
         Lang::Ru => "Язык / Language",
         Lang::Zh => "语言 / Language",
+        Lang::Ar => "اللغة / Language",
         _ => "Idioma / Language",
     }
 }
@@ -181,7 +225,7 @@ pub(crate) fn language_menu_label() -> &'static str {
 pub(crate) fn findings_language() -> newera_core::vocabulary::Language {
     match lang() {
         Lang::Pt => newera_core::vocabulary::Language::Portuguese,
-        Lang::En | Lang::Es | Lang::Fr | Lang::De | Lang::Uk | Lang::Ru | Lang::Zh => {
+        Lang::En | Lang::Es | Lang::Fr | Lang::De | Lang::Uk | Lang::Ru | Lang::Zh | Lang::Ar => {
             newera_core::vocabulary::Language::English
         }
     }
@@ -196,19 +240,32 @@ pub(crate) fn decimal_comma() -> bool {
 /// Translates a line that only exists at run time: what a background job says
 /// it is doing comes from the work itself, not from a literal in this crate.
 pub(crate) fn dynamic(pt: &str) -> String {
-    translated(pt, lang()).unwrap_or(pt).to_owned()
+    let lang = lang();
+    displayed(translated(pt, lang).unwrap_or(pt).to_owned(), lang)
+}
+
+/// `text` as the window draws it in `lang`: Arabic is prepared for egui's
+/// shaper (see [`ar::visual`]); every other language is drawn as it is.
+fn displayed(text: String, lang: Lang) -> String {
+    if lang == Lang::Ar {
+        ar::visual(&text)
+    } else {
+        text
+    }
 }
 
 const COPY_SUFFIX: &str = " (cópia)";
 
 /// Display a saved name that can be a catalog label or a generated default.
 pub(crate) fn shown(name: &str) -> String {
-    shown_in(name, lang())
+    let lang = lang();
+    displayed(shown_in(name, lang), lang)
 }
 
 /// Only generated default patterns are localized for project titles.
 pub(crate) fn shown_home(name: &str) -> String {
-    shown_home_in(name, lang())
+    let lang = lang();
+    displayed(shown_home_in(name, lang), lang)
 }
 
 fn shown_home_in(name: &str, lang: Lang) -> String {
@@ -252,7 +309,23 @@ fn shown_in(name: &str, lang: Lang) -> String {
 /// the code is written in, and comes back as it is when there is no
 /// translation for it.
 pub(crate) fn tr(pt: &'static str) -> &'static str {
-    say(pt, lang())
+    // Prepared once per text and kept: the window asks for the same few
+    // hundred labels every frame.
+    static SHOWN: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<&'static str, &'static str>>,
+    > = std::sync::OnceLock::new();
+    let lang = lang();
+    let text = say(pt, lang);
+    if lang != Lang::Ar {
+        return text;
+    }
+    let mut shown = SHOWN
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    shown
+        .entry(text)
+        .or_insert_with(|| Box::leak(ar::visual(text).into_boxed_str()))
 }
 
 /// The text in every language the window speaks, Portuguese first: what a
@@ -274,6 +347,7 @@ fn translated(pt: &str, lang: Lang) -> Option<&'static str> {
         Lang::De => return de::translation(pt),
         Lang::Ru => return ru::translation(pt),
         Lang::Zh => return zh::translation(pt),
+        Lang::Ar => return ar::translation(pt),
         _ => {}
     }
     let column = lang.column()?;
@@ -283,20 +357,23 @@ fn translated(pt: &str, lang: Lang) -> Option<&'static str> {
 /// A sentence with things in it: `{}` in the text marks where each one goes,
 /// in every language, so a translation is free to put them elsewhere.
 pub(crate) fn fill(pt: &'static str, parts: &[&dyn std::fmt::Display]) -> String {
-    fill_in(pt, lang(), parts)
+    let lang = lang();
+    displayed(fill_in(pt, lang, parts), lang)
 }
 
 /// A count with its noun, `one|many` in the key: `count_of("{} peça|{} peças", 1)`
 /// says "1 peça". French counts 0 and 1 as one, the others 1 alone; a
 /// Ukrainian translation gives three forms, `one|few|many`, as [`count`] does.
 pub(crate) fn count_of(pt: &'static str, n: u64) -> String {
-    count_of_in(pt, lang(), n)
+    let lang = lang();
+    displayed(count_of_in(pt, lang, n), lang)
 }
 
 /// [`count_of`] in one named language. See [`say`].
 fn count_of_in(pt: &'static str, lang: Lang, n: u64) -> String {
     let forms: Vec<&str> = say(pt, lang).split('|').collect();
     let form = match forms.as_slice() {
+        [one, few, many] if lang == Lang::Ar => [one, few, many][ar::plural(n)],
         [one, few, many] if matches!(lang, Lang::Uk | Lang::Ru) => match (n % 10, n % 100) {
             (1, tens) if tens != 11 => one,
             (2..=4, tens) if !(12..=14).contains(&tens) => few,
@@ -332,7 +409,8 @@ fn fill_in(pt: &'static str, lang: Lang, parts: &[&dyn std::fmt::Display]) -> St
 /// "12 paredes", "12 walls". `pt` is the word in the plural, as `tr` takes
 /// it.
 pub(crate) fn count(n: u64, pt: &'static str) -> String {
-    count_in(n, pt, lang())
+    let lang = lang();
+    displayed(count_in(n, pt, lang), lang)
 }
 
 /// [`count`] in one named language. See [`say`]. Ukrainian changes the word
@@ -342,6 +420,12 @@ fn count_in(n: u64, pt: &'static str, lang: Lang) -> String {
     let forms = match lang {
         Lang::Uk => ukrainian_forms(pt),
         Lang::Ru => russian_forms(pt),
+        Lang::Ar => {
+            if let Some(forms) = ar::forms(pt) {
+                return format!("{n} {}", forms[ar::plural(n)]);
+            }
+            None
+        }
         _ => None,
     };
     if let Some([one, few, many]) = forms {
@@ -6169,6 +6253,7 @@ mod tests {
             (Lang::Uk, "Зберегти"),
             (Lang::Ru, "Сохранить"),
             (Lang::Zh, "保存"),
+            (Lang::Ar, "حفظ"),
         ] {
             assert_eq!(say("Salvar", lang), saved);
             // A text nobody translated stays as written, in any language.
@@ -6209,6 +6294,18 @@ mod tests {
         }
         assert_eq!(count_in(1, "paredes", Lang::En), "1 walls");
         assert_eq!(count_in(3, "paredes", Lang::Zh), "3 面墙");
+        // Arabic: one, two to ten (and none) in the plural, eleven and up.
+        for (n, said) in [
+            (0, "0 جدران"),
+            (1, "1 جدار"),
+            (2, "2 جدران"),
+            (7, "7 جدران"),
+            (11, "11 جدار"),
+            (100, "100 جدار"),
+            (105, "105 جدران"),
+        ] {
+            assert_eq!(count_in(n, "paredes", Lang::Ar), said);
+        }
         assert_eq!(count_in(3, "paredes", Lang::Pt), "3 paredes");
     }
 
@@ -6227,6 +6324,7 @@ mod tests {
         ] {
             assert!(ukrainian_forms(pt).is_some(), "{pt}");
             assert!(russian_forms(pt).is_some(), "{pt}");
+            assert!(ar::forms(pt).is_some(), "{pt}");
             assert!(translations(pt).is_some(), "{pt}");
         }
     }
@@ -6294,6 +6392,7 @@ mod tests {
         assert_eq!(Lang::from_locale("ru_RU.UTF-8"), Some(Lang::Ru));
         assert_eq!(Lang::from_locale("zh_CN.UTF-8"), Some(Lang::Zh));
         assert_eq!(Lang::from_locale("zh-Hans-CN"), Some(Lang::Zh));
+        assert_eq!(Lang::from_locale("ar_SA.UTF-8"), Some(Lang::Ar));
         assert_eq!(Lang::from_locale("C"), None);
         assert_eq!(Lang::from_locale(""), None);
     }
@@ -6319,6 +6418,9 @@ mod tests {
         // Chinese has no plural: one form, whatever the number.
         assert_eq!(count_of_in(key, Lang::Zh, 1), "1 件");
         assert_eq!(count_of_in(key, Lang::Zh, 12), "12 件");
+        assert_eq!(count_of_in(key, Lang::Ar, 1), "1 قطعة");
+        assert_eq!(count_of_in(key, Lang::Ar, 3), "3 قطع");
+        assert_eq!(count_of_in(key, Lang::Ar, 12), "12 قطعة");
     }
 
     /// Every Chinese character the catalog writes is one the Chinese font
@@ -6340,23 +6442,97 @@ mod tests {
     /// of Latin text.
     #[test]
     fn the_chinese_font_is_the_last_resort() {
-        let mut fonts = eframe::egui::FontDefinitions::default();
-        crate::icon::add_to_fonts(&mut fonts);
-        add_fonts(&mut fonts);
-        for family in [
-            eframe::egui::FontFamily::Proportional,
-            eframe::egui::FontFamily::Monospace,
-        ] {
-            let names = &fonts.families[&family];
-            assert_eq!(names.last().map(String::as_str), Some("noto-sans-sc"));
-            assert_ne!(names.first().map(String::as_str), Some("noto-sans-sc"));
+        for lang in Lang::ALL {
+            let mut fonts = eframe::egui::FontDefinitions::default();
+            crate::icon::add_to_fonts(&mut fonts);
+            add_fonts(&mut fonts, lang);
+            for family in [
+                eframe::egui::FontFamily::Proportional,
+                eframe::egui::FontFamily::Monospace,
+            ] {
+                let names = &fonts.families[&family];
+                assert_eq!(names.last().map(String::as_str), Some("noto-sans-sc"));
+                assert_ne!(names.first().map(String::as_str), Some("noto-sans-sc"));
+            }
         }
     }
 
+    /// The Arabic font comes first in Arabic, so a sentence is one run for
+    /// the shaper, and is only a fallback in every other language.
     #[test]
-    fn only_english_writes_decimals_with_a_dot() {
+    fn the_arabic_font_leads_only_in_arabic() {
         for lang in Lang::ALL {
-            assert_eq!(lang.decimal_comma(), !matches!(lang, Lang::En | Lang::Zh));
+            let mut fonts = eframe::egui::FontDefinitions::default();
+            crate::icon::add_to_fonts(&mut fonts);
+            add_fonts(&mut fonts, lang);
+            let names = &fonts.families[&eframe::egui::FontFamily::Proportional];
+            assert_eq!(
+                names.first().map(String::as_str) == Some(ARABIC_FONT_NAME),
+                lang == Lang::Ar,
+                "{lang:?}"
+            );
+            assert!(names.iter().any(|n| n == ARABIC_FONT_NAME));
+        }
+    }
+
+    /// Every Arabic text starts with an Arabic word (or a number, which sets
+    /// no direction): egui's shaper takes a run's direction from its first
+    /// letter, and a Latin one would lay the whole sentence out left to
+    /// right.
+    #[test]
+    fn every_arabic_text_starts_right_to_left() {
+        let mut code = String::new();
+        for entry in std::fs::read_dir("src").expect("src is readable") {
+            let path = entry.expect("entry").path();
+            if path.extension().is_some_and(|e| e == "rs") {
+                code.push_str(&std::fs::read_to_string(&path).expect("source"));
+            }
+        }
+        let wrong: Vec<String> = untranslated_keys(&code)
+            .into_iter()
+            .filter_map(|pt| translated(pt, Lang::Ar))
+            .flat_map(|ar| ar.split('|'))
+            // Text all in Latin (a file type, a product) reads left to right.
+            .filter(|ar| ar.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c)))
+            .filter(|ar| {
+                let head = ar
+                    .trim_start_matches("{} ")
+                    .split("{}")
+                    .next()
+                    .unwrap_or_default();
+                head.chars().any(char::is_alphabetic)
+                    && !head
+                        .chars()
+                        .find(|c| c.is_alphabetic())
+                        .is_some_and(|c| ('\u{0600}'..='\u{06FF}').contains(&c))
+            })
+            .map(str::to_owned)
+            .collect();
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// The literals handed to `tr`, `fill` and `count_of` in `code`.
+    fn untranslated_keys(code: &str) -> Vec<&str> {
+        let mut keys = Vec::new();
+        for call in ["tr(\"", "fill(\"", "count_of(\""] {
+            let mut rest = code;
+            while let Some(at) = rest.find(call) {
+                rest = &rest[at + call.len()..];
+                if let Some(close) = rest.find('"') {
+                    keys.push(&rest[..close]);
+                }
+            }
+        }
+        keys
+    }
+
+    #[test]
+    fn only_english_chinese_and_arabic_write_decimals_with_a_dot() {
+        for lang in Lang::ALL {
+            assert_eq!(
+                lang.decimal_comma(),
+                !matches!(lang, Lang::En | Lang::Zh | Lang::Ar)
+            );
         }
     }
 }
