@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.10.0] - 2026-12-07
+
 ### Changed
 
 - A build a newer release has replaced no longer sends its errors and crashes to the
@@ -2049,7 +2051,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.9.0...HEAD
+[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.0...HEAD
+[3.10.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.1...v3.8.0
 [3.7.1]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.0...v3.7.1
