@@ -43,6 +43,14 @@ jobs:
             | timeout 30 /snap/bin/newera mcp --standalone | head -1)
           echo "$reply"
           echo "$reply" | grep -q '"serverInfo"'
+      - name: The NVIDIA Vulkan driver is in reach
+        run: |
+          # snapd puts the NVIDIA ICD under /var/lib/snapd/lib/vulkan/icd.d;
+          # without that folder on the loader's path the editor finds no GPU
+          # on an NVIDIA card and never opens.
+          dirs=$(snap run --shell newera -c 'echo "$XDG_DATA_DIRS"')
+          echo "$dirs"
+          echo "$dirs" | tr ':' '\n' | grep -qx /var/lib/snapd/lib
       - name: The menu entry
         run: |
           entry=/var/lib/snapd/desktop/applications/newera_newera.desktop
