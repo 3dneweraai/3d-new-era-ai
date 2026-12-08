@@ -101,8 +101,8 @@ const REPORT_URL: &str = "https://github.com/3dneweraai/3d-new-era-ai/issues/new
 fn report_problem(ctx: &egui::Context) {
     #[cfg(target_arch = "wasm32")]
     {
-        let _ = ctx;
         use wasm_bindgen::JsCast;
+        let _ = ctx;
         let open = js_sys::Reflect::get(&js_sys::global(), &"neweraReportProblem".into()).ok();
         if let Some(open) = open.as_ref().and_then(|f| f.dyn_ref::<js_sys::Function>()) {
             let _ = open.call0(&wasm_bindgen::JsValue::NULL);
