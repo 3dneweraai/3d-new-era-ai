@@ -52,10 +52,10 @@ impl Transport {
     fn meaning(self, tool: &str) -> Option<&'static str> {
         match (self, tool) {
             (Self::Browser, "file") => Some(
-                "Start or keep the project in this browser tab. new: an empty project in place of this one. save {path?}: downloads a .newera backup; path supplies a filename only; reports download_started (not disk confirmation) and autosave recovery status, and no server file is written. open reads files on a desktop only.",
+                "Start or keep the project in this browser tab. new: an empty project in place of this one. save {path?}: writes the project to the signed-in account (a tab opened on one of its projects writes that one; otherwise a new project named path or the home's name) and replies state=saved with cloud_revision only once the account confirms; signed out, it replies state=not_saved and only starts a .newera download, which the browser may block silently — not a save. A tab opened on an account project also writes it there after every change: home's cloud field says saved, saving or unsaved. open reads files on a desktop only.",
             ),
             (Self::Cloud, "file") => Some(
-                "Start, open or keep the account's projects. new {name?}: a new, empty project, made the active one. open {path}: one of the account's projects by name (projects lists them), made the active one. save {path?}: keeps the active project now — it is also kept after every change; path renames it. With the editor open and signed in at 3dneweraai.com/app, calls reach that tab instead: save downloads a .newera backup there, and open reads files on a desktop only.",
+                "Start, open or keep the account's projects. new {name?}: a new, empty project, made the active one. open {path}: one of the account's projects by name (projects lists them), made the active one. save {path?}: writes the active project now and replies once it is kept; path renames it. With the editor open and signed in at 3dneweraai.com/app, calls reach that tab instead: save writes the tab's project to the account and replies state=saved with cloud_revision only once the account confirms (state=not_saved means it is not in the account), and open reads files on a desktop only.",
             ),
             (Self::Cloud, "export") => Some(
                 "Export the active project to a file, by the extension of path. what=plan (default): .pdf (A3; scale=50/100 or fit), .svg, .png or .dxf, or the 3D model as .glb or .obj. what=cut_list: the joinery's cut list as .csv, or .dxf/.svg sheets. Reply: a link to the file, good for a day.",
@@ -81,7 +81,7 @@ pub fn tools(transport: Transport) -> Vec<Value> {
                 (Transport::Browser, "home") => {
                     let said = tool["description"].as_str().unwrap_or_default();
                     tool["description"] = json!(format!(
-                        "{said} Browser replies also include recovery state, current_revision, saved_revision or restored_from_revision, timestamp and any storage failure."
+                        "{said} Browser replies also include recovery (the tab's own copy: state, current_revision, saved_revision, restored_from_revision only when that copy was what opened, timestamp and any storage failure) and cloud (state saved, saving, unsaved or not_bound; synced; cloud_revision)."
                     ));
                 }
                 // A project here has a name of its own, given when it starts.
@@ -192,14 +192,17 @@ pub fn instructions(transport: Transport) -> String {
         Transport::Browser => {
             "Home design editor running in someone's browser tab, reached through a relay. \
              Everything you change appears on their screen as you do it and can be undone with \
-             Ctrl+Z. The project lives in that tab: it is not saved anywhere here, and closing \
-             the tab ends the session."
+             Ctrl+Z. The project lives in that tab. It is in the person's account only when file \
+             save replies state=saved (or home's cloud field says saved); a download is not a \
+             save. Closing the tab ends the session."
         }
         Transport::Cloud => {
             "Home design editor (3D New Era AI), acting for the signed-in account. When the \
              person has the editor open at 3dneweraai.com/app and signed in, calls reach it and \
-             every change appears there; otherwise they work on the account's active project in \
-             the cloud, kept after every change (projects lists them)."
+             every change appears there, and the tab writes its project to the account — it is \
+             kept there only once file save replies state=saved with cloud_revision, or home's \
+             cloud field says saved. Otherwise calls work on the account's active project in the \
+             cloud, written after every change (projects lists them)."
         }
     };
     instructions_with(transport, intro)
@@ -343,6 +346,31 @@ mod tests {
                 _ => &["export", "file"],
             };
             assert_eq!(rewritten, expected, "{transport:?}");
+        }
+    }
+
+    /// An agent drove a tab for hours, read "saved" after each download a
+    /// browser blocked, and the account kept a copy hours old. Where a tab
+    /// answers, a save is said to be kept only when the account confirms it,
+    /// and nothing promises the project is kept after every change.
+    #[test]
+    fn a_save_is_said_to_be_kept_only_when_the_account_confirms_it() {
+        for transport in [Transport::Browser, Transport::Cloud] {
+            let file = tools(transport)
+                .into_iter()
+                .find(|t| t["name"] == "file")
+                .unwrap();
+            let said = file["description"].as_str().unwrap();
+            assert!(
+                said.contains("state=saved") && said.contains("cloud_revision"),
+                "{transport:?}: {said}"
+            );
+            assert!(said.contains("state=not_saved"), "{transport:?}: {said}");
+            let intro = instructions(transport);
+            assert!(
+                !intro.contains("kept after every change") && intro.contains("state=saved"),
+                "{transport:?}: {intro}"
+            );
         }
     }
 }

@@ -1,4 +1,13 @@
 //! Confirmed browser snapshots and metadata available even after a WASM trap.
+//!
+//! The snapshot says where its project came from (the `?project=` address
+//! it was opened from, a cloud project or a file) and whether that source
+//! holds exactly this copy. `recovery_rules` reads both when the tab opens,
+//! so an older copy at the address never replaces work kept here; and a
+//! snapshot with work its source has not got is set aside before another
+//! project's takes its place.
+use std::cell::{Cell, RefCell};
+
 use base64::Engine as _;
 use newera_core::Document;
 use serde::{Deserialize, Serialize};
@@ -6,15 +15,79 @@ use serde_json::{Value, json};
 use wasm_bindgen::JsValue;
 
 const KEY: &str = "newera-autosave";
+/// Where a snapshot with unsaved work goes when another project's takes the
+/// main place.
+const ASIDE: &str = "newera-autosave-previous";
 const LIMIT: usize = 3 * 1024 * 1024;
 
+/// Still version 1: the fields added since are optional, so an editor a
+/// version behind (a cached page) still restores it.
 #[derive(Serialize, Deserialize)]
 pub(crate) struct Snapshot {
     version: u32,
     pub name: String,
     pub revision: u64,
-    saved_at: f64,
+    pub saved_at: f64,
     pub data: String,
+    /// The address the project was opened from, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// Whether that source holds exactly this copy.
+    #[serde(default)]
+    pub confirmed: bool,
+}
+
+thread_local! {
+    /// Where the project open now came from.
+    static SOURCE: RefCell<Option<String>> = const { RefCell::new(None) };
+    /// The revision its source is known to hold exactly.
+    static CLEAN: Cell<Option<u64>> = const { Cell::new(None) };
+    /// What the main place holds now: its source, and whether that source
+    /// has it. `None` until it is read or written.
+    static SLOT: RefCell<Option<(Option<String>, bool)>> = const { RefCell::new(None) };
+}
+
+/// The project open now came from `source` (`None`: from nowhere, such as a
+/// new one), and its revision `clean` is exactly what that source holds.
+pub(crate) fn bind(source: Option<String>, clean: Option<u64>) {
+    SOURCE.with(|s| *s.borrow_mut() = source);
+    CLEAN.with(|c| c.set(clean));
+}
+
+/// Where the project open now came from.
+pub(crate) fn source() -> Option<String> {
+    SOURCE.with(|s| s.borrow().clone())
+}
+
+/// Its source now holds `revision` exactly.
+pub(crate) fn confirm(revision: u64) {
+    CLEAN.with(|c| c.set(Some(revision)));
+}
+
+/// Whether its source holds `revision` exactly.
+pub(crate) fn confirmed(revision: u64) -> bool {
+    CLEAN.with(Cell::get) == Some(revision)
+}
+
+/// Moves the snapshot in the main place aside, where the next project's
+/// does not replace it.
+///
+/// # Errors
+/// When the browser refuses to keep it there too: then nothing may replace
+/// it.
+pub(crate) fn set_aside() -> Result<(), String> {
+    let storage = storage()?;
+    let Some(raw) = storage
+        .get_item(KEY)
+        .map_err(|_| "cannot read browser snapshot")?
+    else {
+        return Ok(());
+    };
+    storage
+        .set_item(ASIDE, &raw)
+        .map_err(|_| "browser refused to keep the previous project aside".to_owned())?;
+    SLOT.with(|s| *s.borrow_mut() = None);
+    Ok(())
 }
 
 fn storage() -> Result<web_sys::Storage, String> {
@@ -53,7 +126,17 @@ pub(crate) fn failed(reason: &str, revision: Option<u64>) {
 pub(crate) fn restored(snapshot: &Snapshot, revision: u64) {
     publish(
         &json!({"state":"restored", "restored_from_revision":if snapshot.saved_at > 0.0 { Some(snapshot.revision) } else { None },
-        "restored_from_saved_at":snapshot.saved_at, "legacy":snapshot.saved_at == 0.0, "current_revision":revision}),
+        "restored_from_saved_at":snapshot.saved_at, "legacy":snapshot.saved_at == 0.0, "current_revision":revision,
+        "source":snapshot.source}),
+    );
+}
+
+/// The project the address asked for opened over the tab's own copy; that
+/// copy, when it held work nowhere else has, was set aside.
+pub(crate) fn opened(source: &str, aside: Option<&Snapshot>, revision: u64) {
+    publish(
+        &json!({"state":"opened", "source":source, "current_revision":revision,
+        "set_aside":aside.map(|s| json!({"revision":s.revision, "saved_at":s.saved_at, "name":s.name}))}),
     );
 }
 
@@ -70,17 +153,21 @@ pub(crate) fn load() -> Result<Option<Snapshot>, String> {
         if snapshot.version != 1 {
             return Err("unsupported browser snapshot version".into());
         }
+        SLOT.with(|s| *s.borrow_mut() = Some((snapshot.source.clone(), snapshot.confirmed)));
         Ok(Some(snapshot))
     } else {
         let (name, data) = raw
             .split_once('\n')
             .ok_or("invalid legacy browser snapshot")?;
+        SLOT.with(|s| *s.borrow_mut() = Some((None, false)));
         Ok(Some(Snapshot {
             version: 1,
             name: name.into(),
             revision: 0,
             saved_at: 0.0,
             data: data.into(),
+            source: None,
+            confirmed: false,
         }))
     }
 }
@@ -100,18 +187,33 @@ pub(crate) fn store(doc: &Document, bytes: &[u8]) -> Result<(), String> {
             revision: doc.revision(),
             saved_at: js_sys::Date::now(),
             data: base64::engine::general_purpose::STANDARD.encode(bytes),
+            source: source(),
+            confirmed: confirmed(doc.revision()),
         };
+        // Work on another project that its source never got goes aside
+        // before this one takes its place; if it cannot, this one waits.
+        let displaced = SLOT.with(|s| {
+            s.borrow()
+                .as_ref()
+                .is_some_and(|(from, kept)| !kept && *from != snapshot.source)
+        });
+        if displaced {
+            set_aside()?;
+        }
         let encoded = serde_json::to_string(&snapshot).map_err(|e| e.to_string())?;
         // A single atomic write keeps metadata tied to the exact saved bytes.
         // Quota failure preserves the previous snapshot and never advances saved_revision.
         storage()?
             .set_item(KEY, &encoded)
             .map_err(|_| "browser refused snapshot (quota or storage disabled)".to_owned())?;
+        SLOT.with(|s| *s.borrow_mut() = Some((snapshot.source.clone(), snapshot.confirmed)));
         let mut value = status();
         value["state"] = json!("saved");
         value["saved_revision"] = json!(snapshot.revision);
         value["saved_at"] = json!(snapshot.saved_at);
         value["bytes"] = json!(bytes.len());
+        value["source"] = json!(snapshot.source);
+        value["confirmed"] = json!(snapshot.confirmed);
         if let Some(o) = value.as_object_mut() {
             o.remove("reason");
             o.remove("attempted_revision");

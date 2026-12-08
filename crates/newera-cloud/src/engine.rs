@@ -317,6 +317,13 @@ impl Engine {
         })
     }
 
+    /// Lets go of the account's open project: the next call opens it again
+    /// from the database. A tab that wrote the project there has the newer
+    /// copy, and the one held here would write the older one back.
+    pub fn forget(&self, account: &str) {
+        self.loaded.lock().expect("loaded").remove(account);
+    }
+
     /// Hands renders to `remote` from now on; set once, at start.
     pub fn set_remote(&self, remote: Arc<dyn Remote>) {
         let _ = self.remote.set(remote);
@@ -897,7 +904,7 @@ impl Engine {
                 (others + size) / 1024 / 1024
             )));
         }
-        sqlx::query("update projects set data = $1, size = $2, updated_at = now() where id = $3 and account_id = $4")
+        sqlx::query("update projects set data = $1, size = $2, updated_at = now(), revision = revision + 1 where id = $3 and account_id = $4")
             .bind(&bytes)
             .bind(i32::try_from(bytes.len()).unwrap_or(i32::MAX))
             .bind(&loaded.project)
@@ -920,7 +927,7 @@ async fn count(db: &PgPool, account: &str, kind: &str) -> sqlx::Result<()> {
     Ok(())
 }
 
-async fn activate(db: &PgPool, account: &str, project: &str) -> sqlx::Result<()> {
+pub(crate) async fn activate(db: &PgPool, account: &str, project: &str) -> sqlx::Result<()> {
     sqlx::query(
         "insert into active_projects (account_id, project_id) values ($1, $2)
          on conflict (account_id) do update set project_id = $2",
@@ -933,7 +940,7 @@ async fn activate(db: &PgPool, account: &str, project: &str) -> sqlx::Result<()>
 }
 
 /// A project name as people type it, without what would make it a path.
-fn clean_name(raw: &str) -> String {
+pub(crate) fn clean_name(raw: &str) -> String {
     raw.trim()
         .trim_end_matches(".newera")
         .chars()

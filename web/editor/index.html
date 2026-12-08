@@ -290,6 +290,9 @@
     await new Promise(() => {});
   }
   const { name, bytes } = opened;
+  // When the account's copy of the project last changed, for the editor to
+  // tell it from the newer work it may hold for it.
+  window.neweraProject = { updated: opened.updated ?? null };
   if (params.has(SIGNED)) {
     params.delete(SIGNED);
     history.replaceState(null, "", `${location.pathname}?${params}`);

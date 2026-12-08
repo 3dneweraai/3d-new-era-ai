@@ -28,7 +28,10 @@ const project = (bytes) => ({
   ok: true,
   status: 200,
   type: 'cors',
-  headers: new Map([['content-disposition', 'attachment; filename="Quarto casal.newera"']]),
+  headers: new Map([
+    ['content-disposition', 'attachment; filename="Quarto casal.newera"'],
+    ['x-newera-updated', '1765200000000'],
+  ]),
   arrayBuffer: async () => new Uint8Array(bytes).buffer,
 });
 
@@ -41,6 +44,9 @@ test('a signed-in browser opens the project, with its name', async () => {
   const opened = await openProject(LINK, get);
   assert.equal(opened.name, 'Quarto casal.newera');
   assert.deepEqual([...opened.bytes], [1, 2, 3]);
+  // When the account's copy last changed: the editor keeps its own copy
+  // over an older one.
+  assert.equal(opened.updated, 1765200000000);
   assert.equal(calls[0].url, FILE);
   assert.equal(calls[0].init.credentials, 'include');
 });
