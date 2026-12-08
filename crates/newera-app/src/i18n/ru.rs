@@ -441,6 +441,9 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "PDF 1:50…" => "PDF 1:50…",
         "PNG…" => "PNG…",
         "Paredes" => "Стены",
+        "A face de cada parede virada para este cômodo" => {
+            "Сторона каждой стены, обращённая в эту комнату"
+        }
         "Inteiras" => "Целиком",
         "Recortadas" => "В разрезе",
         "Baixas" => "Опущены",

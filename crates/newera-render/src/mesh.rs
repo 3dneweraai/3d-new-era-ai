@@ -196,6 +196,80 @@ impl Surface {
 /// Height of a wall brought down to show the rooms, cm.
 pub const CUTAWAY_HEIGHT: f64 = 40.0;
 
+/// How thin a piece lying on a wall may be and still be a covering of it
+/// (tiles, a painted mural, a glued board), cm.
+const COVERING: f64 = 3.0;
+
+/// How thick a plain sheet on a wall is drawn, cm: paint, not a board.
+const PAINT: f64 = 0.1;
+
+/// How far apart layers of paint on a wall are drawn, per cm they were
+/// apart as placed: enough for the depth test, too little to see.
+const PAINT_LAYERS: f64 = 0.15;
+
+/// `piece` drawn as paint on the face of one of `walls`, when it is a plain
+/// sheet lying on it — a shape or a box no thicker than [`COVERING`]: a
+/// mural, a painted band, tiles. Placed as boards an inch proud of the wall,
+/// layered a centimetre apart, a mural read as cut-out plywood, its edges
+/// catching the light; drawn [`PAINT`] thick on the face itself it reads
+/// as paint. The layers keep their order, a hair apart.
+fn painted_on(piece: &Furniture, walls: &[Wall]) -> Option<Furniture> {
+    let plain = piece.shape.is_some() || piece.catalog == "box";
+    let thin = piece.width.min(piece.depth);
+    // A sheet, not a cube: a small block keeps its shape.
+    let sheet = piece.width.max(piece.depth) >= 4.0 * thin;
+    if !plain || !sheet || thin > COVERING || piece.pitch != 0.0 || piece.roll != 0.0 {
+        return None;
+    }
+    // The straight wall it lies on: every corner within reach of its
+    // middle line; at a corner, the nearer of the two.
+    let corners = piece.projected_footprint();
+    let (wall, _) = walls
+        .iter()
+        .filter(|wall| {
+            wall.start.distance(wall.end) > 1e-6 && !wall.arc_extent.is_some_and(|a| a.abs() > 1e-6)
+        })
+        .map(|wall| {
+            let far = corners
+                .iter()
+                .map(|c| c.distance_to_segment(wall.start, wall.end))
+                .fold(0.0, f64::max);
+            (wall, far - wall.thickness / 2.0)
+        })
+        .filter(|(_, beyond)| *beyond <= COVERING + 2.0)
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
+    let len = wall.start.distance(wall.end);
+    // Left of start → end, and how far the piece's middle stands off
+    // the wall's middle line on its side.
+    let normal = Point2::new(
+        -(wall.end.y - wall.start.y) / len,
+        (wall.end.x - wall.start.x) / len,
+    );
+    let off =
+        (piece.position.x - wall.start.x) * normal.x + (piece.position.y - wall.start.y) * normal.y;
+    let face = wall.thickness / 2.0;
+    let proud = (off.abs() - face).clamp(0.0, COVERING + 2.0);
+    let to = off.signum() * (face + PAINT / 2.0 + 0.05 + proud * PAINT_LAYERS);
+    let mut painted = piece.clone();
+    if piece.width <= piece.depth {
+        painted.width = PAINT;
+    } else {
+        painted.depth = PAINT;
+    }
+    painted.position = Point2::new(
+        piece.position.x + normal.x * (to - off),
+        piece.position.y + normal.y * (to - off),
+    );
+    Some(painted)
+}
+
+/// A ceiling hung as a piece: its bottom at least this high, cm…
+const CEILING_FROM: f64 = 180.0;
+/// …no thicker than this, cm…
+const CEILING_SHEET: f64 = 20.0;
+/// …and at least this broad either way, cm, which leaves out shelves.
+const CEILING_SIDE: f64 = 35.0;
+
 /// How far a piece may sit off the top of what holds it up and still rest on
 /// it, cm: the slack plans are drawn with.
 const REST: f64 = 2.0;
@@ -315,6 +389,58 @@ impl Cutaway {
             })
     }
 
+    /// Whether `piece` is a covering laid on one of the walls brought down —
+    /// a tile, a mural, a board glued to it — rising past the cut: a sheet
+    /// no thicker than [`COVERING`] that lies along the wall's face. It comes
+    /// down with the wall, cut at the same height, instead of standing on
+    /// alone like a skin with nothing behind it.
+    fn covering(piece: &Furniture, low: &[&Wall]) -> bool {
+        let thin = piece.width.min(piece.depth);
+        let (bottom, top) = piece.height_range();
+        if thin > COVERING || bottom >= CUTAWAY_HEIGHT || top <= CUTAWAY_HEIGHT {
+            return false;
+        }
+        low.iter().any(|wall| {
+            let reach = wall.thickness / 2.0 + COVERING + 2.0;
+            piece
+                .projected_footprint()
+                .iter()
+                .all(|c| c.distance_to_segment(wall.start, wall.end) <= reach)
+        })
+    }
+
+    /// `piece` cut at [`CUTAWAY_HEIGHT`], when it is a covering on a wall
+    /// brought down and drawn as the catalog draws it; `None` draws it
+    /// whole. A covering from an imported file cannot be cut and goes.
+    fn cut_covering(piece: &Furniture, low: &[&Wall], imported: bool) -> Option<Option<Furniture>> {
+        if !Self::covering(piece, low) {
+            return None;
+        }
+        if imported || piece.pitch != 0.0 || piece.roll != 0.0 {
+            return Some(None);
+        }
+        let mut cut = piece.clone();
+        cut.height = CUTAWAY_HEIGHT - piece.elevation;
+        Some(Some(cut))
+    }
+
+    /// Whether `top` is a ceiling hung as a piece — a lowered plasterboard
+    /// ceiling, a cove — which goes with the walls as the rooms' own
+    /// ceilings do: a flat sheet high over the floor, broad both ways, that
+    /// nothing rests on (a mezzanine has what stands on it).
+    fn ceiling(top: &Furniture, pieces: &[(&Furniture, Vec<&Furniture>)]) -> bool {
+        let (bottom, high) = top.height_range();
+        let (a, b) = newera_core::plan_bounds(top);
+        let (w, d) = (b.x - a.x, b.y - a.y);
+        bottom >= CEILING_FROM
+            && high - bottom <= CEILING_SHEET
+            && w.min(d) >= CEILING_SIDE
+            && w * d >= CEILING_SIDE * CEILING_SIDE * 2.0
+            && !pieces.iter().any(|(other, leaves)| {
+                other.id != top.id && leaves.iter().any(|leaf| Self::rests_on(leaf, top))
+            })
+    }
+
     /// Whether `piece` sits on `under`: its bottom at `under`'s top, give or
     /// take [`REST`], and over it rather than beside it.
     fn rests_on(piece: &Furniture, under: &Furniture) -> bool {
@@ -367,7 +493,10 @@ impl Cutaway {
         let mut held: Vec<bool> = pieces
             .iter()
             .zip(&under)
-            .map(|((top, _), under)| !raised(top) || (under.is_empty() && !Self::against(top, low)))
+            .map(|((top, _), under)| {
+                !raised(top)
+                    || (under.is_empty() && !Self::against(top, low) && !Self::ceiling(top, pieces))
+            })
             .collect();
         loop {
             let more: Vec<usize> = (0..pieces.len())
@@ -508,7 +637,20 @@ impl Mesh {
                     .copied()
                     .filter(|leaf| !(cutaway.is_some() && Cutaway::opens(leaf, top, &openings)))
                 {
-                    let local = models(piece).unwrap_or_else(|| newera_catalog::piece_mesh(piece));
+                    let model = models(piece);
+                    let painted = model
+                        .is_none()
+                        .then(|| painted_on(piece, &view.walls))
+                        .flatten();
+                    let piece = painted.as_ref().unwrap_or(piece);
+                    let cut =
+                        cutaway.and_then(|_| Cutaway::cut_covering(piece, &low, model.is_some()));
+                    let piece = match &cut {
+                        Some(None) => continue,
+                        Some(Some(cut)) => cut,
+                        None => piece,
+                    };
+                    let local = model.unwrap_or_else(|| newera_catalog::piece_mesh(piece));
                     mesh.add_piece(piece, &local, base, highlight);
                 }
             }
@@ -3058,5 +3200,96 @@ mod cutaway_tests {
         let mut expected = vec![hung, on_it, over, beside];
         expected.sort();
         assert_eq!(gone(&home), expected);
+    }
+
+    /// Tiles and a mural laid on a wall as thin pieces come down with it,
+    /// cut at the same height, instead of standing on as a loose skin.
+    #[test]
+    fn coverings_on_a_lowered_wall_come_down_with_it() {
+        let mut home = box_home();
+        // On the top wall's room face (y = 7.5): tiles from the floor to
+        // 230 cm, and a mural above a 40 cm bare band.
+        let tiles = put(&mut home, "box", (200.0, 7.8), [300.0, 0.6, 230.0], 0.0);
+        let mural = put(&mut home, "box", (200.0, 8.0), [200.0, 1.0, 150.0], 80.0);
+        // A thin screen standing across the room is not on a wall: it stays.
+        put(&mut home, "box", (200.0, 200.0), [150.0, 2.0, 200.0], 0.0);
+        let all = Cutaway::all(&home);
+        let low = Mesh::from_home_cut(&home, &Selection::new(), &no_models, Some(&all));
+        let top_near = |mesh: &Mesh, y: f32| {
+            mesh.vertices
+                .iter()
+                .filter(|v| (v.position[2] - y).abs() < 0.02)
+                .map(|v| v.position[1])
+                .fold(f32::MIN, f32::max)
+        };
+        // The wall's face strip holds nothing above the cut.
+        assert!(
+            (top_near(&low, 0.078) - 0.4).abs() < 1e-3,
+            "{}",
+            top_near(&low, 0.078)
+        );
+        assert!(
+            (top_near(&low, 2.0) - 2.0).abs() < 1e-3,
+            "the screen stays whole"
+        );
+        // Up, they stand whole.
+        assert!((top_near(&build(&home), 0.078) - 2.5).abs() < 1e-3);
+        // Taken out, the cut tiles were drawn: the tiles are cut, not gone.
+        let mut bare = home.clone();
+        bare.furniture.retain(|f| f.id != tiles && f.id != mural);
+        let cut = |home: &Home| {
+            Mesh::from_home_cut(home, &Selection::new(), &no_models, Some(&all))
+                .indices
+                .len()
+        };
+        assert!(cut(&home) > cut(&bare));
+    }
+
+    /// A mural made of plain sheets a centimetre apart off the wall is drawn
+    /// as paint on its face: a hair thick, the layers in the same order and
+    /// all within a centimetre of the face. A cube and a thick board
+    /// keep their shape.
+    #[test]
+    fn sheets_on_a_wall_are_drawn_as_paint() {
+        let mut home = box_home();
+        let back = put(&mut home, "box", (200.0, 8.5), [200.0, 1.0, 150.0], 0.0);
+        let front = put(&mut home, "box", (200.0, 10.5), [40.0, 1.0, 40.0], 100.0);
+        let cube = put(&mut home, "box", (100.0, 8.5), [2.0, 2.0, 2.0], 100.0);
+        let board = put(&mut home, "box", (300.0, 10.0), [60.0, 5.0, 60.0], 100.0);
+        let piece = |id| home.furniture.iter().find(|f| f.id == id).unwrap();
+        let painted = |id| painted_on(piece(id), &home.walls);
+        // The top wall's room face is at y = 7.5.
+        let (b, f) = (painted(back).unwrap(), painted(front).unwrap());
+        assert!((b.depth - PAINT).abs() < 1e-9 && (b.width - 200.0).abs() < 1e-9);
+        assert!(b.position.y > 7.5 && f.position.y > b.position.y + PAINT);
+        assert!(f.position.y + PAINT / 2.0 < 8.5, "{}", f.position.y);
+        assert!((b.position.x - 200.0).abs() < 1e-9 && (b.height - 150.0).abs() < 1e-9);
+        assert!(painted(cube).is_none() && painted(board).is_none());
+        // On the left wall, its face at x = 7.5, turned along it.
+        let mut side = piece(back).clone();
+        side.position = Point2::new(8.5, 200.0);
+        side.angle = 90.0;
+        let s = painted_on(&side, &home.walls).unwrap();
+        assert!(s.position.x > 7.5 && s.position.x < 8.0, "{}", s.position.x);
+        assert!((s.position.y - 200.0).abs() < 1e-9);
+    }
+
+    /// A lowered plasterboard ceiling hung as a piece goes with the walls,
+    /// as the rooms' own ceilings do; a mezzanine with a bed on it and a
+    /// pendant lamp stay.
+    #[test]
+    fn a_ceiling_hung_as_a_piece_goes_with_the_walls() {
+        let mut home = box_home();
+        let ceiling = put(&mut home, "box", (200.0, 200.0), [300.0, 300.0, 1.5], 230.0);
+        put(
+            &mut home,
+            "box",
+            (100.0, 300.0),
+            [150.0, 150.0, 15.0],
+            200.0,
+        );
+        put(&mut home, "box", (100.0, 300.0), [90.0, 190.0, 30.0], 215.0);
+        put(&mut home, "box", (300.0, 300.0), [30.0, 30.0, 20.0], 200.0);
+        assert_eq!(gone(&home), [ceiling]);
     }
 }

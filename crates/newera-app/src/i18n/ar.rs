@@ -769,6 +769,7 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "PDF 1:50…" => "ملف PDF بمقياس 1:50…",
         "PNG…" => "PNG…",
         "Paredes" => "الجدران",
+        "A face de cada parede virada para este cômodo" => "وجه كل جدار المطلّ على هذه الغرفة",
         "Inteiras" => "أعلى",
         "Recortadas" => "جدران مقطوعة",
         "Baixas" => "أسفل",

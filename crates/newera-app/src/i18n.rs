@@ -3125,6 +3125,12 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
         "PDF 1:50…" => ["PDF 1:50…", "PDF 1:50…", "PDF 1:50…", "PDF 1:50…"],
         "PNG…" => ["PNG…", "PNG…", "PNG…", "PNG…"],
         "Paredes" => ["Walls", "Paredes", "Murs", "Стіни"],
+        "A face de cada parede virada para este cômodo" => [
+            "The face of each wall that looks into this room",
+            "La cara de cada pared que da a esta habitación",
+            "La face de chaque mur tournée vers cette pièce",
+            "Бік кожної стіни, звернений до цієї кімнати",
+        ],
         "Inteiras" => ["Up", "Enteras", "Debout", "Цілі"],
         "Recortadas" => ["Cutaway", "Recortadas", "Coupés", "У розрізі"],
         "Baixas" => ["Down", "Bajas", "Baissés", "Опущені"],

@@ -741,6 +741,7 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "PDF 1:50…" => "PDF 1:50…",
         "PNG…" => "PNG…",
         "Paredes" => "墙",
+        "A face de cada parede virada para este cômodo" => "每面墙朝向这个房间的一面",
         "Inteiras" => "完整",
         "Recortadas" => "剖切",
         "Baixas" => "降低",
