@@ -396,8 +396,8 @@ pub(crate) struct Seen {
 ///
 /// When the GPU runs out of memory, the object it was making (egui's font
 /// atlas, a mesh's buffer) comes back invalid, and every later use of it is a
-/// validation error naming that object: "Texture with 'egui_texid_Managed(0)'
-/// label is invalid". Those are the shortage already warned about, so they
+/// validation error naming that object: `Texture with 'egui_texid_Managed(0)'
+/// label is invalid`. Those are the shortage already warned about, so they
 /// are logged but not reported as a fault of their own.
 pub(crate) fn uncaptured(error: &eframe::wgpu::Error, seen: &mut Seen) -> Uncaptured {
     match error {
@@ -811,7 +811,7 @@ mod tests {
     /// After the GPU ran out of memory, the object it could not make is
     /// invalid and each use of it is a validation error. Those are the same
     /// shortage, not a new fault: an integrated AMD GPU on Windows reported
-    /// "Texture with 'egui_texid_Managed(0)' label is invalid" a millisecond
+    /// `Texture with 'egui_texid_Managed(0)' label is invalid` a millisecond
     /// after running out (3D-NEW-ERA-AI-AY).
     #[test]
     fn an_object_missing_after_running_out_of_memory_is_not_reported() {
