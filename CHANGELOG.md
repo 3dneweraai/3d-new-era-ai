@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.11.0] - 2026-12-08
+
 ### Added
 
 - The editor speaks Simplified Chinese: "简体中文" in Ajuda › Idioma / Language, or a `zh_*`
@@ -2110,7 +2112,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.1...HEAD
+[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.11.0...HEAD
+[3.11.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.8.0...v3.9.0
