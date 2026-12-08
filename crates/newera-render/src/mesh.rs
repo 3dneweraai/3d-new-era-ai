@@ -1480,6 +1480,90 @@ impl Mesh {
         }
     }
 
+    /// Solid faces where a vertical section cuts the walls, for an
+    /// elevation with `cut`: the plane `x = at` (`across_x`) or `y = at`, in
+    /// plan cm, seen from `toward` (the side the viewer stands on, a unit
+    /// vector along that axis). Without them the inside of a cut wall showed:
+    /// its faces seen edge-on, which came out as a grainy band.
+    ///
+    /// Openings the plane passes through leave their height out, so a door
+    /// cut across shows its lintel and nothing below it.
+    pub fn add_vertical_section_caps(
+        &mut self,
+        home: &Home,
+        across_x: bool,
+        at: f64,
+        toward: Vec3,
+    ) {
+        let poche = Surface::plain([0.12, 0.12, 0.13]);
+        // Just beyond the plane, away from the viewer, so the near clip keeps it.
+        let sign = if across_x { toward.x } else { toward.z };
+        let plane = at - f64::from(sign.signum()) * 0.5;
+        for level in shown_levels(home) {
+            let view = home.level_view(level);
+            let base = home.elevation_of(level);
+            let cuts = view.wall_cuts();
+            for ((wall, outline), wall_cuts) in
+                view.walls.iter().zip(view.wall_outlines()).zip(&cuts)
+            {
+                for (a, b) in crossings(&outline, across_x, at) {
+                    let mid = if across_x {
+                        Point2::new(at, f64::midpoint(a, b))
+                    } else {
+                        Point2::new(f64::midpoint(a, b), at)
+                    };
+                    let (dx, dy) = (wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+                    let length = dx.hypot(dy);
+                    let along = if length > 1e-9 {
+                        ((mid.x - wall.start.x) * dx + (mid.y - wall.start.y) * dy) / length
+                    } else {
+                        0.0
+                    };
+                    let t = if length > 1e-9 {
+                        (along / length).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    };
+                    let end = wall.height_at_end.unwrap_or(wall.height);
+                    let top = wall.height + (end - wall.height) * t;
+                    let mut gaps: Vec<(f64, f64)> = wall_cuts
+                        .iter()
+                        .filter(|c| c.from <= along && along <= c.to)
+                        .map(|c| (c.bottom.max(0.0), c.top.min(top)))
+                        .filter(|(lo, hi)| hi > lo)
+                        .collect();
+                    gaps.sort_by(|p, q| p.0.total_cmp(&q.0));
+                    let mut from = 0.0;
+                    let mut spans = Vec::new();
+                    for (lo, hi) in gaps {
+                        if lo > from {
+                            spans.push((from, lo));
+                        }
+                        from = from.max(hi);
+                    }
+                    if top > from {
+                        spans.push((from, top));
+                    }
+                    for (lo, hi) in spans {
+                        let corner = |u: f64, h: f64| {
+                            let p = if across_x {
+                                Point2::new(plane, u)
+                            } else {
+                                Point2::new(u, plane)
+                            };
+                            to_world(p, base + h)
+                        };
+                        self.add_facing(
+                            [corner(a, lo), corner(b, lo), corner(b, hi), corner(a, hi)],
+                            toward,
+                            &poche,
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     fn add_cap(&mut self, points: &[Point2], height: f64, surface: &Surface) {
         let base = self.next_index();
         for p in points {
@@ -1584,6 +1668,27 @@ fn clip_along(points: &[Point2], along: impl Fn(Point2) -> f64, lo: f64, hi: f64
 
 /// Plan `(x, y)` maps to world `(x, z)`, which mirrors winding: polygons with
 /// a negative shoelace area are counter-clockwise when seen from above.
+/// Where the line `x = at` (`across_x`) or `y = at` passes through a closed
+/// `outline`: the stretches of the other coordinate inside it, in order.
+fn crossings(outline: &[Point2], across_x: bool, at: f64) -> Vec<(f64, f64)> {
+    let split = |p: Point2| if across_x { (p.x, p.y) } else { (p.y, p.x) };
+    let mut hits: Vec<f64> = Vec::new();
+    let n = outline.len();
+    for i in 0..n {
+        let (k0, o0) = split(outline[i]);
+        let (k1, o1) = split(outline[(i + 1) % n]);
+        // Half-open, so a vertex on the line counts once.
+        if (k0 <= at) != (k1 <= at) {
+            hits.push(o0 + (at - k0) / (k1 - k0) * (o1 - o0));
+        }
+    }
+    hits.sort_by(f64::total_cmp);
+    hits.chunks_exact(2)
+        .map(|pair| (pair[0], pair[1]))
+        .filter(|(a, b)| b - a > 1e-6)
+        .collect()
+}
+
 fn up_facing(points: &[Point2]) -> Vec<Point2> {
     if newera_core::signed_area(points) > 0.0 {
         points.iter().rev().copied().collect()

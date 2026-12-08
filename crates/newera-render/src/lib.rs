@@ -782,6 +782,18 @@ pub fn render_home_cut(
         let dir = (view.eye - view.target).normalize_or_zero();
         if dir.y > 0.99 {
             mesh.add_section_caps(home, f64::from(view.eye.y - near) * 100.0);
+        } else if dir.y.abs() < 0.01 && cutaway.is_none() {
+            // An elevation with a cut: the plane faces the viewer, `near`
+            // in front of the eye.
+            let plane = view.eye - (view.eye - view.target).normalize_or_zero() * near;
+            let across_x = dir.x.abs() > dir.z.abs();
+            let at = if across_x { plane.x } else { plane.z };
+            let toward = if across_x {
+                glam::Vec3::X * dir.x.signum()
+            } else {
+                glam::Vec3::Z * dir.z.signum()
+            };
+            mesh.add_vertical_section_caps(home, across_x, f64::from(at) * 100.0, toward);
         }
     }
     #[allow(clippy::cast_precision_loss)]
@@ -810,10 +822,10 @@ pub fn render_home_cut(
             load_image: &load,
             transparent: false,
             outlines: true,
-            cut_color: view
-                .near
-                .filter(|_| view.ortho.is_some())
-                .map(|_| [30, 30, 34]),
+            // What a section cuts through is not painted from the inside:
+            // the walls get solid caps above, and furniture cut across stays
+            // open — painted dark it read as a black mass over the room.
+            cut_color: None,
         },
     )
 }
@@ -1116,13 +1128,25 @@ mod tests {
             inner
         );
 
-        // Section through the middle (y = 200): the slab's inside shows as the cut color.
+        // Section through the middle (y = 200). The slab, a piece of
+        // furniture cut across, stays open: painted from the inside it read
+        // as a black mass over the room.
         let section = View::orthographic(&home, Side::Front, 1.0, Some(200.0));
         let image = render_home(&home, &section, w, h, None);
-        let cut = (0..h)
-            .filter(|y| pixel(&image, 100, *y).iter().all(|c| *c < 45))
-            .count();
-        assert!(cut > 0, "cut faces visible");
+        let dark = |c: [u8; 3]| c.iter().all(|v| *v < 60);
+        let blotted = (0..h).filter(|y| dark(pixel(&image, 100, *y))).count();
+        assert_eq!(blotted, 0, "a cut piece is not filled in");
+        // The side walls the plane cuts show a solid cap across their
+        // thickness, at every height — not their edge-on faces, which came
+        // out as a grainy band.
+        for y in 120..180 {
+            let row: Vec<[u8; 3]> = (0..w).map(|x| pixel(&image, x, y)).collect();
+            let left = row.iter().position(|c| *c != sky).expect("the left wall");
+            let right = row.iter().rposition(|c| *c != sky).expect("the right wall");
+            for x in [left + 1, left + 2, right - 2, right - 1] {
+                assert!(dark(row[x]), "row {y}, column {x}: {:?}", row[x]);
+            }
+        }
         // Top view with the cut below the wall tops shows the floor between walls.
         let top = View::orthographic(&home, Side::Top, 1.0, Some(100.0));
         let image = render_home(&home, &top, w, h, None);
