@@ -1,28 +1,23 @@
-<h1 align="center">
-  <img src="assets/icon-256.png" alt="" width="96"><br>
-  3D New Era AI
-</h1>
-
+<!-- markdownlint-disable-file MD041 -->
 <p align="center">
-  <b>Projete a sua casa conversando com uma IA e veja tudo ganhar forma na tela.</b><br>
-  Gratuito e de código aberto, para Windows, macOS, Linux e navegador.
+  <img src="docs/images/readme-banner.pt-BR.jpg" alt="3D New Era AI: projete a sua casa conversando com uma IA e veja tudo ganhar forma na tela. Gratuito e de código aberto para Windows, macOS, Linux e navegador.">
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <b>Português (Brasil)</b> · <a href="https://3dneweraai.com/">Site</a> · <a href="https://3dneweraai.com/app/">Usar no navegador</a>
+  <a href="https://apps.microsoft.com/detail/9MT55M4M7B76"><img src="docs/images/badges/ms-pt.png" alt="Baixe na Microsoft Store" height="56"></a>
+  &nbsp;
+  <a href="https://snapcraft.io/newera"><img src="docs/images/badges/snap-pt.png" alt="Disponível na Snap Store" height="56"></a>
 </p>
 
 <p align="center">
-  <a href="https://apps.microsoft.com/detail/9MT55M4M7B76"><img src="https://3dneweraai.com/microsoft-store.svg" alt="Baixe na Microsoft Store" height="52"></a>
-  <a href="https://snapcraft.io/newera"><img src="https://snapcraft.io/static/images/badges/pt/snap-store-black.svg" alt="Disponível na Snap Store" height="52"></a>
+  <a href="https://3dneweraai.com/app/"><b>Usar no navegador</b></a> · <a href="https://3dneweraai.com/">Site</a> · <a href="README.md">English</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/3dneweraai/3d-new-era-ai/releases/latest"><img src="https://img.shields.io/github/v/release/3dneweraai/3d-new-era-ai?label=vers%C3%A3o" alt="Última versão"></a>
-  <a href="https://github.com/3dneweraai/3d-new-era-ai/actions/workflows/ci.yml"><img src="https://github.com/3dneweraai/3d-new-era-ai/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
-  <a href="#licença"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT%20OU%20Apache--2.0-blue.svg" alt="Licença: MIT OU Apache-2.0"></a>
-  <a href="https://github.com/3dneweraai/3d-new-era-ai/discussions"><img src="https://img.shields.io/badge/conversa-Discussions-8957e5?logo=github" alt="GitHub Discussions"></a>
-  <a href="https://github.com/sponsors/leandrodaf"><img src="https://img.shields.io/badge/apoie-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white" alt="Apoie no GitHub"></a>
+  <a href="https://github.com/3dneweraai/3d-new-era-ai/releases/latest"><img src="https://img.shields.io/github/v/release/3dneweraai/3d-new-era-ai?style=flat-square&label=vers%C3%A3o" alt="Última versão"></a>
+  <a href="#licença"><img src="https://img.shields.io/badge/licen%C3%A7a-MIT%20OU%20Apache--2.0-blue?style=flat-square" alt="Licença: MIT OU Apache-2.0"></a>
+  <a href="https://github.com/3dneweraai/3d-new-era-ai/discussions"><img src="https://img.shields.io/badge/conversa-Discussions-8957e5?style=flat-square&logo=github" alt="GitHub Discussions"></a>
+  <a href="https://github.com/sponsors/leandrodaf"><img src="https://img.shields.io/badge/apoie-GitHub%20Sponsors-ea4aaa?style=flat-square&logo=githubsponsors&logoColor=white" alt="Apoie no GitHub"></a>
 </p>
 
 ![O editor com um apartamento de 105 m² mobiliado: catálogo, planta humanizada e vista 3D ao vivo](docs/images/editor.png)
