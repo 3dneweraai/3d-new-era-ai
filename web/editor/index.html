@@ -280,19 +280,20 @@
   // ?project=URL opens a project; without it the demo home is shown.
   // A project kept in the cloud comes from the account's service, with the
   // person's cookie; anything else is fetched as a plain file.
+  // A link from a chat may land in a browser not signed in to the account:
+  // open-project.js sends it to sign in and back here (see there).
   const params = new URLSearchParams(location.search);
-  const url = params.get("project") ?? "../demo.newera";
-  const service = params.get("relay") ?? "https://mcp.3dneweraai.com";
-  let name = null, bytes = null;
-  try {
-    const own = url.startsWith(service + "/account/projects/");
-    const response = await fetch(url, { credentials: own ? "include" : "same-origin" });
-    if (response.ok) {
-      bytes = new Uint8Array(await response.arrayBuffer());
-      const saved = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "");
-      name = saved ? saved[1] : decodeURIComponent(url.split("/").pop());
-    }
-  } catch (_) { /* start empty */ }
+  const { openProject, SIGNED } = await import(`./open-project.js?v=${BUILD}`);
+  const opened = await openProject(location.href);
+  if (opened.signIn) {
+    location.replace(opened.signIn);
+    await new Promise(() => {});
+  }
+  const { name, bytes } = opened;
+  if (params.has(SIGNED)) {
+    params.delete(SIGNED);
+    history.replaceState(null, "", `${location.pathname}?${params}`);
+  }
   try {
     let glue;
     try {

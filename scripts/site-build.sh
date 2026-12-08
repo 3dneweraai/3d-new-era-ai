@@ -44,6 +44,7 @@ cp docs/images/editor.png "$out/images/"
 stamp() { shasum -a 256 "$1" | cut -c1-12; }
 editor_build="$(stamp web/editor/pkg/newera_editor_web_bg.wasm)"
 sed "s/__BUILD__/$editor_build/g" web/editor/index.html > "$out/app/index.html"
+cp web/editor/open-project.js "$out/app/"
 mkdir -p "$out/app/pkg"
 cp web/editor/pkg/newera_editor_web.js web/editor/pkg/newera_editor_web_bg.wasm "$out/app/pkg/"
 # The finished products' models and textures, fetched by the editor beside
