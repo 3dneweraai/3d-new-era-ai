@@ -16,8 +16,9 @@
     // is the format working as intended.
     "MD024": { "siblings_only": true },
 
-    // The READMEs fold their longer sections into <details>.
-    "MD033": { "allowed_elements": ["details", "summary"] },
+    // The READMEs fold their longer sections into <details>, and center their
+    // header (logo, title, store badges) with <p align>, which Markdown lacks.
+    "MD033": { "allowed_elements": ["details", "summary", "p", "h1", "img", "a", "b", "br"] },
 
     // Bold client names label the snippets under "Other MCP clients". They are
     // labels, not sections, and do not belong in a table of contents.
