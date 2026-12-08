@@ -1,68 +1,121 @@
-# 3D New Era AI
+<!-- markdownlint-disable-file MD041 -->
+<p align="center">
+  <img src="docs/images/readme-banner.jpg" alt="3D New Era AI: design your home by talking to an AI, and watch it come to life on screen. Free and open source for Windows, macOS, Linux and the browser.">
+</p>
 
-**English** · [Português (Brasil)](README.pt-BR.md) · **[Website](https://3dneweraai.com/?lang=en)** · **[Try it in the browser](https://3dneweraai.com/app/)**
+<p align="center">
+  <a href="https://apps.microsoft.com/detail/9MT55M4M7B76"><img src="docs/images/badges/ms-en.png" alt="Get it from Microsoft" height="56"></a>
+  &nbsp;
+  <a href="https://snapcraft.io/newera"><img src="docs/images/badges/snap-en.png" alt="Get it from the Snap Store" height="56"></a>
+</p>
 
-[![CI](https://github.com/3dneweraai/3d-new-era-ai/actions/workflows/ci.yml/badge.svg)](https://github.com/3dneweraai/3d-new-era-ai/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/3dneweraai/3d-new-era-ai)](https://github.com/3dneweraai/3d-new-era-ai/releases/latest)
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
-[![Sponsor on GitHub](https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/leandrodaf)
-[![Buy Me a Coffee](https://img.shields.io/badge/donate-Buy%20Me%20a%20Coffee-ffdd00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/leandrodaf)
+<p align="center">
+  <a href="https://3dneweraai.com/app/"><b>Try it in the browser</b></a> · <a href="https://3dneweraai.com/?lang=en">Website</a> · <a href="README.pt-BR.md">Português (Brasil)</a>
+</p>
 
-An open-source **home design, floor plan and interior design editor** written in Rust,
-built so that **your AI can design with you**. It ships with a
-[Model Context Protocol](https://modelcontextprotocol.io) server: Claude, ChatGPT, Codex,
-Gemini, Cursor or any other MCP client draws the walls, furnishes the rooms, builds the
-joinery, checks lighting and ergonomics against real standards and renders the photos,
-while every change shows up live on screen and is one Ctrl+Z away.
+<p align="center">
+  <a href="https://github.com/3dneweraai/3d-new-era-ai/releases/latest"><img src="https://img.shields.io/github/v/release/3dneweraai/3d-new-era-ai?style=flat-square" alt="Latest release"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue?style=flat-square" alt="License: MIT OR Apache-2.0"></a>
+  <a href="https://github.com/3dneweraai/3d-new-era-ai/discussions"><img src="https://img.shields.io/badge/chat-Discussions-8957e5?style=flat-square&logo=github" alt="GitHub Discussions"></a>
+  <a href="https://github.com/sponsors/leandrodaf"><img src="https://img.shields.io/badge/sponsor-GitHub%20Sponsors-ea4aaa?style=flat-square&logo=githubsponsors&logoColor=white" alt="Sponsor on GitHub"></a>
+</p>
 
-A Sweet Home 3D alternative for Windows, macOS, Linux and the browser, in English,
-Portuguese, Spanish, French, Ukrainian and Russian.
+![The editor with a furnished 105 m² apartment: catalog, rendered floor plan and live 3D view](docs/images/editor.png)
 
-![Editor with a furnished 105 m² apartment: catalog, rendered floor plan and live 3D view](docs/images/editor.png)
+## Just ask
 
-## Three ways to use it
+Open the editor, connect the AI you already use (Claude, ChatGPT, Gemini, Cursor, Codex
+or any other) and describe what you want:
+
+> *"Draw a 4 × 5 m bedroom with a door and a window, furnish it and render a photo."*
+
+The AI draws the walls, places the furniture, builds the cabinets, checks the lighting and
+the room to move around, and renders the picture. Every change appears on your screen as
+it happens, and any of them goes back with Ctrl+Z. You can keep drawing by hand at the same
+time: you and the AI edit the same project.
+
+No account, no ads, no watermark. It speaks English, Portuguese, Spanish, French,
+Ukrainian and Russian.
+
+## Made with it
+
+A real 105 m² apartment, traced from a floor plan and then furnished, lit and photographed
+by an AI agent. Every image below came out of the editor.
+**[See how it was built →](docs/SHOWCASE.md)**
+
+| | |
+|---|---|
+| ![Living room with a slatted TV wall](docs/images/showcase/01-living-window.jpg) | ![Dining table under the pendant at dusk](docs/images/showcase/09-dining-night.jpg) |
+| ![L-shaped kitchen with terrazzo floor](docs/images/showcase/04-kitchen.jpg) | ![Aerial cutaway of the apartment](docs/images/showcase/12-aerial.jpg) |
+| ![Slatted TV wall with the TV embedded](docs/images/showcase/03-tv-wall.jpg) | ![Master bedroom at night](docs/images/showcase/11-master-bedroom-night.jpg) |
+
+## What you can do
+
+- 🏠 **Draw a home from scratch, or from a picture of a plan.** Walls, rooms, doors,
+  windows, stairs, roofs and several storeys. Drop in a scanned plan and it finds the
+  walls for you. Sweet Home 3D projects open as they are.
+- 🛋️ **Furnish it at true size.** A bed of 158 × 208 cm is exactly that in the plan and
+  in 3D, so what fits on screen fits in the room.
+- 🪚 **Design made-to-measure furniture.** Kitchens, wardrobes, TV walls and countertops,
+  with the cut list a workshop needs to build them.
+- 📸 **Get pictures worth showing.** Realistic photos with the sun and the lamps you
+  placed, rendered floor plans, cutaways, elevations and walk-through videos.
+- ✅ **Check it works for the people living there.** Room to walk, kitchen layout,
+  wheelchair access and the light in each room, measured against real building
+  standards, each problem with its fix ready to apply.
+- 🧾 **Know what to buy.** Paint, tiles, wallpaper, flooring trim, curtains, bricks and
+  concrete, counted room by room into one shopping list.
+- 🔌 **Plan the wiring and plumbing** over the same floor plan.
+- 🔀 **Try ideas without fear.** Copy the plan into a new tab, change it, compare versions
+  side by side and come back to any saved point.
+- 🧩 **Work together and extend it.** Several people on one project with named cursors,
+  and plugins in any language over the HTTP API.
+- 📤 **Take it anywhere.** PDF, SVG, PNG, DXF for CAD, GLB and OBJ for other 3D tools.
+
+## Get started
+
+There are three ways to use it, all free:
 
 | | What you get | Account |
 |---|---|---|
-| **[Desktop app](#install)** | The full editor on your machine, with a local MCP server at `127.0.0.1:7878`. Nothing leaves your computer. | none |
-| **[Browser editor](https://3dneweraai.com/app/)** | The same editor in a tab (WebGPU or WebGL). Switch on its MCP and your AI edits the tab's project. | none |
-| **[Hosted connector](https://3dneweraai.com/connector/)** | Add `https://mcp.3dneweraai.com/mcp` to Claude or ChatGPT and design from the chat, with projects kept in your account. | email sign-in |
+| **[Desktop app](#install)** | The full editor on your computer. Nothing leaves your machine. | none |
+| **[In the browser](https://3dneweraai.com/app/)** | The same editor in a tab, nothing to install. | none |
+| **[In your AI chat](https://3dneweraai.com/connector/)** | Add `https://mcp.3dneweraai.com/mcp` to Claude or ChatGPT and design right from the chat. | email sign-in |
 
-The desktop app and the browser editor are free, open source and need no account. The
-hosted connector is free too, with no limits.
+### Install
 
-## Install
-
-**Windows** — in PowerShell:
+**Windows:** get it from the [Microsoft Store](https://apps.microsoft.com/detail/9MT55M4M7B76),
+or run this in PowerShell:
 
 ```powershell
 irm https://raw.githubusercontent.com/3dneweraai/3d-new-era-ai/main/scripts/install-windows.ps1 | iex
 ```
 
-**macOS** (Apple Silicon and Intel) — in Terminal:
+**macOS** (Apple Silicon and Intel): run this in Terminal,
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/3dneweraai/3d-new-era-ai/main/scripts/install-macos.sh | bash
 ```
 
-or with Homebrew: `brew install --cask leandrodaf/tap/3d-new-era-ai`.
+or use Homebrew: `brew install --cask leandrodaf/tap/3d-new-era-ai`.
 
-The installers work for your user only, with no administrator password: the app appears
-in the Start menu or Launchpad, `newera` goes on your `PATH`, the MCP server is registered
-in Claude Code and Codex if you have them, and running the same command again updates it.
-Uninstall with `install-macos.sh --uninstall`, or from *Settings → Apps* on Windows.
+**Linux:** get it from the [Snap Store](https://snapcraft.io/newera) (it is in Ubuntu's
+App Center too), or in a terminal:
 
-On Windows, it is also in the Microsoft Store:
+```sh
+sudo snap install newera
+```
 
-[![Get it from Microsoft](https://3dneweraai.com/microsoft-store.svg)](https://apps.microsoft.com/detail/9MT55M4M7B76)
+The installers need no administrator password (except `snap`), add the app to your menu,
+put `newera` on your `PATH` and connect it to Claude Code and Codex if you have them.
+Running the same command again updates it. Uninstall with `install-macos.sh --uninstall`,
+from *Settings → Apps* on Windows, or with `sudo snap remove newera`.
 
-Prefer a plain download?
+<details>
+<summary>Prefer a plain download?</summary>
 
 | [Windows (x64)](https://github.com/3dneweraai/3d-new-era-ai/releases/latest/download/newera-windows-x64.zip) | [macOS Apple Silicon](https://github.com/3dneweraai/3d-new-era-ai/releases/latest/download/newera-macos-apple-silicon.zip) | [macOS Intel](https://github.com/3dneweraai/3d-new-era-ai/releases/latest/download/newera-macos-intel.zip) | [Linux (x64)](https://github.com/3dneweraai/3d-new-era-ai/releases/latest/download/newera-linux-x64.tar.gz) |
 |:---:|:---:|:---:|:---:|
-
-<details>
-<summary>First launch of a plain download</summary>
 
 The builds are not signed with a paid Apple or Microsoft certificate, so the system asks
 once:
@@ -78,7 +131,7 @@ once:
   type (`--uninstall` undoes it). It needs glibc 2.35 or newer: Ubuntu 22.04, Debian 12,
   Fedora 36 or any later release.
 
-The one-line installers skip these prompts.
+The one-line installers and the stores skip these prompts.
 </details>
 
 <details>
@@ -97,50 +150,12 @@ X11, on Linux), and when none works it says so in a dialog. To choose one by han
 A virtual machine with no GPU support can use the [browser editor](https://3dneweraai.com/app/).
 </details>
 
-## Connect your AI
+### Connect your AI
 
-**Hosted, nothing to install.** In Claude or ChatGPT, add a custom connector with the
-address `https://mcp.3dneweraai.com/mcp` and sign in with your email. Step by step:
-<https://3dneweraai.com/connector/>.
-
-**With the desktop app.** The editor serves MCP at `http://127.0.0.1:7878/mcp` while it is
-open (or run `newera serve` for no window). The **AI** menu, or the MCP chip in the status
-bar, shows the snippet for your client, can register it for you, and lists the tools the
-agent calls as it calls them.
-
-**From a browser tab.** Open <https://3dneweraai.com/app/> and switch the MCP on in the
-**AI** panel (Ctrl+Shift+M). The tab gets an address your AI can reach through a small
-relay, because a tab cannot listen on a port. The relay passes messages and stores
-nothing; the project stays in the tab, and the address stops answering when you switch it
-off or close the tab. Treat that address like a password. Video rendering is not offered
-there, since it would hold the tab for minutes.
-
-Then just ask, for example: *"Draw a 4 × 5 m bedroom with a door and a window, furnish it
-and render a photo."*
-
-### The built-in assistant
-
-The editor also has an assistant of its own, in the panel that opens with it (the wand on
-the toolbar opens and closes it): ask in words and it draws, furnishes and renders in the
-open project, and each request undoes with one Ctrl+Z. It uses the same tools as the MCP
-server.
-
-- **On credits (default).** Sign in with your 3D New Era account: new accounts get 20 free
-  cloud photos. The assistant runs on prepaid credits, from Pro (US$ 15 a month or US$ 150
-  a year) or credit packs (1,000 credits for US$ 10, 2,100 for US$ 20), bought through Buy
-  Me a Coffee. Paying with another email? Paste your account's link code (`NE-…`, shown in
-  the panel) in the payment's note.
-- **Free, with your own key or a local model.** In *Edit → Preferences → Advanced: use your
-  own key*, pick Anthropic, OpenAI or OpenRouter and paste your API key, which goes straight
-  to the provider and is billed by it, or pick Ollama and run a model on your machine for
-  nothing. The key stays in the system keychain. Where there is no keychain (a Linux without
-  a desktop session, say), it goes in a file only you can read, `assistant/<provider>.key`
-  in the app's settings folder (`$XDG_CONFIG_HOME/3d-new-era-ai` when that is set, otherwise
-  `~/.config/3d-new-era-ai` on Linux, `~/Library/Application
-  Support/3d-new-era-ai` on macOS, `%APPDATA%\3d-new-era-ai` on Windows); *Forget the key*
-  removes it. In the browser, it stays in the page's storage.
-
-### Client setup
+The editor has a [Model Context Protocol](https://modelcontextprotocol.io) server inside:
+the open standard AI apps use to work with other programs. While the editor is open, your
+AI reaches it at `http://127.0.0.1:7878/mcp`. The **AI** menu shows the exact setup for
+your client and can register it for you.
 
 One click, with the app installed:
 
@@ -148,16 +163,22 @@ One click, with the app installed:
 [![Install in VS Code](https://img.shields.io/badge/VS_Code-Install_newera-0098FF?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=newera&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22newera%22%2C%22args%22%3A%5B%22mcp%22%5D%7D)
 [![Install in VS Code Insiders](https://img.shields.io/badge/VS_Code_Insiders-Install_newera-24bfa5?logo=visualstudiocode&logoColor=white)](https://insiders.vscode.dev/redirect/mcp/install?name=newera&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22newera%22%2C%22args%22%3A%5B%22mcp%22%5D%7D&quality=insiders)
 
-**Claude Desktop:** download `newera-mcp.mcpb` from the
-[latest release](https://github.com/3dneweraai/3d-new-era-ai/releases/latest) and open it.
-
-**Plugins with skills:**
-
-| Client | Command |
-|---|---|
-| Claude Code | `/plugin marketplace add 3dneweraai/3d-new-era-ai`, then `/plugin install 3d-new-era-ai-desktop@3d-new-era-ai` (the app on your screen) or `/plugin install 3d-new-era-ai@3d-new-era-ai` (hosted) |
-| Codex | `codex plugin marketplace add 3dneweraai/3d-new-era-ai` |
-| Gemini CLI | `gemini extensions install https://github.com/3dneweraai/3d-new-era-ai` |
+- **Claude or ChatGPT, nothing to install:** add a custom connector with the address
+  `https://mcp.3dneweraai.com/mcp` and sign in with your email
+  ([step by step](https://3dneweraai.com/connector/)).
+- **Claude Desktop:** download `newera-mcp.mcpb` from the
+  [latest release](https://github.com/3dneweraai/3d-new-era-ai/releases/latest) and open it.
+- **Claude Code:** `/plugin marketplace add 3dneweraai/3d-new-era-ai`, then
+  `/plugin install 3d-new-era-ai-desktop@3d-new-era-ai` (the app on your screen) or
+  `/plugin install 3d-new-era-ai@3d-new-era-ai` (hosted).
+- **Codex:** `codex plugin marketplace add 3dneweraai/3d-new-era-ai`.
+- **Gemini CLI:** `gemini extensions install https://github.com/3dneweraai/3d-new-era-ai`.
+- **In the browser editor:** switch the MCP on in the **AI** panel (Ctrl+Shift+M). The tab
+  gets an address your AI can reach through a small relay, because a tab cannot listen on
+  a port. The relay passes messages and stores nothing; the project stays in the tab, and
+  the address stops answering when you switch it off or close the tab. Treat that address
+  like a password. Video rendering is not offered there, since it would hold the tab for
+  minutes.
 
 <details>
 <summary>Manual setup for each client</summary>
@@ -225,89 +246,113 @@ Over stdio, with the editor open the agent edits the plan in that window; with n
 (or `newera mcp --standalone`) it works on a project of its own.
 </details>
 
-## Showcase
+### The built-in assistant
 
-A real 105 m² apartment, traced from an openly licensed floor plan and furnished, lit
-and photographed by an AI agent through MCP alone: walls from the scan, doors that swing
-the right way, a slatted TV wall, an L kitchen and wardrobes from `cabinet_run`,
-downlights sized by photometry against NBR ISO/CIE 8995-1, and path-traced photos. Every
-image below came out of the editor. **[See how it was built →](docs/SHOWCASE.md)**
+No AI app? The editor has an assistant of its own, in the panel that opens with it (the
+wand on the toolbar opens and closes it). Ask in words and it draws, furnishes and renders
+in the open project, and each request undoes with one Ctrl+Z.
 
-| Floor plan with real finishes | Aerial cutaway |
-|---|---|
-| ![Rendered floor plan with real finishes](docs/images/showcase/13-rendered-plan.jpg) | ![Aerial cutaway of the apartment](docs/images/showcase/12-aerial.jpg) |
+- **On credits (default).** Sign in with your 3D New Era account: new accounts get 20 free
+  cloud photos. The assistant runs on prepaid credits, from Pro (US$ 15 a month or US$ 150
+  a year) or credit packs (1,000 credits for US$ 10, 2,100 for US$ 20), bought through Buy
+  Me a Coffee. Paying with another email? Paste your account's link code (`NE-…`, shown in
+  the panel) in the payment's note.
+- **Free, with your own key or a local model.** In *Edit → Preferences → Advanced: use your
+  own key*, pick Anthropic, OpenAI or OpenRouter and paste your API key, which goes straight
+  to the provider and is billed by it, or pick Ollama and run a model on your machine for
+  nothing. The key stays in the system keychain. Where there is no keychain (a Linux without
+  a desktop session, say), it goes in a file only you can read, `assistant/<provider>.key`
+  in the app's settings folder (`$XDG_CONFIG_HOME/3d-new-era-ai` when that is set, otherwise
+  `~/.config/3d-new-era-ai` on Linux, `~/Library/Application
+  Support/3d-new-era-ai` on macOS, `%APPDATA%\3d-new-era-ai` on Windows); *Forget the key*
+  removes it. In the browser, it stays in the page's storage.
 
-| Daylight | At dusk, lamps on |
-|---|---|
-| ![Living room with slatted TV wall](docs/images/showcase/01-living-window.jpg) | ![Dining table under the pendant at dusk](docs/images/showcase/09-dining-night.jpg) |
-| ![Dining and living toward the window](docs/images/showcase/02-dining-living.jpg) | ![L-shaped kitchen at night](docs/images/showcase/10-kitchen-night.jpg) |
-| ![L-shaped kitchen with terrazzo floor](docs/images/showcase/04-kitchen.jpg) | ![Master bedroom at night](docs/images/showcase/11-master-bedroom-night.jpg) |
+## Join in
 
-| Joinery and rooms | |
-|---|---|
-| ![Slatted TV wall with the TV embedded](docs/images/showcase/03-tv-wall.jpg) | ![Home office with desk and bookcase](docs/images/showcase/05-office.jpg) |
-| ![Master bedroom with tall wardrobe run](docs/images/showcase/07-master-bedroom.jpg) | ![Bathroom with Nero marble wall](docs/images/showcase/08-bathroom.jpg) |
+3D New Era AI is built in the open by people who care about good homes and good tools,
+and there is room for you, whether you write code or not.
 
-## Features
+- 🐛 **Found something off?** [Open an issue](https://github.com/3dneweraai/3d-new-era-ai/issues/new/choose).
+  A screenshot and the steps to get there are worth gold.
+- 💬 **Have an idea or a question?** Bring it to
+  [Discussions](https://github.com/3dneweraai/3d-new-era-ai/discussions).
+- 🌍 **Speak another language?** The editor is translated by people who use it: German,
+  Ukrainian and Russian all came from the community.
+- 📐 **Know your country's building code?** The reviews check rooms against real
+  standards, and [JURISDICTIONS.md](docs/JURISDICTIONS.md) shows how to add a country's.
+- 🖼️ **Made something nice with it?** Share the pictures in Discussions; the best ones
+  can join the showcase.
+- 🦀 **Want to write code?** Start with an issue labeled
+  [good first issue](https://github.com/3dneweraai/3d-new-era-ai/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
+  or [help wanted](https://github.com/3dneweraai/3d-new-era-ai/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22),
+  and read [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- **Plans from anything.** Draw walls, arcs and sloping walls, or drop in a scanned plan
-  at real scale and let `background` find the walls. Opens Sweet Home 3D (`.sh3d`)
-  projects as they are.
-- **Joinery a workshop can build.** Parametric cabinets, wardrobes, slatted panels,
-  countertops with exact sink and cooktop cutouts, plaster coves with LED and modular
-  sofas. `cabinet_run` fills a wall with even modules around doors, windows and corners;
-  `cut_list` exports the boards as CSV or DXF/SVG sheets.
-- **What to buy, in one place.** `quantities` (and *Plan → Quantities…*, one window for
-  every count: wallpaper, the joinery's cut list, the electrical and plumbing points) counts
-  the wallpaper rolls a room takes: strips cut to each wall's height, short pieces over
-  doors and windows taken from the offcuts, the pattern repeat matched (straight or
-  half-drop), nothing behind built-in joinery, and the cutting plan roll by roll as CSV;
-  stretch ceilings: film panels in one direction a room, the one that takes the fewest
-  panels, profile bars, corners, a platform for every light and the height the ceiling ends
-  at; and tiles: floors and walls laid straight,
-  running or diagonal from the start that saves most, cuts from offcuts, adhesive, grout,
-  spacers and the waterproofing of wet rooms; and skirting: boards round the walls, stopping
-  at door casings and fixed units, round the reveal of a doorway with no door, the joints
-  behind furniture, with the corners, connectors and end caps of a fitted system or the
-  mitres and adhesive of a glued one; and door trim: the casings on each side of every door
-  and the jamb extensions where the wall is deeper than the frame; and curtains and blinds:
-  the rod past each window (never past the wall), the curtain and sheer fabric by fullness and
-  fabric width, heading tape, hooks, and a blind to the opening; and paint: walls to the
-  ceiling less doors, windows and built-ins, the window reveals, ceilings on the slope, coats,
-  primer and the mix of cans that leaves least over; and screed and concrete: the rooms'
-  screed in bags of ready mix or cement and sand, with its film and edge strip, and the
-  concrete of each storey's slab, the columns and footings, with the site mix and the usual
-  steel; and masonry: the bricks or blocks of every wall by its construction, their mortar
-  and the lintels over the openings. A summary tab puts every count's shopping list in one,
-  saved as one CSV.
-- **Checked against the people who live there.** An ergonomics review (circulation, beds
-  and bathrooms per person, the kitchen triangle, wheelchair turning space) and lux per
-  room by photometry, each finding tied to its [source](docs/STANDARDS.md) and with the
-  fix ready to apply.
-- **Electrical and plumbing plans** over the same floor plan: circuits and panel, Wi-Fi
-  coverage, runs and checks against NBR 5410, NBR 5626 and NBR 8160.
-- **Pictures that sell the project.** Rendered floor plans with real finishes, elevations
-  and sections, aerial cutaways, path-traced photos with the sun from the compass and the
-  lamps you placed, and videos along a camera path. They render on the CPU, so a headless
-  server can take them too.
-- **Roofs and structure.** Hip, gable and shed roofs generated over the walls, with
-  skylights; walls and glass that follow the roof above; straight, L, U and spiral stairs
-  from their parameters; beams, storeys, pools and decks.
-- **Furniture always true to size.** The catalog is generated by code, so a
-  158 × 208 cm bed is exactly that in the plan, in 3D and in collision checks.
-- **The editor habits of Sweet Home 3D.** A sortable furniture list with CSV export,
-  printing (plan, furniture list and 3D view on A4, A3 or Letter), group and ungroup,
-  align and distribute, per-material colors and images on imported models, and autosave
-  with crash recovery.
-- **Try alternatives safely.** Duplicate the plan into a new tab, change it and compare
-  versions side by side; name checkpoints and come back to them.
-- **Built for agents.** People and agents go through the same undoable commands. Short
-  ids (`w12`), `[x, y]` points in centimeters, compact reads and one-line write replies
-  keep token use low.
-- **Open and extensible.** Plugins in any language over the HTTP API, several people on
-  the same project with named cursors, and exports to PDF, SVG, PNG, GLB and OBJ.
+Getting it running takes three commands, with Rust 1.95 or newer
+([rustup](https://rustup.rs)). On Linux, also
+`libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev`.
 
-## MCP tools
+```sh
+git clone https://github.com/3dneweraai/3d-new-era-ai
+cd 3d-new-era-ai
+make run          # the editor with a sample house
+```
+
+`make release` builds the optimized binary in `target/release/newera`, `make web-serve`
+serves the browser editor at <http://127.0.0.1:8790>, `make check` runs the same checks
+as CI, and `make` lists every command. The [architecture guide](docs/ARCHITECTURE.md)
+explains how the pieces fit.
+
+### Thank you
+
+3D New Era AI is better because these people gave it their time:
+
+- [Eugene Vereshchagin](https://github.com/eugene-vereshchagin): quantity take-offs (wallpaper,
+  stretch ceilings, tiles, skirting, door trim, curtains, paint, screed and concrete, masonry),
+  parametric stairs, roofs generated from the walls, DXF export, printing, autosave, the
+  furniture list, the cut list on the workshop's sheets, the model library and the Russian
+  editor.
+- [Rafael Franco](https://github.com/rfoel): axes in the 3D view, walls brought down to show
+  the rooms, and toolbar fixes.
+- [Illia Kusik](https://github.com/IKQR): the Ukrainian editor.
+- [Mcgee1704](https://github.com/Mcgee1704): the German editor.
+- [Winston](https://github.com/vingchung): opt-in Metal acceleration for photos and videos.
+- [Kadon Dev](https://github.com/kadon-dev): the docked camera control panel and the ideas
+  behind it.
+- [Emile Silvis](https://github.com/emilesilvis): version tabs that no longer cover the plan
+  controls.
+
+And to everyone who opens an issue, tries a release or tells a friend: thank you too.
+
+## Support the project
+
+Everything here is free and stays free. The one paid thing is the
+[built-in assistant](#the-built-in-assistant) on the project's credits, and it also runs
+free with your own key or a local model. Support unlocks nothing extra: it pays for the
+server, the code-signing certificates and the store fees, and buys the time that turns into
+new features.
+
+- **[Sponsor on GitHub](https://github.com/sponsors/leandrodaf)**, monthly from **$1**, or
+  once. Sponsors from $15 a month get their name in this README, sponsors from $50 a month
+  get priority on their feature requests, and companies from $200 a month get their logo
+  here and on the website.
+- **[Buy me a coffee](https://buymeacoffee.com/leandrodaf)** with a one-time donation, no
+  GitHub account needed.
+
+A ⭐ on the repository and a word to a friend help just as much. See
+[support](https://3dneweraai.com/pricing/).
+
+### Sponsors
+
+Thank you to everyone who keeps 3D New Era AI free. Your name or logo can be the first one
+here: [become a sponsor](https://github.com/sponsors/leandrodaf).
+
+## Under the hood
+
+For developers and the curious: what the AI can call, how to run it from a terminal, how
+the code is organized and what the app sends.
+
+<details>
+<summary>MCP tools</summary>
 
 Reads and changes are separate tools: a read never changes the plan, so an AI client can
 run it without asking, and asks before each change.
@@ -352,8 +397,10 @@ The hosted connector adds `projects`, to list and switch between the projects in
 account, and leaves out `feedback`, the plugin tools and `library` / `edit_library` (the
 library is a folder on your machine), which only make sense on your own machine; the
 browser tab leaves out the library tools too.
+</details>
 
-## Command line
+<details>
+<summary>Command line</summary>
 
 ```sh
 newera [FILE]           # desktop editor with the embedded HTTP + MCP server
@@ -368,30 +415,10 @@ required to listen beyond loopback; `NEWERA_LOG` for the log filter;
 `NEWERA_RENDER_THREADS` for photo renders (half the cores by default, up to every core). The server binds to
 loopback by default and validates the `Host` header. On Windows, `newera-gui.exe` opens
 the editor without a console window.
+</details>
 
-## Build from source
-
-You need Rust 1.95 or newer ([rustup](https://rustup.rs)). On Linux, also
-`libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev`.
-
-```sh
-git clone https://github.com/3dneweraai/3d-new-era-ai
-cd 3d-new-era-ai
-make run          # editor + HTTP + MCP, with a sample house
-make release      # optimized binary in target/release/newera
-make web-serve    # browser editor and viewer at http://127.0.0.1:8790
-```
-
-Run `make` to list every command. To host the browser editor yourself, serve `web/` as
-static files, with `.wasm` sent as `application/wasm` and compressed (about 15 MB raw,
-a quarter of that gzipped). No backend or special headers are needed. The public site is
-built by `scripts/site-build.sh` and deployed on every push to `main`.
-
-**Browsers:** Chrome, Edge and Safari 26 use WebGPU. Where it is missing (Firefox today)
-the editor falls back to WebGL 2 and still draws everything; a browser with neither gets a
-message pointing at the download.
-
-### Project layout
+<details>
+<summary>Project layout</summary>
 
 ```text
 crates/
@@ -414,15 +441,16 @@ crates/
   newera             the binary that wires everything together
 ```
 
-## Documentation
+To host the browser editor yourself, serve `web/` as static files, with `.wasm` sent as
+`application/wasm` and compressed (about 15 MB raw, a quarter of that gzipped). No backend
+or special headers are needed. The public site is built by `scripts/site-build.sh` and
+deployed on every push to `main`. Chrome, Edge and Safari 26 use WebGPU; where it is missing
+(Firefox today) the editor falls back to WebGL 2 and still draws everything, and a browser
+with neither gets a message pointing at the download.
+</details>
 
-- [Architecture](docs/ARCHITECTURE.md): crates, the command model, MCP design and security
-- [Standards and sources](docs/STANDARDS.md): where every rule in the reviews comes from
-- [Showcase](docs/SHOWCASE.md): a full apartment built by an agent
-- [Distribution](docs/DISTRIBUTION.md): channels, releases and the hosted service
-- [Roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md)
-
-## Privacy and telemetry
+<details>
+<summary>Privacy and telemetry: crash reports are on by default, and one click turns them off</summary>
 
 The app sends crash reports through Sentry, along with the notes agents leave with the MCP
 `feedback` tool: panics, and minidumps of native crashes (a graphics driver taking the process
@@ -453,57 +481,12 @@ your email, your projects and usage, never the conversation. See the
 Apart from that switch, the desktop app asks GitHub's public API for the latest release when it
 opens, sending nothing about the installation, and says in its status bar when a newer one is
 out.
+</details>
 
-## Support the project
-
-Everything above is free, with no limits, and stays free. The one thing paid is the
-[built-in assistant](#the-built-in-assistant) on the project's credits, and it also runs
-free with your own key or a local model. Support unlocks nothing extra: everyone already
-has everything. It pays for the server, the
-code-signing certificates and the store fees, and buys the time that turns into new
-features. If 3D New Era AI saves you time, you can help in two ways:
-
-- **[Sponsor on GitHub](https://github.com/sponsors/leandrodaf)**, monthly from **$1**, or
-  once. Sponsors from $15 a month get their name in this README, sponsors from $50 a month
-  get priority on their feature requests, and companies from $200 a month get their logo
-  here and on the website.
-- **[Buy me a coffee](https://buymeacoffee.com/leandrodaf)** with a one-time donation, no
-  GitHub account needed.
-
-A ⭐ on the repository and a word to a friend help just as much. See
-[support](https://3dneweraai.com/pricing/).
-
-### Sponsors
-
-Thank you to everyone who keeps 3D New Era AI free. Your name or logo can be the first one
-here: [become a sponsor](https://github.com/sponsors/leandrodaf).
-
-## Special thanks
-
-3D New Era AI is better because these people gave it their time — code, translations, bug
-reports and ideas. Thank you:
-
-- [Eugene Vereshchagin](https://github.com/eugene-vereshchagin) — quantity take-offs (wallpaper,
-  stretch ceilings, tiles, skirting, door trim, curtains, paint, screed and concrete, masonry),
-  parametric stairs, roofs generated from the walls, DXF export, printing, autosave, the
-  furniture list, the cut list on the workshop's sheets, the model library and the Russian
-  editor.
-- [Rafael Franco](https://github.com/rfoel) — axes in the 3D view, walls brought down to show
-  the rooms, and toolbar fixes.
-- [Illia Kusik](https://github.com/IKQR) — the Ukrainian editor.
-- [Mcgee1704](https://github.com/Mcgee1704) — the German editor.
-- [Winston](https://github.com/vingchung) — opt-in Metal acceleration for photos and videos.
-- [Kadon Dev](https://github.com/kadon-dev) — the docked camera control panel and the ideas
-  behind it.
-- [Emile Silvis](https://github.com/emilesilvis) — version tabs that no longer cover the plan
-  controls.
-
-And to everyone who opens an issue, tries a release or tells a friend: thank you too.
-
-## Contributing
-
-Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md); `make check` runs the
-same checks as CI.
+**More reading:** [architecture](docs/ARCHITECTURE.md) ·
+[standards and sources](docs/STANDARDS.md) · [showcase](docs/SHOWCASE.md) ·
+[distribution](docs/DISTRIBUTION.md) · [roadmap](docs/ROADMAP.md) ·
+[changelog](CHANGELOG.md)
 
 ## License
 
