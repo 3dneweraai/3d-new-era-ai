@@ -132,6 +132,38 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Adicionar um andar acima do mais alto" => "Добавить этаж над самым верхним",
         "Afastamento" => "Отступ",
         "Afastar (Ctrl -)" => "Отдалить (Ctrl -)",
+        "Conectar com um clique" => "Подключить в один клик",
+        "Use a IA que você já tem, de graça: um clique e ela já pode desenhar aqui." => {
+            "Используйте свой ИИ бесплатно: один клик — и он рисует здесь."
+        }
+        "encontrado neste computador" => "найден на этом компьютере",
+        "Ver como" => "Как это сделать",
+        "Conectar" => "Подключить",
+        "Roda o comando de registro aqui, sem abrir o terminal." => {
+            "Выполняет команду регистрации здесь, без терминала."
+        }
+        "Acrescenta o 3D New Era AI nas configurações do Claude Desktop, guardando uma cópia das antigas." => {
+            "Добавляет 3D New Era AI в настройки Claude Desktop и сохраняет копию старых."
+        }
+        "Abre o app, que pergunta se pode instalar o servidor." => {
+            "Открывает приложение, которое спросит, можно ли установить сервер."
+        }
+        "Pelo conector na nuvem, com os projetos na sua conta." => {
+            "Через облачный коннектор, с проектами в вашей учётной записи."
+        }
+        "Claude Desktop configurado: feche e abra o Claude Desktop para ele aparecer" => {
+            "Claude Desktop настроен: закройте и снова откройте Claude Desktop"
+        }
+        "Não deu para configurar o Claude Desktop: {}" => {
+            "Не удалось настроить Claude Desktop: {}"
+        }
+        "Ou configure à mão" => "Или настройте вручную",
+        "Usar a IA que você já tem (Claude, ChatGPT, Codex…)" => {
+            "Использовать свой ИИ (Claude, ChatGPT, Codex…)"
+        }
+        "De graça, pelo MCP: a sua IA desenha neste projeto e você vê cada mudança." => {
+            "Бесплатно, через MCP: ваш ИИ рисует в этом проекте, а вы видите каждое изменение."
+        }
         "Ajuda" => "Справка",
         "Quadro de cargas e NBR 5410" => "Таблица нагрузок и NBR 5410",
         "Nenhum circuito: atribua os pontos a circuitos (MCP electrical assign)." => {
