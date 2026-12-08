@@ -28,6 +28,11 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Elevations with a cut (`render_3d` with `view=front|back|left|right` and `cut`) no longer
+  come out grainy and blotted. The walls the plane cuts show a solid cap across their
+  thickness, where their edge-on faces used to make a grainy band, and furniture cut across
+  stays open instead of being painted dark from the inside, which read as a black mass over
+  the room. Doors and windows the plane passes through leave their height out of the cap.
 - "Open editor" under a plan in Claude, ChatGPT and other chats opens that project again in
   a browser that was not signed in to the account. The desktop chat apps sign in in their
   own window and open links in the system browser; there the service sent the project's
