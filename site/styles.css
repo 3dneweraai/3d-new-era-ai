@@ -584,9 +584,11 @@ button { font: inherit; color: inherit; }
 }
 /* The star count comes from GitHub's API and grows: on a tablet it is what
    pushed the bar past the screen. Below 900px the menu's GitHub link stands
-   in for it, as it already did on a phone. */
+   in for it, as it already did on a phone. The seven languages go there too:
+   with touch-sized buttons they pushed a 768px tablet's bar 19px wide. */
 @media (max-width: 900px) {
-  .nav__actions > .stars { display: none; }
+  .nav__actions > .stars, .nav__actions > .lang { display: none; }
+  .nav__menu-foot { display: flex; }
 }
 .stores { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
 .store { display: inline-flex; align-self: flex-start; border-radius: 6px; }
