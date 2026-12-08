@@ -263,6 +263,16 @@ fn painted_on(piece: &Furniture, walls: &[Wall]) -> Option<Furniture> {
     Some(painted)
 }
 
+/// What becomes of a piece with walls brought down.
+enum Covering {
+    /// Drawn as it is.
+    Whole,
+    /// Cut at the walls' height.
+    Cut(Furniture),
+    /// Left out.
+    Gone,
+}
+
 /// A ceiling hung as a piece: its bottom at least this high, cm…
 const CEILING_FROM: f64 = 180.0;
 /// …no thicker than this, cm…
@@ -409,19 +419,20 @@ impl Cutaway {
         })
     }
 
-    /// `piece` cut at [`CUTAWAY_HEIGHT`], when it is a covering on a wall
-    /// brought down and drawn as the catalog draws it; `None` draws it
-    /// whole. A covering from an imported file cannot be cut and goes.
-    fn cut_covering(piece: &Furniture, low: &[&Wall], imported: bool) -> Option<Option<Furniture>> {
+    /// `piece` as drawn with the walls brought down: cut at
+    /// [`CUTAWAY_HEIGHT`] when it is a covering on one of them and drawn as
+    /// the catalog draws it, gone when it comes from an imported file and
+    /// cannot be cut.
+    fn cut_covering(piece: &Furniture, low: &[&Wall], imported: bool) -> Covering {
         if !Self::covering(piece, low) {
-            return None;
+            return Covering::Whole;
         }
         if imported || piece.pitch != 0.0 || piece.roll != 0.0 {
-            return Some(None);
+            return Covering::Gone;
         }
         let mut cut = piece.clone();
         cut.height = CUTAWAY_HEIGHT - piece.elevation;
-        Some(Some(cut))
+        Covering::Cut(cut)
     }
 
     /// Whether `top` is a ceiling hung as a piece — a lowered plasterboard
@@ -643,12 +654,14 @@ impl Mesh {
                         .then(|| painted_on(piece, &view.walls))
                         .flatten();
                     let piece = painted.as_ref().unwrap_or(piece);
-                    let cut =
-                        cutaway.and_then(|_| Cutaway::cut_covering(piece, &low, model.is_some()));
+                    let cut = match cutaway {
+                        Some(_) => Cutaway::cut_covering(piece, &low, model.is_some()),
+                        None => Covering::Whole,
+                    };
                     let piece = match &cut {
-                        Some(None) => continue,
-                        Some(Some(cut)) => cut,
-                        None => piece,
+                        Covering::Gone => continue,
+                        Covering::Cut(cut) => cut,
+                        Covering::Whole => piece,
                     };
                     let local = model.unwrap_or_else(|| newera_catalog::piece_mesh(piece));
                     mesh.add_piece(piece, &local, base, highlight);
