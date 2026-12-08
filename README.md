@@ -35,7 +35,7 @@ it happens, and any of them goes back with Ctrl+Z. You can keep drawing by hand 
 time: you and the AI edit the same project.
 
 No account, no ads, no watermark. It speaks English, Portuguese, Spanish, French,
-Ukrainian and Russian.
+German, Ukrainian, Russian and Chinese.
 
 ## Made with it
 

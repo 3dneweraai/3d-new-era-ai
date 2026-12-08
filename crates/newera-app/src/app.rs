@@ -288,6 +288,7 @@ impl NewEraApp {
     ) -> Self {
         let mut fonts = egui::FontDefinitions::default();
         crate::icon::add_to_fonts(&mut fonts);
+        crate::i18n::add_fonts(&mut fonts);
         cc.egui_ctx.set_fonts(fonts);
         crate::theme::apply(&cc.egui_ctx);
 

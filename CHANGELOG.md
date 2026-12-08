@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The editor speaks Simplified Chinese: "简体中文" in Ajuda › Idioma / Language, or a `zh_*`
+  locale (`NEWERA_LANG=zh`). Chinese is the second language of the people who visit the
+  site, after English, and the editor had none of its characters: it now carries a cut of
+  Noto Sans CJK SC (the 3,755 most common characters and every one the translation uses,
+  under 1 MB, OFL), as the last of its fonts so Latin and Cyrillic text keep theirs.
+  Numbers take a decimal point, and counts one form, as Chinese writes them.
+- The site speaks German, Russian and Chinese, the languages of one visitor in five after
+  English. German and Russian were already in the editor, and their visitors landed on an
+  English page.
+
+### Fixed
+
+- The site's "Copy" button said "Copiado" once pressed, in Portuguese, to whoever read it
+  in Spanish or French.
+
 ## [3.10.0] - 2026-12-07
 
 ### Changed

@@ -140,7 +140,7 @@ button { font: inherit; color: inherit; }
 .nav__links a:hover { color: var(--ink); }
 .nav__actions { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .lang { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 999px; padding: 3px; }
-.lang button { border: 0; background: none; font: 500 12px/1 var(--mono); padding: 7px 9px; border-radius: 999px; cursor: pointer; color: var(--graphite); }
+.lang button { border: 0; background: none; font: 500 12px/1 var(--mono); padding: 7px 9px; border-radius: 999px; cursor: pointer; color: var(--graphite); white-space: nowrap; }
 .lang button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
 /* GitHub, with the star count when the API answers */
@@ -410,7 +410,7 @@ button { font: inherit; color: inherit; }
   .nav__actions { gap: 8px; }
   .brand { font-size: 15px; gap: 8px; }
   .brand__mark { width: 21px; height: 21px; }
-  /* Four languages and a star count do not fit next to the brand and the
+  /* Seven languages and a star count do not fit next to the brand and the
      button that matters: they move into the menu. */
   .nav__actions > .lang, .nav__actions > .stars { display: none; }
   .nav__menu-foot { display: flex; }

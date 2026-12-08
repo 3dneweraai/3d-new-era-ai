@@ -35,7 +35,7 @@ acontece, e qualquer uma volta com Ctrl+Z. Você pode continuar desenhando à m�
 tempo: você e a IA editam o mesmo projeto.
 
 Sem conta, sem anúncios, sem marca d'água. Fala português, inglês, espanhol, francês,
-ucraniano e russo.
+alemão, ucraniano, russo e chinês.
 
 ## Feito com ele
 
