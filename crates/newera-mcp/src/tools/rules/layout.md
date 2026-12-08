@@ -57,6 +57,11 @@ the `key` it is accepted by and the elements involved (name, bounds and z).
   falls back to). Rename the misleading part or set the angle. Handles weigh most.
 - **loose_opening**: a door or window in no wall — a passage drawn as a panel — which reads
   as an opening in every schedule and opens nothing.
+- **misaligned_end**: a free wall end that stops a few centimetres short of, or past, the
+  face or the drawn end of another wall square to it. Walls are kept by their middle line:
+  a wall that meets another is drawn on to that wall's face, a free one stops on its line,
+  so two walls "as long" end half a thickness apart. `fix` gives where the end goes, or
+  `edit_walls` action=align with `id`, `end` and `to`.
 - **outgrew_niche**: an appliance its host stopped holding after the joinery was resized
   around it, with how far it sticks out. Built-in pieces are left out of the overlap check
   by design, which is why nothing else notices.

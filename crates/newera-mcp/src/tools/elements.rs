@@ -39,14 +39,25 @@ pub(crate) struct IdsParams {
 #[allow(dead_code)] // a schema, never built
 pub(crate) struct WallsSchema {
     /// What to do with the walls.
-    #[schemars(extend("enum" = ["split", "merge"]))]
+    #[schemars(extend("enum" = ["split", "merge", "align"]))]
     action: String,
-    /// For `split`: the wall to split.
+    /// For `split` and `align`: the wall.
     id: Option<String>,
     /// For `split`: where along the wall, 0..1 (default 0.5).
     t: Option<f64>,
     /// For `merge`: the walls to join, in order along the line they make.
     ids: Option<Vec<String>>,
+    /// For `align`: which end moves, `a` or `b`.
+    end: Option<String>,
+    /// For `align`: the wall to line up with.
+    to: Option<String>,
+}
+/// `edit_walls` action=align.
+#[derive(Debug, Deserialize, JsonSchema)]
+pub(crate) struct AlignParams {
+    id: String,
+    end: String,
+    to: String,
 }
 #[derive(Debug, Deserialize, JsonSchema)]
 pub(crate) struct DeleteParams {
@@ -597,16 +608,57 @@ impl NewEraMcp {
         Ok(applied(&doc, &before))
     }
     #[tool(
-        description = "Split a wall in two, or join walls into one. split {id, t?} cuts a wall into two joined walls at t (0..1, default 0.5). merge {ids} joins walls running along one line — the wall a partition interrupted, a stretch imported as many segments, the same wall drawn twice: the longest keeps its id and its build (thickness, height, type, finishes) and spans them all, the others are deleted, doors and windows stay where they are, and a gap between them is closed. The reply names the ids that result."
+        description = "Split a wall in two, or join walls into one. split {id, t?} cuts a wall into two joined walls at t (0..1, default 0.5). merge {ids} joins walls running along one line — the wall a partition interrupted, a stretch imported as many segments, the same wall drawn twice: the longest keeps its id and its build (thickness, height, type, finishes) and spans them all, the others are deleted, doors and windows stay where they are, and a gap between them is closed. align {id, end a|b, to} puts a free end on the face or drawn end of wall `to`, as the plan shows it, not its middle line. The reply names the ids that result."
     )]
     pub(crate) fn edit_walls(
         &self,
         Parameters(Raw(mut args, _)): Parameters<Raw<WallsSchema>>,
     ) -> Result<String, ErrorData> {
-        match take_action(&mut args, "action", &["split", "merge"], None)?.as_str() {
+        match take_action(&mut args, "action", &["split", "merge", "align"], None)?.as_str() {
             "split" => self.split_wall(Parameters(forward(args)?)),
+            "align" => self.align_wall(Parameters(forward(args)?)),
             _ => self.merge_walls(Parameters(forward(args)?)),
         }
+    }
+    /// Puts a wall's free end on another wall's face or drawn end.
+    pub(crate) fn align_wall(
+        &self,
+        Parameters(p): Parameters<AlignParams>,
+    ) -> Result<String, ErrorData> {
+        let id: newera_core::WallId = p.id.parse().map_err(|e| invalid(format!("{e}")))?;
+        let to: newera_core::WallId = p.to.parse().map_err(|e| invalid(format!("{e}")))?;
+        let at_start = match p.end.as_str() {
+            "a" | "start" => true,
+            "b" | "end" => false,
+            other => return Err(invalid(format!("end `{other}`: `a` or `b`"))),
+        };
+        let mut doc = self.document.write();
+        let wall = doc
+            .home()
+            .wall(id)
+            .cloned()
+            .ok_or_else(|| invalid(format!("{id} is not a wall")))?;
+        let walls = doc.home().level_view(wall.level).walls;
+        let (end, anchor) = if at_start {
+            (wall.start, wall.end)
+        } else {
+            (wall.end, wall.start)
+        };
+        let line = newera_core::wall_ends::line_up_with(&walls, Some(id), anchor, end, to)
+            .ok_or_else(|| {
+                invalid(format!(
+                    "{to} has no face or end square to {id} on its storey"
+                ))
+            })?;
+        let mut moved = wall;
+        if at_start {
+            moved.start = line.end;
+        } else {
+            moved.end = line.end;
+        }
+        doc.execute(newera_core::Command::update(moved))
+            .map_err(core)?;
+        Ok(ok(&doc, &[id.to_string()]))
     }
     /// Splits a wall into two joined walls at `t`.
     pub(crate) fn split_wall(

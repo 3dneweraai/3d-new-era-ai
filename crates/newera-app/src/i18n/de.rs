@@ -803,6 +803,8 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "PDF 1:50…" => "PDF 1:50…",
         "PNG…" => "PNG…",
         "Paredes" => "Wände",
+        "pelo eixo" => "in der Achse",
+        "por fora" => "gesamt",
         "A face de cada parede virada para este cômodo" => {
             "Die Seite jeder Wand, die zu diesem Raum zeigt"
         }

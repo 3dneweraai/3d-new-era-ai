@@ -276,7 +276,7 @@ impl PlanView {
                 }
                 if let (Some(drag), Some(current)) = (self.drag.clone(), raw) {
                     let snapped = self.drag_target(&home, &drag, current, magnetism);
-                    if let Drag::Move { .. } = drag {
+                    if let Drag::Move { .. } | Drag::WallPoint { .. } = drag {
                         for g in &self.guides.guides {
                             overlays.push(Overlay::Guide(g.a, g.b, g.center));
                         }
@@ -292,7 +292,12 @@ impl PlanView {
                             if let Drag::WallPoint { id, .. } | Drag::WallArc { id } = drag
                                 && let Some(w) = scratch.home().wall(id)
                             {
-                                overlays.push(Overlay::WallLength(w.clone()));
+                                let walls = &scratch.home().walls;
+                                let drawn = walls
+                                    .iter()
+                                    .position(|x| x.id == id)
+                                    .map(|i| newera_core::wall_ends::drawn_length(walls, i));
+                                overlays.push(Overlay::WallLength(w.clone(), drawn));
                             }
                             preview = Some(scratch.home().clone());
                         }
@@ -838,7 +843,16 @@ impl PlanView {
                 } else {
                     (w.end, w.start)
                 };
-                magnet::snap_segment(home, fixed, current, zoom, &[moving])
+                let (end, guide) =
+                    magnet::snap_wall_end(home, fixed, current, zoom, &[moving], Some(w));
+                if let Some((a, b)) = guide {
+                    self.guides.guides.push(guides::Guide {
+                        a,
+                        b,
+                        center: false,
+                    });
+                }
+                end
             }),
             Drag::RoomPoint { id, index } => match home.element(*id) {
                 Some(Element::Room(r)) => {
@@ -890,8 +904,13 @@ impl PlanView {
             }
         }
         let Some(p) = raw else { return };
+        let mut guide = None;
         let target = match self.wall_chain {
-            Some(anchor) if magnetism => magnet::snap_segment(home, anchor, p, zoom, &[]),
+            Some(anchor) if magnetism => {
+                let (end, line) = magnet::snap_wall_end(home, anchor, p, zoom, &[], None);
+                guide = line;
+                end
+            }
             None if magnetism => magnet::snap_point(home, p, zoom, &[]),
             _ => p,
         };
@@ -938,10 +957,14 @@ impl PlanView {
                 let wall = Wall::new(WallId(0), anchor, end);
                 let mut walls = home.walls.clone();
                 walls.push(wall.clone());
+                let drawn = newera_core::wall_ends::drawn_length(&walls, walls.len() - 1);
                 overlays.push(Overlay::WallPreview(walls));
-                overlays.push(Overlay::WallLength(wall));
+                overlays.push(Overlay::WallLength(wall, Some(drawn)));
             }
             _ => {}
+        }
+        if let Some((a, b)) = guide {
+            overlays.push(Overlay::Guide(a, b, false));
         }
         overlays.push(Overlay::Cross(target));
     }
@@ -998,7 +1021,7 @@ impl PlanView {
                     paint_scene(painter, rect, &self.camera, &scene, &mut textures, None);
                 }
             }
-            Overlay::WallLength(wall) => {
+            Overlay::WallLength(wall, drawn) => {
                 let (a, b) = (to(wall.start), to(wall.end));
                 let mid = to(wall.point_at(0.5));
                 let mut angle = f64::from((b - a).angle()).to_degrees();
@@ -1011,7 +1034,18 @@ impl PlanView {
                     .atan2(wall.end.x - wall.start.x)
                     .to_degrees()
                     .rem_euclid(360.0);
-                let text = format!("{}  ·  {degrees:.0}°", unit.format_length(wall.length()));
+                // Kept by the middle line, drawn by the faces: where a join
+                // makes them differ, both, so nobody compares the wrong one.
+                let axis = unit.format_length(wall.length());
+                let text = match drawn {
+                    Some(drawn) if (drawn - wall.length()).abs() > 0.5 => format!(
+                        "{axis} {}  ·  {} {}  ·  {degrees:.0}°",
+                        crate::i18n::tr("pelo eixo"),
+                        unit.format_length(*drawn),
+                        crate::i18n::tr("por fora"),
+                    ),
+                    _ => format!("{axis}  ·  {degrees:.0}°"),
+                };
                 #[allow(clippy::cast_possible_truncation)]
                 let normal = egui::emath::Rot2::from_angle(f64::to_radians(angle) as f32)
                     * Vec2::new(0.0, -14.0);
@@ -1122,7 +1156,8 @@ enum Overlay {
     Cross(Point2),
     Box(Point2, Point2),
     WallPreview(Vec<Wall>),
-    WallLength(Wall),
+    /// A wall's length, with how long it is drawn when that is known.
+    WallLength(Wall, Option<f64>),
     Polygon(Vec<Point2>),
     /// Open polyline being drawn.
     Path(Vec<Point2>),

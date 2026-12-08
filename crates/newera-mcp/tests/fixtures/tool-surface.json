@@ -2846,19 +2846,24 @@
       "readOnlyHint": false,
       "title": "Split or merge walls"
     },
-    "description": "Split a wall in two, or join walls into one. split {id, t?} cuts a wall into two joined walls at t (0..1, default 0.5). merge {ids} joins walls running along one line — the wall a partition interrupted, a stretch imported as many segments, the same wall drawn twice: the longest keeps its id and its build (thickness, height, type, finishes) and spans them all, the others are deleted, doors and windows stay where they are, and a gap between them is closed. The reply names the ids that result.",
+    "description": "Split a wall in two, or join walls into one. split {id, t?} cuts a wall into two joined walls at t (0..1, default 0.5). merge {ids} joins walls running along one line — the wall a partition interrupted, a stretch imported as many segments, the same wall drawn twice: the longest keeps its id and its build (thickness, height, type, finishes) and spans them all, the others are deleted, doors and windows stay where they are, and a gap between them is closed. align {id, end a|b, to} puts a free end on the face or drawn end of wall `to`, as the plan shows it, not its middle line. The reply names the ids that result.",
     "inputSchema": {
       "properties": {
         "action": {
           "description": "What to do with the walls",
           "enum": [
             "split",
-            "merge"
+            "merge",
+            "align"
           ],
           "type": "string"
         },
+        "end": {
+          "description": "For `align`: which end moves, `a` or `b`",
+          "type": "string"
+        },
         "id": {
-          "description": "For `split`: the wall to split",
+          "description": "For `split` and `align`: the wall",
           "type": "string"
         },
         "ids": {
@@ -2871,6 +2876,10 @@
         "t": {
           "description": "For `split`: where along the wall, 0..1 (default 0.5)",
           "type": "number"
+        },
+        "to": {
+          "description": "For `align`: the wall to line up with",
+          "type": "string"
         }
       },
       "required": [
@@ -3800,7 +3809,7 @@
       "readOnlyHint": true,
       "title": "Check the layout"
     },
-    "description": "Layout problems on a storey — pieces colliding or clashing, blocked doors and windows: overlap, blocked, opens_into, in_wall, blocks_door, blocks_passage, blocks_window, no_door, backwards, faces_away, turned, unrated_light, unclear_front, loose_opening, outgrew_niche, outside_rooms, loose and above_ceiling, as {kind: [rows]}; {} means none. Every row is an object with the `key` it is accepted by and the elements involved (name, bounds, z). Overlaps are classified collision (a real clash, first), nesting, served or cross_level, with extent [x,y,z] cm, counted in overlap_kinds. accepted {key, kind, why, extent} lists findings `accept` marked right as drawn; orphaned [[key, reason]] acceptances whose finding is gone. What each problem means and how to fix it: `rules` topic=layout. level: a storey id or `all` (default the one shown); areas {name|id: m²} compares room areas with a reference drawing.",
+    "description": "Layout problems on a storey — pieces colliding or clashing, blocked doors and windows: overlap, blocked, opens_into, in_wall, blocks_door, blocks_passage, blocks_window, no_door, backwards, faces_away, turned, unrated_light, unclear_front, loose_opening, misaligned_end, outgrew_niche, outside_rooms, loose and above_ceiling, as {kind: [rows]}; {} means none. Every row is an object with the `key` it is accepted by and the elements involved (name, bounds, z). Overlaps are classified collision (a real clash, first), nesting, served or cross_level, with extent [x,y,z] cm, counted in overlap_kinds. accepted {key, kind, why, extent} lists findings `accept` marked right as drawn; orphaned [[key, reason]] acceptances whose finding is gone. What each problem means and how to fix it: `rules` topic=layout. level: a storey id or `all` (default the one shown); areas {name|id: m²} compares room areas with a reference drawing.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -3855,6 +3864,9 @@
           "type": "array"
         },
         "loose_opening": {
+          "type": "array"
+        },
+        "misaligned_end": {
           "type": "array"
         },
         "no_door": {

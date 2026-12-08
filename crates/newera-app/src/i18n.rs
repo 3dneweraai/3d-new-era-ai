@@ -3125,6 +3125,8 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
         "PDF 1:50…" => ["PDF 1:50…", "PDF 1:50…", "PDF 1:50…", "PDF 1:50…"],
         "PNG…" => ["PNG…", "PNG…", "PNG…", "PNG…"],
         "Paredes" => ["Walls", "Paredes", "Murs", "Стіни"],
+        "pelo eixo" => ["on the centre line", "por el eje", "à l'axe", "по осі"],
+        "por fora" => ["overall", "total", "hors tout", "загалом"],
         "A face de cada parede virada para este cômodo" => [
             "The face of each wall that looks into this room",
             "La cara de cada pared que da a esta habitación",

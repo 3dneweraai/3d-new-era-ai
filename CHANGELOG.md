@@ -29,6 +29,14 @@ All notable changes to this project are documented here. The format follows
   wood, an image) to the face of every wall that looks into the room, and leaves their other
   faces and the room next door alone. Until now a wall could only be painted from its own
   dialog, side by side as "Lado esquerdo" and "Lado direito".
+- Free wall ends line up by the faces. Walls are kept by their middle line: one that meets a
+  wall is drawn on to that wall's outer face, one that stops free ends on its line, so two
+  walls "as long" ended half a thickness apart. Drawing or dragging a free end within 10 cm
+  of a face or a drawn end of another wall square to it now stops it on that line, with a
+  dashed guide up to it. Where a join makes the drawn length differ from the middle line,
+  the length shown while drawing gives both ("pelo eixo", "por fora"). The layout review
+  reports a free end a few centimetres off such a line as `misaligned_end`, with where it
+  goes, and `edit_walls` action=align {id, end, to} puts it there.
 
 ### Fixed
 

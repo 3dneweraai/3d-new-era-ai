@@ -54,6 +54,7 @@ pub mod text;
 mod units;
 pub mod vfs;
 pub mod vocabulary;
+pub mod wall_ends;
 mod wallrun;
 pub mod wifi;
 
