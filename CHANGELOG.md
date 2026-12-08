@@ -6,6 +6,23 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.10.1] - 2026-12-08
+
+### Fixed
+
+- The Snap Store package opens on a computer with an NVIDIA card. snapd hands the snap the
+  NVIDIA driver, with its Vulkan driver file in a folder the Vulkan loader was not told to
+  look in, so the editor found no graphics adapter, every fallback failed the same way and
+  the window closed before drawing. The snap now adds that folder, and its CI checks it.
+
+### Changed
+
+- The README opens on what a person gets: a banner, the Microsoft Store and Snap Store
+  badges, a short example of asking the AI, the showcase and the features in plain words,
+  with a section on the ways to help, code or not. The technical reference (MCP tools,
+  command line, project layout, privacy and telemetry) is folded below, unchanged. The
+  Portuguese README follows the same layout.
+
 ## [3.10.0] - 2026-12-07
 
 ### Changed
@@ -2051,7 +2068,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.0...HEAD
+[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.1...HEAD
+[3.10.1]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.0...v3.10.1
 [3.10.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.9.0...v3.10.0
 [3.9.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.8.0...v3.9.0
 [3.8.0]: https://github.com/leandrodaf/3d-new-era-ai/compare/v3.7.1...v3.8.0
