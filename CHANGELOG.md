@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The editor speaks Arabic: "العربية" in Ajuda › Idioma / Language, or an `ar_*` locale
+  (`NEWERA_LANG=ar`), Modern Standard Arabic as Saudi Arabia and the Gulf read it. It carries
+  Vazirmatn UI (OFL) for the letters, first among the fonts only in Arabic: egui's HarfBuzz
+  shaper joins the letters and lays a run out right to left, but splits runs by font, so a
+  Latin font first would make each word a run and the words read left to right. egui has no
+  bidi of its own, so numbers, shortcuts and file names inside Arabic text are turned
+  around before it shapes them, and long sentences are broken into lines that each start on
+  an Arabic word, since egui wraps a line after shaping it. Counts take three forms (1 جدار,
+  3 جدران, 11 جدار), and numbers a decimal point. The panels still lay out left to right.
 - The skills reach everyone who adds 3D New Era AI as a connector, with no plugin: "Design a
   home", "Trace a floor plan" and "Kitchens and joinery" are MCP prompts of the hosted
   server and of `newera mcp`. Claude on the web and on the phone lists them in the
@@ -32,15 +41,6 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- The editor speaks Arabic: "العربية" in Ajuda › Idioma / Language, or an `ar_*` locale
-  (`NEWERA_LANG=ar`), Modern Standard Arabic as Saudi Arabia and the Gulf read it. It carries
-  Vazirmatn UI (OFL) for the letters, first among the fonts only in Arabic: egui's HarfBuzz
-  shaper joins the letters and lays a run out right to left, but splits runs by font, so a
-  Latin font first would make each word a run and the words read left to right. egui has no
-  bidi of its own, so numbers, shortcuts and file names inside Arabic text are turned
-  around before it shapes them, and long sentences are broken into lines that each start on
-  an Arabic word, since egui wraps a line after shaping it. Counts take three forms (1 جدار,
-  3 جدران, 11 جدار), and numbers a decimal point. The panels still lay out left to right.
 - The editor speaks Simplified Chinese: "简体中文" in Ajuda › Idioma / Language, or a `zh_*`
   locale (`NEWERA_LANG=zh`). Chinese is the second language of the people who visit the
   site, after English, and the editor had none of its characters: it now carries a cut of
