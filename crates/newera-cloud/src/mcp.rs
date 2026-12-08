@@ -41,7 +41,7 @@ fn unauthorized(app: &AppState) -> Response {
 
 /// `POST /mcp`: one JSON-RPC message, or a batch.
 pub async fn post(State(app): State<AppState>, headers: HeaderMap, body: String) -> Response {
-    let Some(account) = oauth::bearer(&app, &headers).await else {
+    let Some((account, client)) = oauth::caller(&app, &headers).await else {
         return unauthorized(&app);
     };
     if !app.limits.allow(
@@ -61,6 +61,7 @@ pub async fn post(State(app): State<AppState>, headers: HeaderMap, body: String)
         Value::Array(batch) => {
             let mut answers = Vec::new();
             for message in &batch {
+                count(&app, &client, message).await;
                 if let Some(answer) = answer(&app, &account, message).await {
                     answers.push(answer);
                 }
@@ -71,10 +72,96 @@ pub async fn post(State(app): State<AppState>, headers: HeaderMap, body: String)
                 Json(Value::Array(answers)).into_response()
             }
         }
-        message => match answer(&app, &account, &message).await {
-            Some(answer) => Json(answer).into_response(),
-            None => StatusCode::ACCEPTED.into_response(),
-        },
+        message => {
+            count(&app, &client, &message).await;
+            match answer(&app, &account, &message).await {
+                Some(answer) => Json(answer).into_response(),
+                None => StatusCode::ACCEPTED.into_response(),
+            }
+        }
+    }
+}
+
+/// What a message counts as in `mcp_usage`, if anything: the handshake (and
+/// the client it names), the tool list, and each tool called. Notifications,
+/// pings and pages are not counted. A tool the service does not have counts
+/// as `call:unknown`, so a client cannot fill the table with names.
+fn events(message: &Value, known: impl Fn(&str) -> bool) -> Vec<String> {
+    if message.get("id").is_none() {
+        return Vec::new();
+    }
+    let params = message.get("params");
+    match message.get("method").and_then(Value::as_str) {
+        Some("initialize") => {
+            let info = params.and_then(|p| p.get("clientInfo"));
+            let said = |key: &str| {
+                info.and_then(|i| i.get(key))
+                    .and_then(Value::as_str)
+                    .unwrap_or_default()
+            };
+            let name = format!("{} {}", said("name"), said("version"));
+            vec!["initialize".to_owned(), format!("client:{}", label(&name))]
+        }
+        Some("tools/list") => vec!["tools/list".to_owned()],
+        Some("tools/call") => {
+            let name = params
+                .and_then(|p| p.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or_default();
+            let name = if known(name) { name } else { "unknown" };
+            vec![format!("call:{name}")]
+        }
+        _ => Vec::new(),
+    }
+}
+
+/// A name a client gave, fit to be counted under: letters, digits and a few
+/// marks, at most 48 of them. Nothing left: `unnamed`.
+fn label(text: &str) -> String {
+    let kept: String = text
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || " ._-/:@()".contains(*c))
+        .take(48)
+        .collect();
+    let kept = kept.split_whitespace().collect::<Vec<_>>().join(" ");
+    if kept.is_empty() {
+        "unnamed".to_owned()
+    } else {
+        kept
+    }
+}
+
+/// Whether the service has a tool by this name: the editor's, its own, or a
+/// remote renderer's.
+fn known_tool(app: &AppState, name: &str) -> bool {
+    static EDITOR: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let editor = EDITOR.get_or_init(|| {
+        newera_mcp::tools()
+            .into_iter()
+            .map(|t| t.name.to_string())
+            .collect()
+    });
+    editor.iter().any(|t| t == name)
+        || newera_mcp::surface::HOSTED_ONLY.contains(&name)
+        || app.engine.remote_only(name)
+}
+
+/// Counts the message in `mcp_usage`. A count that fails is logged and the
+/// call goes on: the numbers are for us, the call is for the person.
+async fn count(app: &AppState, client: &str, message: &Value) {
+    let client = label(client);
+    for event in events(message, |name| known_tool(app, name)) {
+        let counted = sqlx::query(
+            "insert into mcp_usage (day, client, event, calls) values (current_date, $1, $2, 1)
+             on conflict (day, client, event) do update set calls = mcp_usage.calls + 1",
+        )
+        .bind(&client)
+        .bind(&event)
+        .execute(&app.db)
+        .await;
+        if let Err(err) = counted {
+            tracing::warn!("mcp_usage: {err}");
+        }
     }
 }
 
@@ -280,6 +367,38 @@ mod tests {
                 "the instructions leave out {name}"
             );
         }
+    }
+
+    /// The handshake counts with the client it names; a call with its tool,
+    /// or as `unknown` when there is no such tool; notifications not at all.
+    #[test]
+    fn what_a_message_counts_as() {
+        let known = |name: &str| name == "create";
+        let hello = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize",
+            "params": {"clientInfo": {"name": "Cursor", "version": "2.1.0"}}});
+        assert_eq!(events(&hello, known), ["initialize", "client:Cursor 2.1.0"]);
+        let bare = json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}});
+        assert_eq!(events(&bare, known), ["initialize", "client:unnamed"]);
+        let list = json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list"});
+        assert_eq!(events(&list, known), ["tools/list"]);
+        let call = json!({"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "create"}});
+        assert_eq!(events(&call, known), ["call:create"]);
+        let made_up = json!({"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "x'; drop"}});
+        assert_eq!(events(&made_up, known), ["call:unknown"]);
+        let note = json!({"jsonrpc": "2.0", "method": "notifications/initialized"});
+        assert!(events(&note, known).is_empty());
+        let ping = json!({"jsonrpc": "2.0", "id": 5, "method": "ping"});
+        assert!(events(&ping, known).is_empty());
+    }
+
+    /// A client's name is kept short and plain, whatever it sends.
+    #[test]
+    fn a_client_name_is_kept_short_and_plain() {
+        assert_eq!(label("ChatGPT"), "ChatGPT");
+        assert_eq!(label("  claude-code   2.0.14 "), "claude-code 2.0.14");
+        assert_eq!(label("<script>\u{0}é"), "script");
+        assert_eq!(label(""), "unnamed");
+        assert_eq!(label(&"a".repeat(500)).len(), 48);
     }
 
     /// No hosted tool works without the account, and each one says so.

@@ -395,7 +395,7 @@ async fn an_ai_client_is_allowed_in_and_reaches_the_tab() {
     let (status, hello) = mcp(
         &base,
         &access,
-        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}}),
+        json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "clientInfo": {"name": "Cursor", "version": "2.1.0"}}}),
     )
     .await;
     assert_eq!(status, 200);
@@ -457,6 +457,30 @@ async fn an_ai_client_is_allowed_in_and_reaches_the_tab() {
         "{home}"
     );
     let listed = call(41, "projects", json!({})).await;
+    // Each of these was counted, by client and day, with no account in sight;
+    // a tool the service does not have counts as `unknown`.
+    let made_up = call(42, "no_such_tool", json!({})).await;
+    assert_eq!(made_up["isError"], true, "{made_up}");
+    let counted: Vec<(String, String, i32)> =
+        sqlx::query_as("select client, event, calls from mcp_usage order by event")
+            .fetch_all(&state.db)
+            .await
+            .unwrap();
+    let client = "Test bclient/b";
+    for (event, calls) in [
+        ("call:create", 1),
+        ("call:home", 1),
+        ("call:projects", 1),
+        ("call:unknown", 1),
+        ("client:Cursor 2.1.0", 1),
+        ("initialize", 1),
+        ("tools/list", 1),
+    ] {
+        assert!(
+            counted.contains(&(client.to_owned(), event.to_owned(), calls)),
+            "{event} counted once: {counted:?}"
+        );
+    }
     let listed: Value =
         serde_json::from_str(listed["content"][0]["text"].as_str().unwrap()).unwrap();
     assert_eq!(listed["rows"][0][0], "Projeto 1");
