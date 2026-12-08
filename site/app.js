@@ -74,6 +74,7 @@
     "dl.h1": "Download and start now.", "dl.h2": "Free, no account, no administrator password.",
     "dl.files": "Or download the file",
     "dl.store": "Get it from Microsoft",
+    "dl.snap": "Get it from the Snap Store",
     "dl.first": "First launch of a downloaded file",
     "dl.firstp": "The apps aren't signed with a paid Apple or Microsoft certificate, so the system asks once. <b>Windows:</b> open <code>newera-gui.exe</code> and, if SmartScreen shows up, click <i>More info → Run anyway</i>. <b>macOS:</b> move the app to Applications, right-click → <i>Open</i> (macOS 15+: <i>Settings → Privacy &amp; Security → Open Anyway</i>). The command above skips these prompts.",
     "dl.notes": "release notes", "dl.license": "MIT or Apache 2.0",
@@ -200,6 +201,7 @@
     "dl.h2": "Gratis, sin cuenta, sin contraseña de administrador.",
     "dl.files": "O descargue el archivo",
     "dl.store": "Consíguelo en Microsoft",
+    "dl.snap": "Disponible en Snap Store",
     "dl.first": "Primera vez que abre un archivo descargado",
     "dl.firstp": "Las apps no están firmadas con un certificado de pago de Apple ni de Microsoft, así que el sistema pregunta una vez. <b>Windows:</b> abra <code>newera-gui.exe</code> y, si aparece SmartScreen, pulse <i>Más información → Ejecutar de todas formas</i>. <b>macOS:</b> mueva la app a Aplicaciones, clic derecho → <i>Abrir</i> (macOS 15+: <i>Ajustes → Privacidad y seguridad → Abrir igualmente</i>). El comando de arriba evita estos avisos.",
     "dl.notes": "notas de la versión",
@@ -339,6 +341,7 @@
     "dl.h2": "Gratuit, sans compte, sans mot de passe administrateur.",
     "dl.files": "Ou téléchargez le fichier",
     "dl.store": "Obtenir sur Microsoft",
+    "dl.snap": "Disponible sur Snap Store",
     "dl.first": "Première ouverture d'un fichier téléchargé",
     "dl.firstp": "Les applications ne sont pas signées avec un certificat payant Apple ou Microsoft : le système pose donc la question une fois. <b>Windows :</b> ouvrez <code>newera-gui.exe</code> et, si SmartScreen apparaît, cliquez sur <i>Informations complémentaires → Exécuter quand même</i>. <b>macOS :</b> déplacez l'app dans Applications, clic droit → <i>Ouvrir</i> (macOS 15+ : <i>Réglages → Confidentialité et sécurité → Ouvrir quand même</i>). La commande ci-dessus évite ces messages.",
     "dl.notes": "notes de version",
@@ -372,8 +375,8 @@
       winAfter: "Instala em segundos, cria atalho no Menu Iniciar e na Área de Trabalho e aparece em Configurações → Aplicativos para desinstalar.",
       macLead: "Abra o <b>Terminal</b> (⌘ + espaço → “Terminal”) e cole:",
       macAfter: "Baixa a versão certa para Apple Silicon ou Intel, coloca o app no Launchpad e não pede senha. Rode de novo para atualizar.",
-      linLead: "Baixe, descompacte e abra:",
-      linAfter: "Precisa das bibliotecas de janela do sistema (já presentes na maioria das distribuições com desktop).",
+      linLead: "No terminal, ou pela <b>Central de Aplicativos</b> do Ubuntu (procure “3D New Era AI”):",
+      linAfter: "Vem da Snap Store e se atualiza sozinho. Prefere o arquivo .tar.gz? Ele está ao lado.",
       dlWin: "Baixar para Windows", dlMac: "Baixar para Mac", dlLinux: "Baixar para Linux", dlAny: "Baixar grátis",
       where: { claude: "No terminal:", codex: "No terminal:", gemini: "No terminal:", vscode: "No terminal:", cursor: "Arquivo ~/.cursor/mcp.json", desktop: "Configurações → Desenvolvedor → Editar configuração", other: "Nas configurações de MCP do app (Cline, Roo Code, Cherry Studio, LM Studio…)" },
       note: {
@@ -391,8 +394,8 @@
       winAfter: "Se instala en segundos, crea accesos directos en el menú Inicio y el Escritorio, y aparece en Configuración → Aplicaciones para desinstalar.",
       macLead: "Abra el <b>Terminal</b> (⌘ + espacio → «Terminal») y pegue:",
       macAfter: "Descarga la versión correcta para Apple Silicon o Intel, deja la app en el Launchpad y no pide contraseña. Ejecútelo otra vez para actualizar.",
-      linLead: "Descargue, descomprima y abra:",
-      linAfter: "Necesita las bibliotecas de ventanas del sistema (ya presentes en casi toda distribución con escritorio).",
+      linLead: "En la terminal, o desde el <b>Centro de aplicaciones</b> de Ubuntu (busque “3D New Era AI”):",
+      linAfter: "Viene de Snap Store y se actualiza solo. ¿Prefiere el archivo .tar.gz? Está al lado.",
       dlWin: "Descargar para Windows", dlMac: "Descargar para Mac", dlLinux: "Descargar para Linux", dlAny: "Descargar gratis",
       where: { claude: "En el terminal:", codex: "En el terminal:", gemini: "En el terminal:", vscode: "En el terminal:", cursor: "Archivo ~/.cursor/mcp.json", desktop: "Configuración → Desarrollador → Editar configuración", other: "En los ajustes de MCP de la app (Cline, Roo Code, Cherry Studio, LM Studio…)" },
       note: {
@@ -410,8 +413,8 @@
       winAfter: "L'installation prend quelques secondes, ajoute des raccourcis au menu Démarrer et au Bureau, et apparaît dans Paramètres → Applications pour désinstaller.",
       macLead: "Ouvrez le <b>Terminal</b> (⌘ + espace → « Terminal ») et collez :",
       macAfter: "Télécharge la bonne version pour Apple Silicon ou Intel, pose l'app dans le Launchpad et ne demande aucun mot de passe. Relancez-le pour mettre à jour.",
-      linLead: "Téléchargez, décompressez et lancez :",
-      linAfter: "Nécessite les bibliothèques de fenêtrage du système (déjà présentes sur la plupart des distributions avec bureau).",
+      linLead: "Dans le terminal, ou depuis le <b>Centre d'applications</b> d'Ubuntu (cherchez « 3D New Era AI ») :",
+      linAfter: "Il vient du Snap Store et se met à jour tout seul. Vous préférez le fichier .tar.gz ? Il est à côté.",
       dlWin: "Télécharger pour Windows", dlMac: "Télécharger pour Mac", dlLinux: "Télécharger pour Linux", dlAny: "Télécharger gratuitement",
       where: { claude: "Dans un terminal :", codex: "Dans un terminal :", gemini: "Dans un terminal :", vscode: "Dans un terminal :", cursor: "Fichier ~/.cursor/mcp.json", desktop: "Réglages → Développeur → Modifier la configuration", other: "Dans les réglages MCP de l'app (Cline, Roo Code, Cherry Studio, LM Studio…)" },
       note: {
@@ -429,8 +432,8 @@
       winAfter: "Installs in seconds, adds Start menu and desktop shortcuts, and shows up in Settings → Apps to uninstall.",
       macLead: "Open <b>Terminal</b> (⌘ + space → “Terminal”) and paste:",
       macAfter: "Picks the right build for Apple Silicon or Intel, puts the app in Launchpad and never asks for a password. Run it again to update.",
-      linLead: "Download, extract and run:",
-      linAfter: "Needs the system's windowing libraries (already there on most desktop distributions).",
+      linLead: "In a terminal, or from Ubuntu's <b>App Center</b> (search for “3D New Era AI”):",
+      linAfter: "It comes from the Snap Store and updates itself. Prefer the .tar.gz file? It is right beside.",
       dlWin: "Download for Windows", dlMac: "Download for Mac", dlLinux: "Download for Linux", dlAny: "Download free",
       where: { claude: "In a terminal:", codex: "In a terminal:", gemini: "In a terminal:", vscode: "In a terminal:", cursor: "File ~/.cursor/mcp.json", desktop: "Settings → Developer → Edit Config", other: "In the app's MCP settings (Cline, Roo Code, Cherry Studio, LM Studio…)" },
       note: {
@@ -455,10 +458,15 @@
     other: `{\n  "mcp": {\n    "newera": { "type": "remote", "url": "${MCP}" }\n  }\n}`
   };
 
+  // The stores the app is in, by system.
+  const STORE = {
+    windows: "https://apps.microsoft.com/detail/9MT55M4M7B76",
+    linux: "https://snapcraft.io/newera"
+  };
   const OS_CODE = {
     windows: `irm ${RAW}/install-windows.ps1 | iex`,
     mac: `curl -fsSL ${RAW}/install-macos.sh | bash`,
-    linux: `curl -LO https://github.com/${REPO}/releases/latest/download/newera-linux-x64.tar.gz\ntar xzf newera-linux-x64.tar.gz && ./newera/newera`
+    linux: "sudo snap install newera"
   };
 
   // The tab title and the description a link preview shows. The page ships
@@ -649,6 +657,14 @@
     $("[data-os-code]").textContent = OS_CODE[os];
     const label = $("[data-download-label]");
     if (label) label.textContent = detected ? { windows: t.dlWin, mac: t.dlMac, linux: t.dlLinux }[detected] : t.dlAny;
+    // Where a store has the app, the main button goes straight to it: no zip
+    // to unpack, no warning on first launch, and updates on their own. A Mac
+    // still goes to the one-line installer below.
+    const primary = $("[data-download-primary]");
+    if (primary && STORE[detected]) {
+      primary.href = STORE[detected];
+      primary.rel = "noopener";
+    }
   }
   $$(".os button").forEach((b) => b.addEventListener("click", () => { os = b.dataset.os; renderOS(); }));
   $$(".os button").forEach((b, i, all) => b.addEventListener("keydown", (e) => arrowNav(e, all, i)));
@@ -714,6 +730,14 @@
     link.addEventListener("click", () =>
       counted("download", { channel: "file", platform: platformOf(link.getAttribute("href") || "") })
     )
+  );
+  // A store link, in the download section or behind the main button.
+  $$('a[href^="https://apps.microsoft.com/"], a[href^="https://snapcraft.io/"], [data-download-primary]').forEach((link) =>
+    link.addEventListener("click", () => {
+      const href = link.getAttribute("href") || "";
+      if (!/^https:\/\/(apps\.microsoft\.com|snapcraft\.io)\//.test(href)) return;
+      counted("download", { channel: "store", platform: /snapcraft/.test(href) ? "linux" : "windows" });
+    })
   );
   // Copying the install command is the other way out of this page, and the one
   // the installers then report from.
