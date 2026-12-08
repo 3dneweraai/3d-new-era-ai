@@ -656,6 +656,8 @@ struct Asked {
     send: bool,
     /// Open Preferences, where the person's own key is set.
     settings: bool,
+    /// Open the panel that connects the person's own AI over MCP.
+    connect_ai: bool,
 }
 
 /// The panel: beside the plan on a wide screen, over everything on a narrow one.
@@ -696,6 +698,9 @@ pub(crate) fn show(app: &mut NewEraApp, ui: &mut egui::Ui, narrow: bool) {
     credits_window(a, &ctx);
     if asked.settings {
         app.preferences = true;
+    }
+    if asked.connect_ai {
+        app.dialog = Some(crate::dialogs::Dialog::ConnectAi { client: 0 });
     }
     if asked.send {
         send(app, &ctx);
@@ -1120,6 +1125,32 @@ fn empty(ui: &mut egui::Ui, a: &mut Assistant, asked: &mut Asked) {
         )
         .wrap(),
     );
+    ui.add_space(8.0);
+    // People arrive with Claude, ChatGPT or Codex already open and do not
+    // see that it can draw here too, for free: this says so before anything
+    // else is asked of them.
+    let own_ai = egui::Button::new(
+        RichText::new(format!(
+            "{}  {}",
+            icon::ROBOT,
+            crate::i18n::tr("Usar a IA que você já tem (Claude, ChatGPT, Codex…)")
+        ))
+        .strong()
+        .color(t.ink),
+    )
+    .fill(t.card)
+    .stroke(Stroke::new(1.0, t.accent))
+    .corner_radius(10)
+    .min_size(egui::vec2(ui.available_width(), 34.0));
+    if ui
+        .add(own_ai)
+        .on_hover_text(crate::i18n::tr(
+            "De graça, pelo MCP: a sua IA desenha neste projeto e você vê cada mudança.",
+        ))
+        .clicked()
+    {
+        asked.connect_ai = true;
+    }
     ui.add_space(10.0);
     for idea in ideas() {
         if chat::chip(ui, format!("{}  {idea}", icon::SPARKLE)).clicked() {

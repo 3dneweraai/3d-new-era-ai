@@ -1539,6 +1539,36 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "缺少 API 密钥。请在 偏好设置 › 高级 中粘贴。"
         }
         "Relatar um problema" => "报告问题",
+        "Conectar com um clique" => "一键连接",
+        "Use a IA que você já tem, de graça: um clique e ela já pode desenhar aqui." => {
+            "免费使用您已有的 AI：点一下，它就能在这里绘图。"
+        }
+        "encontrado neste computador" => "已在本机找到",
+        "Ver como" => "查看步骤",
+        "Conectar" => "连接",
+        "Roda o comando de registro aqui, sem abrir o terminal." => {
+            "在这里直接运行注册命令，无需打开终端。"
+        }
+        "Acrescenta o 3D New Era AI nas configurações do Claude Desktop, guardando uma cópia das antigas." => {
+            "将 3D New Era AI 添加到 Claude Desktop 的设置中，并保留旧设置的副本。"
+        }
+        "Abre o app, que pergunta se pode instalar o servidor." => {
+            "打开应用，应用会询问是否可以安装该服务器。"
+        }
+        "Pelo conector na nuvem, com os projetos na sua conta." => {
+            "通过云端连接器，使用您账户中的项目。"
+        }
+        "Claude Desktop configurado: feche e abra o Claude Desktop para ele aparecer" => {
+            "Claude Desktop 已配置：关闭并重新打开 Claude Desktop 即可看到"
+        }
+        "Não deu para configurar o Claude Desktop: {}" => "无法配置 Claude Desktop：{}",
+        "Ou configure à mão" => "或手动配置",
+        "Usar a IA que você já tem (Claude, ChatGPT, Codex…)" => {
+            "使用您已有的 AI（Claude、ChatGPT、Codex…）"
+        }
+        "De graça, pelo MCP: a sua IA desenha neste projeto e você vê cada mudança." => {
+            "免费，通过 MCP：您的 AI 在这个项目中绘图，每一处改动您都能看到。"
+        }
         _ => return None,
     })
 }

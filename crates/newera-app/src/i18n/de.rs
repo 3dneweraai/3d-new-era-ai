@@ -449,6 +449,38 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Adicionar um andar acima do mais alto" => "Etage über der höchsten hinzufügen",
         "Afastamento" => "Versatz",
         "Afastar (Ctrl -)" => "Verkleinern (Strg+−)",
+        "Conectar com um clique" => "Mit einem Klick verbinden",
+        "Use a IA que você já tem, de graça: um clique e ela já pode desenhar aqui." => {
+            "Nutzen Sie Ihre eigene KI, kostenlos: ein Klick, und sie zeichnet hier."
+        }
+        "encontrado neste computador" => "auf diesem Computer gefunden",
+        "Ver como" => "So geht's",
+        "Conectar" => "Verbinden",
+        "Roda o comando de registro aqui, sem abrir o terminal." => {
+            "Führt den Registrierungsbefehl hier aus, ohne Terminal."
+        }
+        "Acrescenta o 3D New Era AI nas configurações do Claude Desktop, guardando uma cópia das antigas." => {
+            "Fügt 3D New Era AI zu den Einstellungen von Claude Desktop hinzu und behält eine Kopie der alten."
+        }
+        "Abre o app, que pergunta se pode instalar o servidor." => {
+            "Öffnet die App, die fragt, ob sie den Server installieren darf."
+        }
+        "Pelo conector na nuvem, com os projetos na sua conta." => {
+            "Über den Cloud-Connector, mit den Projekten in Ihrem Konto."
+        }
+        "Claude Desktop configurado: feche e abra o Claude Desktop para ele aparecer" => {
+            "Claude Desktop eingerichtet: Claude Desktop schließen und neu öffnen"
+        }
+        "Não deu para configurar o Claude Desktop: {}" => {
+            "Claude Desktop konnte nicht eingerichtet werden: {}"
+        }
+        "Ou configure à mão" => "Oder von Hand einrichten",
+        "Usar a IA que você já tem (Claude, ChatGPT, Codex…)" => {
+            "Eigene KI nutzen (Claude, ChatGPT, Codex…)"
+        }
+        "De graça, pelo MCP: a sua IA desenha neste projeto e você vê cada mudança." => {
+            "Kostenlos über MCP: Ihre KI zeichnet in diesem Projekt, und Sie sehen jede Änderung."
+        }
         "Ajuda" => "Hilfe",
         "Quadro de cargas e NBR 5410" => "Stromkreisübersicht nach NBR 5410",
         "Nenhum circuito: atribua os pontos a circuitos (MCP electrical assign)." => {

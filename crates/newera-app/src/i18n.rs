@@ -2005,6 +2005,82 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
             "Віддалити (Ctrl -)",
         ],
         "Ajuda" => ["Help", "Ayuda", "Aide", "Довідка"],
+        "Conectar com um clique" => [
+            "Connect in one click",
+            "Conectar con un clic",
+            "Connecter en un clic",
+            "Підключити одним кліком",
+        ],
+        "Use a IA que você já tem, de graça: um clique e ela já pode desenhar aqui." => [
+            "Use the AI you already have, for free: one click and it can draw here.",
+            "Use la IA que ya tiene, gratis: un clic y ya puede dibujar aquí.",
+            "Utilisez l'IA que vous avez déjà, gratuitement : un clic et elle peut dessiner ici.",
+            "Використовуйте ШІ, який у вас уже є, безкоштовно: один клік — і він малює тут.",
+        ],
+        "encontrado neste computador" => [
+            "found on this computer",
+            "encontrado en este equipo",
+            "trouvé sur cet ordinateur",
+            "знайдено на цьому комп'ютері",
+        ],
+        "Ver como" => ["See how", "Ver cómo", "Voir comment", "Як це зробити"],
+        "Conectar" => ["Connect", "Conectar", "Connecter", "Підключити"],
+        "Roda o comando de registro aqui, sem abrir o terminal." => [
+            "Runs the registration command here, without opening a terminal.",
+            "Ejecuta aquí el comando de registro, sin abrir la terminal.",
+            "Lance ici la commande d'enregistrement, sans ouvrir de terminal.",
+            "Виконує команду реєстрації тут, без термінала.",
+        ],
+        "Acrescenta o 3D New Era AI nas configurações do Claude Desktop, guardando uma cópia das antigas." => {
+            [
+                "Adds 3D New Era AI to Claude Desktop's settings, keeping a copy of the old ones.",
+                "Añade 3D New Era AI a la configuración de Claude Desktop y guarda una copia de la anterior.",
+                "Ajoute 3D New Era AI aux réglages de Claude Desktop, en gardant une copie des anciens.",
+                "Додає 3D New Era AI до налаштувань Claude Desktop і зберігає копію старих.",
+            ]
+        }
+        "Abre o app, que pergunta se pode instalar o servidor." => [
+            "Opens the app, which asks whether it may install the server.",
+            "Abre la aplicación, que pregunta si puede instalar el servidor.",
+            "Ouvre l'application, qui demande si elle peut installer le serveur.",
+            "Відкриває застосунок, який запитає, чи можна встановити сервер.",
+        ],
+        "Pelo conector na nuvem, com os projetos na sua conta." => [
+            "Through the hosted connector, with the projects in your account.",
+            "Mediante el conector en la nube, con los proyectos en su cuenta.",
+            "Via le connecteur hébergé, avec les projets dans votre compte.",
+            "Через хмарний конектор, з проєктами у вашому обліковому записі.",
+        ],
+        "Claude Desktop configurado: feche e abra o Claude Desktop para ele aparecer" => [
+            "Claude Desktop set up: close and reopen Claude Desktop to see it",
+            "Claude Desktop configurado: cierre y vuelva a abrir Claude Desktop para verlo",
+            "Claude Desktop configuré : fermez et rouvrez Claude Desktop pour le voir",
+            "Claude Desktop налаштовано: закрийте й знову відкрийте Claude Desktop",
+        ],
+        "Não deu para configurar o Claude Desktop: {}" => [
+            "Could not set up Claude Desktop: {}",
+            "No se pudo configurar Claude Desktop: {}",
+            "Impossible de configurer Claude Desktop : {}",
+            "Не вдалося налаштувати Claude Desktop: {}",
+        ],
+        "Ou configure à mão" => [
+            "Or set it up by hand",
+            "O configúrelo a mano",
+            "Ou configurez à la main",
+            "Або налаштуйте вручну",
+        ],
+        "Usar a IA que você já tem (Claude, ChatGPT, Codex…)" => [
+            "Use the AI you already have (Claude, ChatGPT, Codex…)",
+            "Usar la IA que ya tiene (Claude, ChatGPT, Codex…)",
+            "Utiliser l'IA que vous avez déjà (Claude, ChatGPT, Codex…)",
+            "Використати ШІ, який у вас уже є (Claude, ChatGPT, Codex…)",
+        ],
+        "De graça, pelo MCP: a sua IA desenha neste projeto e você vê cada mudança." => [
+            "Free, over MCP: your AI draws in this project and you see every change.",
+            "Gratis, por MCP: su IA dibuja en este proyecto y usted ve cada cambio.",
+            "Gratuit, via MCP : votre IA dessine dans ce projet et vous voyez chaque changement.",
+            "Безкоштовно, через MCP: ваш ШІ малює в цьому проєкті, а ви бачите кожну зміну.",
+        ],
         "Quadro de cargas e NBR 5410" => [
             "Load schedule and NBR 5410",
             "Cuadro de cargas y NBR 5410",
