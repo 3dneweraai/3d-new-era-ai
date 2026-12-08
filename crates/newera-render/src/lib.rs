@@ -1138,8 +1138,9 @@ mod tests {
         assert_eq!(blotted, 0, "a cut piece is not filled in");
         // The side walls the plane cuts show a solid cap across their
         // thickness, at every height — not their edge-on faces, which came
-        // out as a grainy band.
-        for y in 120..180 {
+        // out as a grainy band. The walls stand from row 55 (300 cm) to
+        // row 145 (the floor), about 30 px a metre.
+        for y in 65..135 {
             let row: Vec<[u8; 3]> = (0..w).map(|x| pixel(&image, x, y)).collect();
             let left = row.iter().position(|c| *c != sky).expect("the left wall");
             let right = row.iter().rposition(|c| *c != sky).expect("the right wall");

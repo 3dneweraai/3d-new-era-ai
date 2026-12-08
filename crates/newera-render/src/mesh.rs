@@ -1683,8 +1683,10 @@ fn crossings(outline: &[Point2], across_x: bool, at: f64) -> Vec<(f64, f64)> {
         }
     }
     hits.sort_by(f64::total_cmp);
-    hits.chunks_exact(2)
-        .map(|pair| (pair[0], pair[1]))
+    hits.as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&[a, b]| (a, b))
         .filter(|(a, b)| b - a > 1e-6)
         .collect()
 }
