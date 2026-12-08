@@ -249,7 +249,7 @@ async fn answer(
                 &id,
                 json!({
                     "protocolVersion": version,
-                    "capabilities": {"tools": {}, "resources": {}},
+                    "capabilities": {"tools": {}, "resources": {}, "prompts": {}},
                     "serverInfo": {
                         "name": "3d-new-era-ai",
                         "title": "3D New Era AI",
@@ -268,6 +268,7 @@ async fn answer(
             &id,
             json!({ "tools": hosted_tools(app.engine.remote_tools()) }),
         )),
+        "prompts/list" | "prompts/get" => Some(prompt_answer(&id, method, &params)),
         "resources/list" => Some(result(&id, newera_mcp::app::resource_list())),
         "resources/read" => {
             let uri = params
@@ -350,8 +351,53 @@ async fn answer(
     }
 }
 
+/// The plugin's skills, as prompts: the same for every account.
+fn prompt_answer(id: &Value, method: &str, params: &Value) -> Value {
+    if method == "prompts/list" {
+        return result(id, newera_mcp::prompts::list());
+    }
+    let name = params
+        .get("name")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    match newera_mcp::prompts::get(name, params.get("arguments").and_then(Value::as_object)) {
+        Some(found) => result(id, found),
+        None => failure(
+            id,
+            -32602,
+            &format!("no prompt {name}; prompts/list names the ones there are"),
+        ),
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    /// The skills reach a client that adds the service as a connector, with
+    /// no plugin: listed as prompts, and each one fetched by its name.
+    #[test]
+    fn the_skills_are_prompts() {
+        let id = json!(7);
+        let listed = prompt_answer(&id, "prompts/list", &Value::Null);
+        let names: Vec<&str> = listed["result"]["prompts"]
+            .as_array()
+            .expect("prompts")
+            .iter()
+            .filter_map(|p| p["name"].as_str())
+            .collect();
+        assert!(names.contains(&"design-a-home"), "{names:?}");
+        let got = prompt_answer(
+            &id,
+            "prompts/get",
+            &json!({"name": "trace-a-floor-plan", "arguments": {"request": "planta.pdf"}}),
+        );
+        let text = got["result"]["messages"][0]["content"]["text"]
+            .as_str()
+            .expect("text");
+        assert!(text.contains("edit_background") && text.ends_with("planta.pdf"));
+        let missing = prompt_answer(&id, "prompts/get", &json!({"name": "nothing"}));
+        assert_eq!(missing["error"]["code"], -32602);
+    }
+
     use super::*;
 
     /// The instructions name every tool the service lists, its own

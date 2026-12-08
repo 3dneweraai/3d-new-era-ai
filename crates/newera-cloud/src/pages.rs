@@ -62,6 +62,7 @@ pub fn page(lang: Lang, title: &str, body: &str) -> Html<String> {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>{title} — 3D New Era AI</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
 <style>{STYLE}</style>
 </head>
 <body>

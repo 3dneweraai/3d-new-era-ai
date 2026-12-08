@@ -287,11 +287,41 @@ impl ServerHandler for NewEraMcp {
             .map_err(|e| rmcp::ErrorData::internal_error(e.to_string(), None))
     }
 
+    async fn list_prompts(
+        &self,
+        _request: Option<rmcp::model::PaginatedRequestParams>,
+        _context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::ListPromptsResult, rmcp::ErrorData> {
+        serde_json::from_value(crate::prompts::list())
+            .map_err(|e| rmcp::ErrorData::internal_error(e.to_string(), None))
+    }
+
+    async fn get_prompt(
+        &self,
+        request: rmcp::model::GetPromptRequestParams,
+        _context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> Result<rmcp::model::GetPromptResponse, rmcp::ErrorData> {
+        let found =
+            crate::prompts::get(&request.name, request.arguments.as_ref()).ok_or_else(|| {
+                rmcp::ErrorData::invalid_params(
+                    format!(
+                        "no prompt {}; prompts/list names the ones there are",
+                        request.name
+                    ),
+                    None,
+                )
+            })?;
+        serde_json::from_value(found)
+            .map(rmcp::model::GetPromptResponse::Complete)
+            .map_err(|e| rmcp::ErrorData::internal_error(e.to_string(), None))
+    }
+
     fn get_info(&self) -> ServerConfig {
         ServerConfig::new(
             ServerCapabilities::builder()
                 .enable_tools()
                 .enable_resources()
+                .enable_prompts()
                 .build(),
         )
         .with_server_info(

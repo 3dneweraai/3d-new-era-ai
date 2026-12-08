@@ -183,6 +183,7 @@ pub fn router_with(state: &AppState, extra: Router<AppState>) -> Router {
     let cloud = Router::new()
         .route("/", get(home))
         .route("/cloud/health", get(health))
+        .route("/favicon.ico", get(favicon))
         .route(
             "/.well-known/oauth-protected-resource",
             get(oauth::resource_metadata),
@@ -233,6 +234,22 @@ async fn home(
     axum::response::Redirect::permanent(&format!("{site}/"))
 }
 
+/// The service's icon. Chat apps show a connector with the icon of its
+/// address, and browsers ask every page here for this one: without it they
+/// all showed a blank globe. The same file as the site's (a test keeps them
+/// equal), built into the binary because the service is built from `crates/`.
+const FAVICON: &[u8] = include_bytes!("../assets/favicon.ico");
+
+async fn favicon() -> impl axum::response::IntoResponse {
+    (
+        [
+            (axum::http::header::CONTENT_TYPE, "image/x-icon"),
+            (axum::http::header::CACHE_CONTROL, "public, max-age=604800"),
+        ],
+        FAVICON,
+    )
+}
+
 /// Healthy means the database answers: the deploy checks this, and rolls
 /// back a version whose service cannot reach its data.
 async fn health(
@@ -251,4 +268,23 @@ async fn health(
         status,
         axum::Json(serde_json::json!({ "ok": db, "database": db })),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    /// The service's icon is the site's, and an icon file at all.
+    #[test]
+    fn the_favicon_is_the_sites() {
+        let site = std::fs::read(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../site/favicon.ico"
+        ))
+        .expect("site/favicon.ico");
+        assert_eq!(
+            super::FAVICON,
+            &site[..],
+            "copy site/favicon.ico to crates/newera-cloud/assets/"
+        );
+        assert_eq!(&super::FAVICON[..4], &[0, 0, 1, 0], "an ICO file");
+    }
 }
