@@ -8,6 +8,15 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
+- The editor speaks Simplified Chinese: "简体中文" in Ajuda › Idioma / Language, or a `zh_*`
+  locale (`NEWERA_LANG=zh`). Chinese is the second language of the people who visit the
+  site, after English, and the editor had none of its characters: it now carries a cut of
+  Noto Sans CJK SC (the 3,755 most common characters and every one the translation uses,
+  under 1 MB, OFL), as the last of its fonts so Latin and Cyrillic text keep theirs.
+  Numbers take a decimal point, and counts one form, as Chinese writes them.
+- The site speaks German, Russian and Chinese, the languages of one visitor in five after
+  English. German and Russian were already in the editor, and their visitors landed on an
+  English page.
 - The assistant's first screen offers the AI people already have: "Usar a IA que você já
   tem (Claude, ChatGPT, Codex…)" opens Connect your AI, which now starts with a one-click
   card. Claude Code, Codex and Gemini CLI found on the PATH are registered by running their
@@ -16,6 +25,11 @@ All notable changes to this project are documented here. The format follows
   get their install links, and Claude.ai and ChatGPT the steps for the cloud connector. What
   is found on this computer comes first. The snippets to paste stay below, under "Ou
   configure à mão".
+
+### Fixed
+
+- The site's "Copy" button said "Copiado" once pressed, in Portuguese, to whoever read it
+  in Spanish or French.
 
 ## [3.10.1] - 2026-12-08
 

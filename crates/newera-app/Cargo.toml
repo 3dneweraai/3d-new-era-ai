@@ -75,3 +75,5 @@ workspace = true
 
 [dev-dependencies]
 egui_kittest = { version = "0.38.0", features = ["eframe", "wgpu", "snapshot"] }
+# Reads the Chinese font in a test, to check it draws every Chinese label.
+ttf-parser = "0.25"

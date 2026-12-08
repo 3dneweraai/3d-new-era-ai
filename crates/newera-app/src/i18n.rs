@@ -4,6 +4,7 @@
 
 mod de;
 mod ru;
+mod zh;
 
 use std::sync::atomic::{AtomicU8, Ordering};
 
@@ -20,11 +21,13 @@ pub(crate) enum Lang {
     De,
     Uk,
     Ru,
+    /// Simplified Chinese, as mainland China writes it.
+    Zh,
 }
 
 impl Lang {
     /// Every language, in the order the menu lists them.
-    pub(crate) const ALL: [Self; 7] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Pt,
         Self::En,
         Self::Es,
@@ -32,6 +35,7 @@ impl Lang {
         Self::De,
         Self::Uk,
         Self::Ru,
+        Self::Zh,
     ];
 
     /// How the language names itself — the one name whoever looks for it
@@ -45,6 +49,7 @@ impl Lang {
             Self::De => "Deutsch",
             Self::Uk => "Українська",
             Self::Ru => "Русский",
+            Self::Zh => "简体中文",
         }
     }
 
@@ -58,20 +63,21 @@ impl Lang {
             Self::De => "de",
             Self::Uk => "uk",
             Self::Ru => "ru",
+            Self::Zh => "zh",
         }
     }
 
     /// Whether numbers are written with a comma for the decimals: everyone
-    /// here but English.
+    /// here but English and Chinese.
     pub(crate) const fn decimal_comma(self) -> bool {
-        !matches!(self, Self::En)
+        !matches!(self, Self::En | Self::Zh)
     }
 
     /// Which side of a table row the language is on; Portuguese is the key
     /// of the row, not a side of it.
     const fn column(self) -> Option<usize> {
         match self {
-            Self::Pt | Self::De | Self::Ru => None,
+            Self::Pt | Self::De | Self::Ru | Self::Zh => None,
             Self::En => Some(0),
             Self::Es => Some(1),
             Self::Fr => Some(2),
@@ -88,6 +94,7 @@ impl Lang {
             Self::De => 4,
             Self::Uk => 5,
             Self::Ru => 6,
+            Self::Zh => 7,
         }
     }
 
@@ -99,6 +106,7 @@ impl Lang {
             4 => Self::De,
             5 => Self::Uk,
             6 => Self::Ru,
+            7 => Self::Zh,
             _ => Self::Pt,
         }
     }
@@ -128,6 +136,26 @@ impl Lang {
     }
 }
 
+/// Noto Sans CJK SC, cut down to the common characters and the ones the
+/// Chinese catalog uses (`assets/NotoSansSC-LICENSE.txt`,
+/// `scripts/cjk-font-subset.sh`): the fonts egui ships draw no Chinese.
+const CHINESE_FONT: &[u8] = include_bytes!("../assets/NotoSansSC-Regular-subset.otf");
+
+/// Adds the Chinese font to `fonts`, last in the text families: a fallback
+/// for the characters the other fonts lack, so Latin and Cyrillic text keeps
+/// the font it has. Loaded whatever the language, since the language menu
+/// names Chinese in Chinese.
+pub(crate) fn add_fonts(fonts: &mut eframe::egui::FontDefinitions) {
+    use eframe::egui::{FontData, FontFamily};
+    const NAME: &str = "noto-sans-sc";
+    fonts
+        .font_data
+        .insert(NAME.into(), FontData::from_static(CHINESE_FONT).into());
+    for family in [FontFamily::Proportional, FontFamily::Monospace] {
+        fonts.families.entry(family).or_default().push(NAME.into());
+    }
+}
+
 static LANG: AtomicU8 = AtomicU8::new(0);
 
 /// Switches the interface language.
@@ -143,6 +171,7 @@ pub(crate) fn language_menu_label() -> &'static str {
     match lang() {
         Lang::De => "Sprache",
         Lang::Ru => "Язык / Language",
+        Lang::Zh => "语言 / Language",
         _ => "Idioma / Language",
     }
 }
@@ -152,7 +181,7 @@ pub(crate) fn language_menu_label() -> &'static str {
 pub(crate) fn findings_language() -> newera_core::vocabulary::Language {
     match lang() {
         Lang::Pt => newera_core::vocabulary::Language::Portuguese,
-        Lang::En | Lang::Es | Lang::Fr | Lang::De | Lang::Uk | Lang::Ru => {
+        Lang::En | Lang::Es | Lang::Fr | Lang::De | Lang::Uk | Lang::Ru | Lang::Zh => {
             newera_core::vocabulary::Language::English
         }
     }
@@ -244,6 +273,7 @@ fn translated(pt: &str, lang: Lang) -> Option<&'static str> {
     match lang {
         Lang::De => return de::translation(pt),
         Lang::Ru => return ru::translation(pt),
+        Lang::Zh => return zh::translation(pt),
         _ => {}
     }
     let column = lang.column()?;
@@ -6138,6 +6168,7 @@ mod tests {
             (Lang::De, "Speichern"),
             (Lang::Uk, "Зберегти"),
             (Lang::Ru, "Сохранить"),
+            (Lang::Zh, "保存"),
         ] {
             assert_eq!(say("Salvar", lang), saved);
             // A text nobody translated stays as written, in any language.
@@ -6177,6 +6208,7 @@ mod tests {
             assert_eq!(count_in(n, "paredes", Lang::Ru), said);
         }
         assert_eq!(count_in(1, "paredes", Lang::En), "1 walls");
+        assert_eq!(count_in(3, "paredes", Lang::Zh), "3 面墙");
         assert_eq!(count_in(3, "paredes", Lang::Pt), "3 paredes");
     }
 
@@ -6260,6 +6292,8 @@ mod tests {
         assert_eq!(Lang::from_locale("de_DE.UTF-8"), Some(Lang::De));
         assert_eq!(Lang::from_locale("de-CH"), Some(Lang::De));
         assert_eq!(Lang::from_locale("ru_RU.UTF-8"), Some(Lang::Ru));
+        assert_eq!(Lang::from_locale("zh_CN.UTF-8"), Some(Lang::Zh));
+        assert_eq!(Lang::from_locale("zh-Hans-CN"), Some(Lang::Zh));
         assert_eq!(Lang::from_locale("C"), None);
         assert_eq!(Lang::from_locale(""), None);
     }
@@ -6282,12 +6316,47 @@ mod tests {
         assert_eq!(count_of_in(key, Lang::Ru, 1), "1 деталь");
         assert_eq!(count_of_in(key, Lang::Ru, 3), "3 детали");
         assert_eq!(count_of_in(key, Lang::Ru, 11), "11 деталей");
+        // Chinese has no plural: one form, whatever the number.
+        assert_eq!(count_of_in(key, Lang::Zh, 1), "1 件");
+        assert_eq!(count_of_in(key, Lang::Zh, 12), "12 件");
+    }
+
+    /// Every Chinese character the catalog writes is one the Chinese font
+    /// draws: a missing one shows as a box. Run `scripts/cjk-font-subset.sh`
+    /// when this names one.
+    #[test]
+    fn the_chinese_font_draws_every_chinese_label() {
+        let face = ttf_parser::Face::parse(CHINESE_FONT, 0).expect("the Chinese font parses");
+        let source = concat!(include_str!("i18n/zh.rs"), include_str!("i18n.rs"));
+        let missing: std::collections::BTreeSet<char> = source
+            .chars()
+            .filter(|&c| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{FF00}'..='\u{FFEF}'))
+            .filter(|&c| face.glyph_index(c).is_none())
+            .collect();
+        assert!(missing.is_empty(), "no glyph for: {missing:?}");
+    }
+
+    /// The Chinese font comes after the others: a fallback, never the face
+    /// of Latin text.
+    #[test]
+    fn the_chinese_font_is_the_last_resort() {
+        let mut fonts = eframe::egui::FontDefinitions::default();
+        crate::icon::add_to_fonts(&mut fonts);
+        add_fonts(&mut fonts);
+        for family in [
+            eframe::egui::FontFamily::Proportional,
+            eframe::egui::FontFamily::Monospace,
+        ] {
+            let names = &fonts.families[&family];
+            assert_eq!(names.last().map(String::as_str), Some("noto-sans-sc"));
+            assert_ne!(names.first().map(String::as_str), Some("noto-sans-sc"));
+        }
     }
 
     #[test]
     fn only_english_writes_decimals_with_a_dot() {
         for lang in Lang::ALL {
-            assert_eq!(lang.decimal_comma(), lang != Lang::En);
+            assert_eq!(lang.decimal_comma(), !matches!(lang, Lang::En | Lang::Zh));
         }
     }
 }
