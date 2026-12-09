@@ -465,7 +465,7 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Editor de casas, plantas e interiores com IA." => {
             "تصميم المنازل والمخططات والديكورات الداخلية بمساعدة الذكاء الاصطناعي."
         }
-        "MIT ou Apache 2.0, à sua escolha." => "MIT أو Apache 2.0، حسب اختيارك.",
+        "MIT ou Apache 2.0, à sua escolha." => "بترخيص MIT أو Apache 2.0، حسب اختيارك.",
         "Site do projeto" => "موقع المشروع",
         "Código-fonte" => "الشيفرة المصدرية",
         "Licenças e créditos" => "التراخيص والشكر",
