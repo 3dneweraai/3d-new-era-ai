@@ -6,6 +6,40 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.12.1] - 2026-12-09
+
+### Fixed
+
+- Work an AI did in the browser editor is no longer lost on a refresh. With the editor open
+  and signed in, an AI's calls reach the tab, and the tab wrote the project nowhere:
+  `file save` only started a download, which a browser may block without a word, and still
+  answered "saved". After hours of work a refresh on the project's link opened the account's
+  copy, hours old, over the tab's own and then wrote it over that one. A tab opened on one of
+  the account's projects now writes it to the account as it changes, the person's edits or
+  the AI's, without waiting for a frame to be drawn: one write at a time, at most one a
+  second, each taking the project as it is then, so edits made during a write go in the
+  next. A write the network or the service failed is tried again by itself; one the account
+  refused (signed out, no room) waits for the next change. `file save` writes it now and
+  answers `state=saved` with `cloud_revision` only once the account confirms; otherwise
+  `state=not_saved`, with the download as a fallback. On opening, the tab's own copy wins
+  over the link's when it holds work the account has not got and the account's copy has not
+  changed since the tab last saw it; when the account's copy changed elsewhere meanwhile, or
+  the link wins for any other reason, the account's copy opens and the tab's is set aside
+  in the browser. If the browser refuses to keep that copy aside (its storage full), the
+  tab's copy opens instead and is written to the account, over the account's newer one:
+  writes do not yet check the revision they started from. A refresh keeps an AI's work
+  once either the account write or the browser's own copy has succeeded; the browser keeps
+  projects up to 3 MiB, so a larger one is safe only once the account has it (`file save`
+  says so) or in a downloaded backup. The service takes the project at `PUT /account/projects/{id}` (and
+  `POST /account/projects` for a new one), counts each write in `projects.revision`, and
+  the `file` tool and the server instructions no longer say a project is kept when it is not.
+- Windows opens the editor on Direct3D 12 first. wgpu's own choice was Vulkan where a driver
+  has it, and Intel's Vulkan driver crashed inside `vkCreateDescriptorPool` while the device
+  was made, on the very first launch; Vulkan and OpenGL stay as the next steps.
+- An address the site does not have is a 404 page, kept out of search, instead of the home
+  page with a 200: robots that read links out of the program's strings were recorded as
+  visitors of the home page.
+
 ## [3.12.0] - 2026-12-08
 
 ### Added
@@ -2169,7 +2203,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.12.0...HEAD
+[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.12.1...HEAD
+[3.12.1]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.12.0...v3.12.1
 [3.12.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.11.0...v3.12.0
 [3.11.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.1...v3.11.0
 [3.10.1]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.10.0...v3.10.1
