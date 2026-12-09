@@ -10,8 +10,16 @@
 //! So a launch leaves a note saying it started, and the note is cleared once
 //! the window has drawn a few frames. A note still there at the next launch
 //! means the last one died on the way, and that launch asks wgpu for the next
-//! backend this system has (on Windows Direct3D 12, then Vulkan, then OpenGL;
-//! on Linux OpenGL), until one draws. A new version of the program starts
+//! backend this system has (on Windows Vulkan, then OpenGL; on Linux OpenGL),
+//! until one draws.
+//!
+//! On Windows the first launch opens on Direct3D 12, not on wgpu's choice:
+//! wgpu picks Vulkan where both exist, and Intel's Vulkan driver crashes
+//! inside `vkCreateDescriptorPool` while the device is made (`igvk64.dll`,
+//! an access violation no Rust code can catch). The process dies before the
+//! note can say anything, so the person met a crash on their very first
+//! launch. Direct3D 12 is the system's own API and every Windows 10 GPU has
+//! it; Vulkan stays as the next step. A new version of the program starts
 //! from the default again, and so does a `WGPU_BACKEND` set by hand, which
 //! always wins.
 //!
@@ -82,8 +90,9 @@ impl System {
                 x11: false,
             }
         }
+        // Not wgpu's choice, which is Vulkan where there is one: see the
+        // module's notes on Intel's Vulkan driver.
         const WINDOWS: &[Step] = &[
-            on(None),
             on(Some(Backends::DX12)),
             on(Some(Backends::VULKAN)),
             on(Some(Backends::GL)),
@@ -682,18 +691,28 @@ mod tests {
     fn a_launch_that_died_before_drawing_moves_to_the_next_backend() {
         let first = next(None, "3.1.0", System::Windows);
         assert_eq!(first, note("3.1.0", 0, true));
-        assert_eq!(backends(&first, System::Windows), None, "wgpu's choice");
 
-        // Died at launch: Direct3D 12, then Vulkan, then OpenGL.
+        // Died at launch: Vulkan, then OpenGL.
         let second = next(Some(first), "3.1.0", System::Windows);
-        assert_eq!(backends(&second, System::Windows), Some(Backends::DX12));
+        assert_eq!(backends(&second, System::Windows), Some(Backends::VULKAN));
         let third = next(Some(second), "3.1.0", System::Windows);
-        assert_eq!(backends(&third, System::Windows), Some(Backends::VULKAN));
+        assert_eq!(backends(&third, System::Windows), Some(Backends::GL));
+        // And after the last one, the first again.
         let fourth = next(Some(third), "3.1.0", System::Windows);
-        assert_eq!(backends(&fourth, System::Windows), Some(Backends::GL));
-        // And after the last one, the default again.
-        let fifth = next(Some(fourth), "3.1.0", System::Windows);
-        assert_eq!(fifth.step, 0);
+        assert_eq!(fourth.step, 0);
+    }
+
+    /// The first launch on Windows asked for wgpu's choice, which is Vulkan
+    /// where a driver has it, and Intel's crashed inside the driver while
+    /// the device was made (3D-NEW-ERA-AI-B4): it opens on Direct3D 12.
+    #[test]
+    fn windows_opens_on_direct3d_first() {
+        let first = next(None, "3.12.0", System::Windows);
+        assert_eq!(backends(&first, System::Windows), Some(Backends::DX12));
+        assert!(
+            System::Windows.steps().iter().all(|s| s.backends.is_some()),
+            "no Windows step leaves the backend to wgpu's choice"
+        );
     }
 
     #[test]
@@ -701,7 +720,7 @@ mod tests {
         let drew = note("3.1.0", 1, false);
         let again = next(Some(drew.clone()), "3.1.0", System::Windows);
         assert_eq!(again, note("3.1.0", 1, true));
-        assert_eq!(backends(&again, System::Windows), Some(Backends::DX12));
+        assert_eq!(backends(&again, System::Windows), Some(Backends::VULKAN));
         assert_eq!(next(Some(drew), "3.2.0", System::Windows).step, 0);
     }
 
@@ -739,8 +758,8 @@ mod tests {
     fn a_window_that_never_opened_tries_every_step_once() {
         let try_ = |reopens| should_reopen(false, true, reopens, false, System::Windows);
         assert_eq!(try_(0), Some(Reopen::NextStep));
-        assert_eq!(try_(2), Some(Reopen::NextStep));
-        assert_eq!(try_(3), None, "four steps: three reopens");
+        assert_eq!(try_(1), Some(Reopen::NextStep));
+        assert_eq!(try_(2), None, "three steps: two reopens");
         let linux = |reopens| should_reopen(false, true, reopens, false, System::Linux);
         assert_eq!(linux(1), Some(Reopen::NextStep));
         assert_eq!(linux(2), None);
