@@ -482,6 +482,16 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Kostenlos über MCP: Ihre KI zeichnet in diesem Projekt, und Sie sehen jede Änderung."
         }
         "Ajuda" => "Hilfe",
+        "Sobre o 3D New Era AI" => "Über 3D New Era AI",
+        "Editor de casas, plantas e interiores com IA." => {
+            "Haus-, Grundriss- und Innenraumplanung mit KI."
+        }
+        "MIT ou Apache 2.0, à sua escolha." => "Wahlweise MIT oder Apache 2.0.",
+        "Site do projeto" => "Website",
+        "Código-fonte" => "Quellcode",
+        "Licenças e créditos" => "Lizenzen und Mitwirkende",
+        "Contribuidores" => "Mitwirkende",
+        "Copiar versão" => "Version kopieren",
         "Quadro de cargas e NBR 5410" => "Stromkreisübersicht nach NBR 5410",
         "Nenhum circuito: atribua os pontos a circuitos (MCP electrical assign)." => {
             "Keine Stromkreise. Weisen Sie die Anschlusspunkte über den MCP-Befehl `electrical assign` einem Stromkreis zu."
