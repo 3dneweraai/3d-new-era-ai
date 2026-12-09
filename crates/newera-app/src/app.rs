@@ -4132,6 +4132,10 @@ mod tests {
     }
 }
 
+// App setup and rendering share the process-global interface language.
+#[cfg(test)]
+static SCREENSHOT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod screenshots {
     //! Renders the real UI headlessly for visual review:
@@ -4144,6 +4148,7 @@ mod screenshots {
     use super::*;
 
     fn render(name: &str, setup: impl FnOnce(&mut NewEraApp)) {
+        let _guard = SCREENSHOT_LOCK.lock().unwrap();
         let mut doc = Document::default();
         let pts = [(0.0, 0.0), (600.0, 0.0), (600.0, 400.0), (0.0, 400.0)];
         for i in 0..4 {
@@ -4259,6 +4264,7 @@ mod furniture_screenshots {
     }
 
     fn render(name: &str, setup: impl FnOnce(&mut NewEraApp)) {
+        let _guard = SCREENSHOT_LOCK.lock().unwrap();
         let document = SharedDocument::new(furnished());
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1400.0, 860.0))
