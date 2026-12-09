@@ -6,6 +6,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Help → About 3D New Era AI shows the running build's version, with a copy button,
+  copyright, the choice of MIT or Apache 2.0, and links to the website, source and issue
+  tracker. Expand Licenses and credits to read the bundled license texts and Phosphor
+  notice offline or visit the contributors. The dialog is translated into all nine
+  interface languages.
+
 ## [3.12.1] - 2026-12-09
 
 ### Fixed

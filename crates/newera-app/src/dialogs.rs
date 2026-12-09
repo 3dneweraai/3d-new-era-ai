@@ -76,6 +76,7 @@ pub(crate) enum Dialog {
         thickness: f64,
         eave: f64,
     },
+    About,
     /// How to point an AI at this window, and what it is doing right now.
     ConnectAi {
         /// Which client's snippet is on show.
@@ -1946,6 +1947,13 @@ pub(crate) fn show(app: &mut NewEraApp, ctx: &egui::Context, dialog: Dialog) -> 
                     thickness,
                     eave,
                 }),
+            }
+        }
+        Dialog::About => {
+            if crate::about::show(ctx) {
+                DialogOutcome::Close
+            } else {
+                DialogOutcome::Keep(Dialog::About)
             }
         }
         Dialog::Help => {

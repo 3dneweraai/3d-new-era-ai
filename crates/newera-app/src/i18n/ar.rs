@@ -461,6 +461,16 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Afastamento" => "إزاحة",
         "Afastar (Ctrl -)" => "تصغير (Ctrl -)",
         "Ajuda" => "مساعدة",
+        "Sobre o 3D New Era AI" => "حول 3D New Era AI",
+        "Editor de casas, plantas e interiores com IA." => {
+            "تصميم المنازل والمخططات والديكورات الداخلية بمساعدة الذكاء الاصطناعي."
+        }
+        "MIT ou Apache 2.0, à sua escolha." => "MIT أو Apache 2.0، حسب اختيارك.",
+        "Site do projeto" => "موقع المشروع",
+        "Código-fonte" => "الشيفرة المصدرية",
+        "Licenças e créditos" => "التراخيص والشكر",
+        "Contribuidores" => "المساهمون",
+        "Copiar versão" => "نسخ الإصدار",
         "Quadro de cargas e NBR 5410" => "جدول الأحمال و NBR 5410",
         "Nenhum circuito: atribua os pontos a circuitos (MCP electrical assign)." => {
             "لا توجد دوائر: اربط النقاط بالدوائر (MCP electrical assign)."

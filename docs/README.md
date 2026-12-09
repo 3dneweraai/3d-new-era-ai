@@ -7,6 +7,7 @@ pull request.
 | Document | What it covers |
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | The crates, the command model every change goes through, units, ids, MCP design, threads and security |
+| [ABOUT-DIALOG.md](ABOUT-DIALOG.md) | Platform conventions and project sources for the About dialog, licenses, credits and links |
 | [STANDARDS.md](STANDARDS.md) | The standards, design doctrine and research behind every ergonomics, lighting and joinery rule, and how much each source may accuse |
 | [JURISDICTIONS.md](JURISDICTIONS.md) | How the rules answer to the place a project is in, how to add a country's codes, and what is left out on purpose |
 | [SHOWCASE.md](SHOWCASE.md) | A real 105 m² apartment built end to end by an AI agent through MCP |
