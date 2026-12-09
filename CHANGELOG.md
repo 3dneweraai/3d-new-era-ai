@@ -25,7 +25,12 @@ All notable changes to this project are documented here. The format follows
   over the link's when it holds work the account has not got and the account's copy has not
   changed since the tab last saw it; when the account's copy changed elsewhere meanwhile, or
   the link wins for any other reason, the account's copy opens and the tab's is set aside
-  in the browser rather than overwritten. The service takes the project at `PUT /account/projects/{id}` (and
+  in the browser. If the browser refuses to keep that copy aside (its storage full), the
+  tab's copy opens instead and is written to the account, over the account's newer one:
+  writes do not yet check the revision they started from. A refresh keeps an AI's work
+  once either the account write or the browser's own copy has succeeded; the browser keeps
+  projects up to 3 MiB, so a larger one is safe only once the account has it (`file save`
+  says so) or in a downloaded backup. The service takes the project at `PUT /account/projects/{id}` (and
   `POST /account/projects` for a new one), counts each write in `projects.revision`, and
   the `file` tool and the server instructions no longer say a project is kept when it is not.
 - Windows opens the editor on Direct3D 12 first. wgpu's own choice was Vulkan where a driver
