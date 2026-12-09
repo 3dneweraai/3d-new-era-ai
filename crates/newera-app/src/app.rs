@@ -256,10 +256,6 @@ pub(crate) struct NewEraApp {
     /// next one can let it go.
     #[cfg(target_arch = "wasm32")]
     background_dir: Option<std::path::PathBuf>,
-    /// Whether the project on screen came back from the browser's storage,
-    /// in which case the page should not open the demo over it.
-    #[cfg_attr(not(target_arch = "wasm32"), allow(dead_code))]
-    pub(crate) restored: bool,
     /// Whether the window still has to ask for support. The app turns it on
     /// at every launch; a window built for a test leaves it off.
     /// A release newer than this build, once the check at launch finds one.
@@ -316,11 +312,8 @@ impl NewEraApp {
         crate::theme::set_mode(&cc.egui_ctx, settings.theme);
         let dark = cc.egui_ctx.theme() == egui::Theme::Dark;
         let camera_panel = settings.camera_panel;
-        #[cfg(target_arch = "wasm32")]
-        let restored = crate::recovery_web::load();
-        #[cfg(not(target_arch = "wasm32"))]
-        let restored: Option<String> = None;
-        #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
+        // Only the desktop changes it once made (the first-run dialog).
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
         let mut app = Self {
             document,
             mcp_url,
@@ -366,7 +359,6 @@ impl NewEraApp {
             waited_frames: 0,
             #[cfg(target_arch = "wasm32")]
             background_dir: None,
-            restored: false,
             newer: std::sync::Arc::default(),
             #[cfg(target_arch = "wasm32")]
             mirrored: (0, Instant::now(), false),
@@ -384,27 +376,6 @@ impl NewEraApp {
             renaming_variant: None,
             assistant: crate::assistant::Assistant::at_launch(),
         };
-        // The work of the last visit comes back before anything else opens
-        // over it. A browser tab closes without asking, and nobody expects a
-        // drawing to survive that unless it does.
-        #[cfg(not(target_arch = "wasm32"))]
-        let _ = restored;
-        #[cfg(target_arch = "wasm32")]
-        match restored {
-            Ok(Some(snapshot)) => {
-                use base64::Engine as _;
-                match base64::engine::general_purpose::STANDARD.decode(&snapshot.data) {
-                    Ok(bytes) if app.open_bytes(&snapshot.name, &bytes) => {
-                        app.restored = true;
-                        crate::recovery_web::restored(&snapshot, app.document.read().revision());
-                        app.set_status(crate::i18n::tr("Projeto recuperado desta sessão."));
-                    }
-                    _ => crate::recovery_web::failed("saved project could not be restored", None),
-                }
-            }
-            Err(reason) => crate::recovery_web::failed(&reason, None),
-            Ok(None) => {}
-        }
         // In a browser the MCP comes up on its own: this editor is for driving
         // with an AI, and a switch somebody has to find first is a step in the
         // way. The room is the one this tab held before, so the address does
@@ -422,6 +393,106 @@ impl NewEraApp {
             app.dialog = Some(Dialog::ConnectAi { client: 0 });
         }
         app
+    }
+
+    /// What a browser tab opens on: the work of the last visit, or the
+    /// project its address asks for (`?project=`, whose source is
+    /// `source`, last changed at `updated_at` when it says), or the demo
+    /// home a first visit starts with (`project` when nothing was asked).
+    ///
+    /// The address used to win whatever the tab held, and the tab's copy —
+    /// hours of an AI's work the account never got — was written over by the
+    /// older one. `recovery_rules` decides now, and a copy with work nowhere
+    /// else has is set aside before anything replaces it.
+    #[cfg(target_arch = "wasm32")]
+    pub(crate) fn open_at_start(
+        &mut self,
+        project: Option<(String, Vec<u8>)>,
+        source: Option<String>,
+        updated_at: Option<f64>,
+    ) {
+        use crate::recovery_rules::{Incoming, Local, Start, choose};
+        let snapshot = match crate::recovery_web::load() {
+            Ok(snapshot) => snapshot,
+            Err(reason) => {
+                crate::recovery_web::failed(&reason, None);
+                None
+            }
+        };
+        let local = snapshot.as_ref().map(|s| Local {
+            source: s.source.clone(),
+            confirmed: s.confirmed,
+            saved_at: s.saved_at,
+            base: s.base,
+        });
+        let incoming = source
+            .filter(|_| project.is_some())
+            .map(|source| Incoming { source, updated_at });
+        let mut choice = choose(local.as_ref(), incoming.as_ref());
+        if choice == (Start::Incoming { keep_local: true })
+            && let Err(reason) = crate::recovery_web::set_aside()
+        {
+            // Nowhere to keep it: it stays, and so does the work in it.
+            crate::recovery_web::failed(&reason, None);
+            choice = Start::Local;
+        }
+        if choice == Start::Local
+            && let Some(snapshot) = &snapshot
+            && self.restore_snapshot(snapshot)
+        {
+            return;
+        }
+        // Nothing of the last visit to open: the address's project, or the
+        // demo home.
+        if let Some((name, bytes)) = project
+            && self.open_bytes(&name, &bytes)
+        {
+            let revision = self.document.read().revision();
+            let asked = incoming.as_ref().map(|i| i.source.clone());
+            crate::recovery_web::bind(asked.clone(), asked.is_some().then_some(revision));
+            crate::recovery_web::set_base(updated_at.filter(|_| asked.is_some()));
+            if let Some(asked) = &asked {
+                let aside = matches!(choice, Start::Incoming { keep_local: true })
+                    .then_some(snapshot.as_ref())
+                    .flatten();
+                crate::recovery_web::opened(asked, aside, revision);
+            }
+            return;
+        }
+        // The address's project would not open (a broken file, an error
+        // page): the tab's own copy rather than an empty home.
+        if choice != Start::Local
+            && let Some(snapshot) = &snapshot
+        {
+            self.restore_snapshot(snapshot);
+        }
+    }
+
+    /// Opens the tab's own copy, as the project it was: its source, what
+    /// that source holds of it, and the snapshot in storage as its own.
+    #[cfg(target_arch = "wasm32")]
+    fn restore_snapshot(&mut self, snapshot: &crate::recovery_web::Snapshot) -> bool {
+        use base64::Engine as _;
+        match base64::engine::general_purpose::STANDARD.decode(&snapshot.data) {
+            Ok(bytes) if self.open_bytes(&snapshot.name, &bytes) => {
+                let revision = self.document.read().revision();
+                crate::recovery_web::bind(
+                    snapshot.source.clone(),
+                    snapshot.confirmed.then_some(revision),
+                );
+                crate::recovery_web::set_base(snapshot.base);
+                crate::recovery_web::adopt();
+                crate::recovery_web::restored(snapshot, revision);
+                self.set_status(crate::i18n::tr("Projeto recuperado desta sessão."));
+                // Work the account has not got goes there now.
+                crate::cloud_web::nudge(&self.document);
+                true
+            }
+            _ => {
+                crate::recovery_web::failed("saved project could not be restored", None);
+                false
+            }
+        }
     }
 
     pub(crate) fn unit(&self) -> LengthUnit {
@@ -494,6 +565,8 @@ impl NewEraApp {
         }
         let result = crate::recovery_web::save(&doc);
         drop(doc);
+        // And to the account, when the project is one of its.
+        crate::cloud_web::nudge(&self.document);
         // Track attempts only to avoid retrying a full snapshot every frame.
         // Confirmed persistence is tracked separately by recovery_web.
         self.mirrored = (revision, Instant::now(), result.is_err());
@@ -559,6 +632,9 @@ impl NewEraApp {
         }
         match action {
             Pending::New => {
+                // No longer the project the tab came with: not written over it.
+                #[cfg(target_arch = "wasm32")]
+                crate::recovery_web::bind(None, None);
                 let mut doc = self.document.write();
                 doc.load(Home::default());
                 doc.set_path(None);
@@ -2942,7 +3018,12 @@ impl NewEraApp {
         for picked in crate::files::take_picked() {
             match picked.kind {
                 crate::files::PickKind::Project => {
-                    self.open_bytes(&picked.name, &picked.bytes);
+                    // A file from the disk: not the project the tab came
+                    // with, and not written over it.
+                    if self.open_bytes(&picked.name, &picked.bytes) {
+                        #[cfg(target_arch = "wasm32")]
+                        crate::recovery_web::bind(None, None);
+                    }
                 }
                 crate::files::PickKind::Background => {
                     self.place_background(&picked.name, &picked.bytes);

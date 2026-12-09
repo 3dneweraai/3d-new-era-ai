@@ -497,6 +497,43 @@ try {
     await dismissSupport();
     ok('legacy browser snapshots still restore without pretending their saved revision is known');
 
+    // The report: a tab opened on a project's link, an AI's edits in it, and
+    // a refresh on the same link opened the link's older copy over them —
+    // then wrote that copy over the tab's own. The tab's copy has to win,
+    // and what it replaced on the way in has to be set aside, not lost.
+    const projectLink=`${page}?project=${encodeURIComponent('../demo.newera')}&relay=${encodeURIComponent(relay)}`;
+    const openProjectLink=async (until) => {
+      await send('Page.navigate',{url:projectLink});
+      for (let i=0;i<60;i++) {
+        await frames(3);
+        let home;
+        try {home=await readHome();} catch {continue;}
+        if (until(home)) {await dismissSupport(); return home;}
+      }
+      throw new Error('the project link did not open');
+    };
+    const linked=await openProjectLink(home=>home.recovery?.set_aside!==undefined);
+    if (linked.name===beforeReload.name || !linked.recovery.set_aside
+        || !(await evaluate("Object.keys(localStorage).some(k=>k.startsWith('newera-autosave-previous-'))"))) {
+      throw new Error(`opening a project link dropped the tab's unsaved copy: ${JSON.stringify(linked.recovery)}`);
+    }
+    const edits=5;
+    for (let n=0;n<edits;n++) {
+      const made=await rpc(mcpUrl,{jsonrpc:'2.0',id:60+n,method:'tools/call',
+        params:{name:'create',arguments:{walls:[{pts:[[2000+n*100,0],[2000+n*100,300]]}]}}});
+      if (!made.result?.content?.[0]?.text?.startsWith('ok')) throw new Error('edit '+n+' failed: '+JSON.stringify(made));
+    }
+    const edited=await readHome();
+    if (edited.walls.length!==linked.walls.length+edits) throw new Error('the edits did not reach the tab');
+    // No frame asked for: a hidden tab may draw none, and the work must be
+    // kept anyway.
+    const back=await openProjectLink(home=>home.recovery?.restored_from_revision!=null
+      && home.recovery.source==='../demo.newera');
+    if (JSON.stringify(back.walls)!==JSON.stringify(edited.walls) || back.recovery.source!=='../demo.newera') {
+      throw new Error(`a refresh on the project link lost the edits: ${back.walls.length} walls of ${edited.walls.length}`);
+    }
+    ok(`${edits} MCP edits in a tab opened on a project link survive a refresh on that link; the copy it replaced is set aside`);
+
     // A mounted but unused 16 MiB import must not exhaust the 8 MiB worker
     // budget. Open a real bundle via the same recovery path just verified.
     const assetBundleFor = (...options) => execFileSync('python3', [

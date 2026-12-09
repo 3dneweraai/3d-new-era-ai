@@ -19,6 +19,8 @@ mod autosave;
 mod brickwork;
 mod cabinets;
 mod camera_control;
+#[cfg(target_arch = "wasm32")]
+mod cloud_web;
 mod cutlist;
 mod dialogs;
 mod doortrim;
@@ -44,6 +46,8 @@ mod photo;
 mod pour;
 mod preferences;
 mod print;
+#[cfg(any(test, target_arch = "wasm32"))]
+mod recovery_rules;
 #[cfg(target_arch = "wasm32")]
 mod recovery_web;
 mod render_job;
@@ -275,16 +279,38 @@ pub async fn start_web(
                 let mut app = app::NewEraApp::new(cc, document, None);
                 wasm_bindgen_futures::spawn_local(fetch_bundled(cc.egui_ctx.clone()));
                 // The demo home is what a first visit opens on; someone who
-                // was already drawing here gets their own work back instead —
-                // unless the address asked for a project (a link from their
-                // AI, "open in the editor"), which is what they came for.
-                if let Some((name, bytes)) = project.filter(|_| asked || !app.restored) {
-                    app.open_bytes(&name, &bytes);
-                }
+                // was already drawing here gets their own work back instead.
+                // A project the address asked for (a link from their AI,
+                // "open in the editor") opens over it — unless the work kept
+                // here is newer than that project's copy: see
+                // `recovery_rules`.
+                let (source, updated_at) = if asked { asked_project() } else { (None, None) };
+                app.open_at_start(project, source, updated_at);
                 Ok(Box::new(app))
             }),
         )
         .await
+}
+
+/// The project the address asked for (`?project=`), as the page fetched
+/// it: its address, and when its source last changed (`window.neweraProject`,
+/// set by the page from the account's answer), if it said.
+#[cfg(target_arch = "wasm32")]
+fn asked_project() -> (Option<String>, Option<f64>) {
+    let Some(window) = web_sys::window() else {
+        return (None, None);
+    };
+    let source = window
+        .location()
+        .search()
+        .ok()
+        .and_then(|search| web_sys::UrlSearchParams::new_with_str(&search).ok())
+        .and_then(|params| params.get("project"));
+    let updated_at = js_sys::Reflect::get(&window, &"neweraProject".into())
+        .ok()
+        .and_then(|p| js_sys::Reflect::get(&p, &"updated".into()).ok())
+        .and_then(|u| u.as_f64());
+    (source, updated_at)
 }
 
 /// Fetches the finished products' files from beside the page and mounts

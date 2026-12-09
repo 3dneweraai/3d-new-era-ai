@@ -15,8 +15,11 @@ export const SIGNED = "signed";
 /**
  * Fetches the project the address names.
  *
- * Resolves to `{ name, bytes }` (both `null` when there is nothing to open)
- * or to `{ signIn }`, the address to send the tab to before trying again.
+ * Resolves to `{ name, bytes, updated }` (`null` when there is nothing to
+ * open) or to `{ signIn }`, the address to send the tab to before trying
+ * again. `updated` is when a cloud project last changed (ms since 1970), as
+ * the account says, else `null`: the editor opens its own copy instead when
+ * that copy holds work newer than this one.
  *
  * @param {string} href the page's own address
  * @param {typeof fetch} get the fetch to use
@@ -49,5 +52,7 @@ export async function openProject(href, get = fetch) {
   const bytes = new Uint8Array(await response.arrayBuffer());
   const saved = /filename="([^"]+)"/.exec(response.headers.get("content-disposition") ?? "");
   const name = saved ? saved[1] : decodeURIComponent(url.split("/").pop());
-  return { name, bytes };
+  const stamp = Number(response.headers.get("x-newera-updated"));
+  const updated = own && Number.isFinite(stamp) && stamp > 0 ? stamp : null;
+  return { name, bytes, updated };
 }

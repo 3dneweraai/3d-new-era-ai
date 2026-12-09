@@ -139,8 +139,9 @@ pub fn router_with(state: &AppState, extra: Router<AppState>) -> Router {
     use axum::routing::post;
     use tower_http::cors::CorsLayer;
 
-    // The editor at 3dneweraai.com asks who is signed in and claims its room,
-    // with the person's cookie: only the site's own origins may.
+    // The editor at 3dneweraai.com asks who is signed in, claims its room and
+    // keeps its project in the account, with the person's cookie: only the
+    // site's own origins may.
     let origins: Vec<HeaderValue> = state
         .config
         .site_origins
@@ -150,15 +151,27 @@ pub fn router_with(state: &AppState, extra: Router<AppState>) -> Router {
     let site = Router::new()
         .route("/account/me", get(account::me))
         .route("/account/claim", post(account::claim))
-        .route("/account/projects/{id}", get(account::download))
+        .route("/account/projects", post(account::create))
+        .route(
+            "/account/projects/{id}",
+            get(account::download).put(account::upload),
+        )
+        // A project with its models and textures is bigger than the 2 MB a
+        // request may carry by default; the plan's storage is the real limit.
+        .layer(axum::extract::DefaultBodyLimit::max(64 * 1024 * 1024))
         .layer(
             CorsLayer::new()
                 .allow_origin(origins.clone())
                 .allow_credentials(true)
-                .allow_methods([Method::GET, Method::POST])
+                .allow_methods([Method::GET, Method::POST, Method::PUT])
                 .allow_headers([header::CONTENT_TYPE])
-                // The editor names a cloud project by the file name it comes with.
-                .expose_headers([header::CONTENT_DISPOSITION]),
+                // The editor names a cloud project by the file name it comes
+                // with, and tells its own copy from this one by the revision.
+                .expose_headers([
+                    header::CONTENT_DISPOSITION,
+                    HeaderName::from_static(account::REVISION),
+                    HeaderName::from_static(account::UPDATED),
+                ]),
         );
     // The same origins, without credentials: these routes take a bearer
     // token, so a page reading their answer learns nothing its token does not

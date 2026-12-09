@@ -87,7 +87,7 @@ impl Held {
 pub(crate) type Shared = Rc<RefCell<Held>>;
 
 /// The relay this tab should use.
-fn relay_base() -> String {
+pub(crate) fn relay_base() -> String {
     let from_address = web_sys::window()
         .and_then(|w| w.location().search().ok())
         .and_then(|search| web_sys::UrlSearchParams::new_with_str(&search).ok())
@@ -566,13 +566,24 @@ fn hold(
                     wasm_bindgen_futures::spawn_local(async move {
                         let diagnostic =
                             operation("begin", &JsValue::NULL, &name, document.read().revision());
+                        let before = document.read().revision();
                         let answer = if ["render_plan", "render_3d", "render_photo"]
                             .contains(&name.as_str())
                         {
                             crate::render_web::mcp(&document, &name, args, &ctx).await
+                        } else if name == "file" && args["action"] == "save" {
+                            save(&document, &args).await
                         } else {
                             run(&document, &name, args)
                         };
+                        // A hidden tab may not draw a frame for a long while,
+                        // and the frame is where the window keeps its copy:
+                        // what an AI changed is kept here, and sent to the
+                        // account, without waiting for one.
+                        if document.read().revision() != before {
+                            let _ = crate::recovery_web::save(&document.read());
+                            crate::cloud_web::nudge(&document);
+                        }
                         operation("end", &diagnostic, &name, document.read().revision());
                         document
                             .write()
@@ -651,27 +662,13 @@ fn run(
             "{name} runs in the desktop app: it needs files on the person's own disk"
         ));
     }
-    if name == "file" && args["action"] == "save" {
-        let doc = document.read();
-        let requested = args["path"].as_str().unwrap_or("projeto.newera");
-        let basename = requested
-            .rsplit(['/', '\\'])
-            .next()
-            .unwrap_or("projeto.newera");
-        let filename = if basename.ends_with(".newera") {
-            basename.to_owned()
-        } else {
-            format!("{basename}.newera")
-        };
-        let bytes = newera_core::to_project_bytes(&doc);
-        let byte_count = bytes.len();
-        let _ = crate::recovery_web::store(&doc, &bytes);
-        crate::files::save_bytes("New Era", "newera", &filename, || Ok(bytes))?;
-        let payload = serde_json::json!({"download_started":true,"name":filename,
-            "revision":doc.revision(),"bytes":byte_count,"recovery":crate::recovery_web::status()});
-        return Ok(serde_json::json!({"content":[{"type":"text","text":payload.to_string()}]}));
-    }
+    // A new project here is no longer the one the tab came with: changes
+    // to it must not be written over that one in the account.
+    let new = name == "file" && args["action"] == "new";
     let result = newera_mcp::call(document.clone(), name, args)?;
+    if new {
+        crate::recovery_web::bind(None, None);
+    }
     let mut result = serde_json::to_value(result).map_err(|e| e.to_string())?;
     if name == "home"
         && let Some(content) = result["content"].as_array_mut()
@@ -686,12 +683,68 @@ fn run(
                 let mut recovery = crate::recovery_web::status();
                 recovery["current_revision"] = serde_json::json!(document.read().revision());
                 home["recovery"] = recovery;
+                home["cloud"] = crate::cloud_web::status(document);
                 item["text"] = serde_json::json!(home.to_string());
             }
         }
     }
 
     Ok(result)
+}
+
+/// `file save` in a tab: the project is written to the account, and the
+/// reply says "saved" only once the account confirms it, with the revision
+/// it reached. Without an account to write to (signed out, or a relay that
+/// keeps none), a `.newera` download is started instead and the reply says
+/// plainly that nothing was saved anywhere but there — a browser may block
+/// the download without a word. The tab's own copy is kept either way.
+async fn save(
+    document: &SharedDocument,
+    args: &serde_json::Value,
+) -> Result<serde_json::Value, String> {
+    let requested = args["path"].as_str().unwrap_or_default();
+    let basename = requested.rsplit(['/', '\\']).next().unwrap_or_default();
+    let stem = basename.trim_end_matches(".newera").trim();
+    let name = if stem.is_empty() {
+        document.read().home().name.clone()
+    } else {
+        stem.to_owned()
+    };
+    let _ = crate::recovery_web::save(&document.read());
+    let payload = match crate::cloud_web::save_now(document, &name).await {
+        // The revision the account got, which is the one sent: a change made
+        // while it was on its way is not in it.
+        Ok(cloud) => serde_json::json!({
+            "state": "saved",
+            "synced": true,
+            "cloud_revision": cloud["cloud_revision"],
+            "revision": cloud["local_revision"],
+            "cloud": cloud,
+            "recovery": crate::recovery_web::status(),
+        }),
+        Err(why) => {
+            let filename = format!("{}.newera", if stem.is_empty() { "projeto" } else { stem });
+            // Bytes and revision read together.
+            let (revision, bytes) = {
+                let doc = document.read();
+                (doc.revision(), newera_core::to_project_bytes(&doc))
+            };
+            let byte_count = bytes.len();
+            crate::files::save_bytes("New Era", "newera", &filename, || Ok(bytes))?;
+            serde_json::json!({
+                "state": "not_saved",
+                "synced": false,
+                "reason": format!("not saved to the account: {why}"),
+                "download_started": true,
+                "download_note": "a download was started; the browser may block it silently, so it is not proof the project is on disk",
+                "name": filename,
+                "bytes": byte_count,
+                "revision": revision,
+                "recovery": crate::recovery_web::status(),
+            })
+        }
+    };
+    Ok(serde_json::json!({"content":[{"type":"text","text":payload.to_string()}]}))
 }
 
 /// Whatever the browser said went wrong, as a line a person can read.

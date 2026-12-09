@@ -949,3 +949,142 @@ async fn the_site_may_call_the_bearer_routes_from_the_page() {
         );
     }
 }
+
+/// A project as the editor sends it: a home with this name.
+fn project_named(name: &str) -> Vec<u8> {
+    let mut doc = newera_core::Document::default();
+    let mut home = newera_core::Home::default();
+    name.clone_into(&mut home.name);
+    doc.load(home);
+    newera_core::to_project_bytes(&doc)
+}
+
+/// The editor in a tab keeps its project in the account after every change
+/// and on every save — 50 in a row, none of them a download — and each one
+/// is confirmed with the revision reached, which the project's own download
+/// and the projects list then show. An AI that drove the tab for hours was
+/// answered "saved" while the account kept a copy hours old, and a refresh
+/// brought that copy back.
+#[tokio::test]
+async fn the_tab_keeps_its_project_in_the_account() {
+    let Some((base, state)) = service().await else {
+        return;
+    };
+    let email = format!("{}@example.com", secret::id());
+    let (cookie, _) = sign_in(&base, &state, &email, "/account").await;
+    let http = client();
+    let tab = |request: reqwest::RequestBuilder| {
+        request
+            .header("cookie", &cookie)
+            .header("origin", SITE)
+            .header("content-type", "application/octet-stream")
+    };
+
+    // Kept for the first time: a new project, numbered when its name is taken.
+    let made: Value = tab(http.post(format!("{base}/account/projects?name=Quarto%20casal")))
+        .body(project_named("Quarto casal"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(made["saved"], true, "{made}");
+    assert_eq!(made["cloud_revision"], 1);
+    let id = made["id"].as_str().unwrap().to_owned();
+    let again: Value = tab(http.post(format!("{base}/account/projects?name=Quarto%20casal")))
+        .body(project_named("Quarto casal"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(again["name"], "Quarto casal (2)");
+
+    let mut last = made.clone();
+    for n in 1..=50 {
+        let sent = project_named(&format!("Quarto casal, versão {n}"));
+        let answer = tab(http.put(format!("{base}/account/projects/{id}")))
+            .body(sent)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(answer.status(), 200, "save {n}");
+        let said: Value = answer.json().await.unwrap();
+        assert_eq!(said["saved"], true);
+        assert_eq!(said["cloud_revision"], 1 + n, "save {n} counts");
+        assert!(said["updated_ms"].as_i64() >= last["updated_ms"].as_i64());
+        last = said;
+    }
+
+    // What the account now holds is the last save, at the revision it said.
+    let fetched = http
+        .get(format!("{base}/account/projects/{id}"))
+        .header("cookie", &cookie)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(fetched.status(), 200);
+    assert_eq!(fetched.headers()["x-newera-revision"], "51");
+    assert_eq!(
+        fetched.headers()["x-newera-updated"].to_str().unwrap(),
+        last["updated_ms"].to_string()
+    );
+    let bytes = fetched.bytes().await.unwrap();
+    let (project, _) = newera_core::project_from_bytes(&bytes).unwrap();
+    let mut doc = newera_core::Document::default();
+    project.load_into(&mut doc);
+    assert_eq!(doc.home().name, "Quarto casal, versão 50");
+
+    // And the projects list says so: its size and when it changed, and that
+    // it is the one an AI works on once the tab closes.
+    let (size, updated, active): (i32, i64, bool) = sqlx::query_as(
+        "select p.size, (extract(epoch from p.updated_at))::bigint, a.project_id = p.id
+         from projects p join active_projects a on a.account_id = p.account_id where p.id = $1",
+    )
+    .bind(&id)
+    .fetch_one(&state.db)
+    .await
+    .unwrap();
+    assert_eq!(i64::from(size), last["bytes"].as_i64().unwrap());
+    assert_eq!(updated, last["updated"].as_i64().unwrap());
+    assert!(active, "the tab's project is the active one");
+
+    // Refused: from another site, signed out, not a project, not theirs.
+    let foreign = http
+        .put(format!("{base}/account/projects/{id}"))
+        .header("cookie", &cookie)
+        .header("origin", "https://evil.example")
+        .body(project_named("x"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(foreign.status(), 403);
+    let signed_out = http
+        .put(format!("{base}/account/projects/{id}"))
+        .header("origin", SITE)
+        .body(project_named("x"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(signed_out.status(), 401);
+    let garbage = tab(http.put(format!("{base}/account/projects/{id}")))
+        .body("not a project")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(garbage.status(), 400);
+    let missing = tab(http.put(format!("{base}/account/projects/{}", secret::id())))
+        .body(project_named("x"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), 404);
+    let kept: i64 = sqlx::query_scalar("select revision from projects where id = $1")
+        .bind(&id)
+        .fetch_one(&state.db)
+        .await
+        .unwrap();
+    assert_eq!(kept, 51, "nothing refused was written");
+}
