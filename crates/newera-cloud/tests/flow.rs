@@ -953,10 +953,8 @@ async fn the_site_may_call_the_bearer_routes_from_the_page() {
 /// A project as the editor sends it: a home with this name.
 fn project_named(name: &str) -> Vec<u8> {
     let mut doc = newera_core::Document::default();
-    let home = newera_core::Home {
-        name: name.to_owned(),
-        ..Default::default()
-    };
+    let mut home = newera_core::Home::default();
+    name.clone_into(&mut home.name);
     doc.load(home);
     newera_core::to_project_bytes(&doc)
 }

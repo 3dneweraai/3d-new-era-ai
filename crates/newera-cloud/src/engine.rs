@@ -320,6 +320,10 @@ impl Engine {
     /// Lets go of the account's open project: the next call opens it again
     /// from the database. A tab that wrote the project there has the newer
     /// copy, and the one held here would write the older one back.
+    ///
+    /// # Panics
+    ///
+    /// When another thread panicked while holding the open projects.
     pub fn forget(&self, account: &str) {
         self.loaded.lock().expect("loaded").remove(account);
     }

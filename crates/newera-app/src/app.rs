@@ -312,7 +312,8 @@ impl NewEraApp {
         crate::theme::set_mode(&cc.egui_ctx, settings.theme);
         let dark = cc.egui_ctx.theme() == egui::Theme::Dark;
         let camera_panel = settings.camera_panel;
-        #[cfg_attr(not(target_arch = "wasm32"), allow(unused_mut))]
+        // Only the desktop changes it once made (the first-run dialog).
+        #[cfg_attr(target_arch = "wasm32", allow(unused_mut))]
         let mut app = Self {
             document,
             mcp_url,
