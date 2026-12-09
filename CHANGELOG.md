@@ -15,12 +15,17 @@ All notable changes to this project are documented here. The format follows
   `file save` only started a download, which a browser may block without a word, and still
   answered "saved". After hours of work a refresh on the project's link opened the account's
   copy, hours old, over the tab's own and then wrote it over that one. A tab opened on one of
-  the account's projects now writes it to the account after every change, the person's or
-  the AI's, without waiting for a frame. `file save` writes it now and answers `state=saved`
-  with `cloud_revision` only once the account confirms; otherwise `state=not_saved`, with
-  the download as a fallback. On opening, the tab's own copy wins over the link's when it
-  holds work the account has not got, and when the link wins, that copy is set aside rather
-  than overwritten. The service takes the project at `PUT /account/projects/{id}` (and
+  the account's projects now writes it to the account as it changes, the person's edits or
+  the AI's, without waiting for a frame to be drawn: one write at a time, at most one a
+  second, each taking the project as it is then, so edits made during a write go in the
+  next. A write the network or the service failed is tried again by itself; one the account
+  refused (signed out, no room) waits for the next change. `file save` writes it now and
+  answers `state=saved` with `cloud_revision` only once the account confirms; otherwise
+  `state=not_saved`, with the download as a fallback. On opening, the tab's own copy wins
+  over the link's when it holds work the account has not got and the account's copy has not
+  changed since the tab last saw it; when the account's copy changed elsewhere meanwhile, or
+  the link wins for any other reason, the account's copy opens and the tab's is set aside
+  in the browser rather than overwritten. The service takes the project at `PUT /account/projects/{id}` (and
   `POST /account/projects` for a new one), counts each write in `projects.revision`, and
   the `file` tool and the server instructions no longer say a project is kept when it is not.
 - Windows opens the editor on Direct3D 12 first. wgpu's own choice was Vulkan where a driver
