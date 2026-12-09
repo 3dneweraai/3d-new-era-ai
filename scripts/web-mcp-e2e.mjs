@@ -514,7 +514,7 @@ try {
     };
     const linked=await openProjectLink(home=>home.recovery?.set_aside!==undefined);
     if (linked.name===beforeReload.name || !linked.recovery.set_aside
-        || !(await evaluate("localStorage.getItem('newera-autosave-previous') !== null"))) {
+        || !(await evaluate("Object.keys(localStorage).some(k=>k.startsWith('newera-autosave-previous-'))"))) {
       throw new Error(`opening a project link dropped the tab's unsaved copy: ${JSON.stringify(linked.recovery)}`);
     }
     const edits=5;

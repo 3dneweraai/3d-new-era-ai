@@ -21,6 +21,10 @@ pub(crate) struct Local {
     pub(crate) confirmed: bool,
     /// When it was kept, ms since 1970 by the browser's clock.
     pub(crate) saved_at: f64,
+    /// When its source last changed as this copy saw it, by the source's
+    /// own clock: opened from it, or written to it. `None` from an editor
+    /// too old to say.
+    pub(crate) base: Option<f64>,
 }
 
 /// The project the address names, as fetched.
@@ -59,8 +63,15 @@ pub(crate) fn choose(local: Option<&Local>, incoming: Option<&Incoming>) -> Star
             }
             let same = local.source.as_deref() == Some(incoming.source.as_str());
             // Work on this very project that its source has not got, and the
-            // source has not changed since: the tab's copy is the newer one.
-            let source_older = incoming.updated_at.is_none_or(|at| at < local.saved_at);
+            // source has not changed since this copy last saw it — measured
+            // by the source's own clock, so a change made elsewhere while
+            // the tab was offline is not taken for an older one. A copy
+            // that never said what it saw falls back on its own clock.
+            let source_older = match (incoming.updated_at, local.base) {
+                (None, _) => true,
+                (Some(at), Some(base)) => at <= base,
+                (Some(at), None) => at < local.saved_at,
+            };
             if same && source_older {
                 Start::Local
             } else {
@@ -81,6 +92,7 @@ mod tests {
             source: source.map(str::to_owned),
             confirmed,
             saved_at,
+            base: None,
         }
     }
 
@@ -113,6 +125,27 @@ mod tests {
 
     /// The cloud copy changed after the tab's (an AI went on there with the
     /// tab closed): it opens, and the tab's copy is set aside, not dropped.
+    /// The tab opened the cloud copy as it was at 1000 and worked offline
+    /// until 4000; meanwhile the copy changed elsewhere at 3000. The tab's
+    /// clock says its copy is newer, but the copy it started from is not the
+    /// cloud's any more: the cloud's opens, and the tab's is set aside.
+    #[test]
+    fn a_cloud_copy_changed_since_the_tab_opened_it_is_not_overwritten() {
+        let offline = Local {
+            base: Some(1_000.0),
+            ..local(Some(CLOUD), false, 4_000.0)
+        };
+        assert_eq!(
+            choose(Some(&offline), Some(&incoming(CLOUD, Some(3_000.0)))),
+            Start::Incoming { keep_local: true }
+        );
+        // Unchanged since the tab saw it: the tab's work wins.
+        assert_eq!(
+            choose(Some(&offline), Some(&incoming(CLOUD, Some(1_000.0)))),
+            Start::Local
+        );
+    }
+
     #[test]
     fn a_newer_cloud_copy_opens_and_the_tabs_copy_is_kept_aside() {
         let tab = local(Some(CLOUD), false, 1_000.0);

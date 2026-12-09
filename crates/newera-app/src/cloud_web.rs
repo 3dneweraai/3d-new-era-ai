@@ -27,6 +27,14 @@ const GAP_MS: i32 = 1000;
 
 /// How a write that never reached the account starts saying so.
 const OFFLINE: &str = "the account could not be reached";
+/// How a write the account failed on its side (a 5xx) starts saying so.
+const SERVER: &str = "the account failed";
+
+/// Whether a failed write is worth trying again by itself: the network, or
+/// the service, not a refusal (signed out, no such project, no room).
+fn retryable(why: &str) -> bool {
+    why.starts_with(OFFLINE) || why.starts_with(SERVER)
+}
 
 #[derive(Debug, Default)]
 struct Sync {
@@ -107,14 +115,27 @@ pub(crate) fn nudge(document: &SharedDocument) {
 /// # Errors
 /// When there is no account to write to, or it refused.
 pub(crate) async fn save_now(document: &SharedDocument, name: &str) -> Result<Value, String> {
-    for _ in 0..300 {
+    // One write at a time, whoever asks: a second one started while the
+    // first is on its way could land after it with older bytes.
+    let mut free = false;
+    for _ in 0..600 {
         if !SYNC.with(|s| s.borrow().busy) {
+            free = true;
             break;
         }
         sleep(100).await;
     }
-    if bound().is_none() {
-        create(document, name).await?;
+    if !free {
+        return Err(format!(
+            "{OFFLINE} in a minute: a write is still on its way; save again in a moment"
+        ));
+    }
+    SYNC.with(|s| s.borrow_mut().busy = true);
+    if bound().is_none()
+        && let Err(why) = create(document, name).await
+    {
+        SYNC.with(|s| s.borrow_mut().busy = false);
+        return Err(why);
     }
     write(document).await
 }
@@ -133,9 +154,13 @@ async fn write(document: &SharedDocument) -> Result<Value, String> {
     };
     let answer = send("PUT", &url, &bytes).await;
     let outcome = match answer {
-        Ok(said) => {
+        Ok(mut said) => {
+            // The revision of the bytes that went, which a change made while
+            // they were on their way has already left behind.
+            said["local_revision"] = serde_json::json!(revision);
             if crate::recovery_web::source().as_deref() == Some(url.as_str()) {
                 crate::recovery_web::confirm(revision);
+                crate::recovery_web::set_base(said["updated_ms"].as_f64());
                 // The tab's own copy says so too, so a refresh knows the
                 // account has it.
                 let doc = document.read();
@@ -160,7 +185,7 @@ async fn write(document: &SharedDocument) -> Result<Value, String> {
     // Changed while this one was on its way: the next write takes it. After
     // the network failed too — it comes back, and the work goes in then. An
     // account that refused is asked again on the next change, not before.
-    let offline = matches!(&outcome, Err(why) if why.starts_with(OFFLINE));
+    let offline = matches!(&outcome, Err(why) if retryable(why));
     if offline {
         sleep(10_000).await;
     }
@@ -173,6 +198,9 @@ async fn write(document: &SharedDocument) -> Result<Value, String> {
 /// Keeps a project from nowhere in the account as a new one, and binds the
 /// tab to it.
 async fn create(document: &SharedDocument, name: &str) -> Result<(), String> {
+    // The project this is for: if another replaces it while the account is
+    // asked (`file new`), the account's new project is not that one's.
+    let project = crate::recovery_web::generation();
     let bytes = newera_core::to_project_bytes(&document.read());
     let base = service();
     let url = web_sys::Url::new(&format!("{base}/account/projects"))
@@ -182,8 +210,14 @@ async fn create(document: &SharedDocument, name: &str) -> Result<(), String> {
     let id = said["id"]
         .as_str()
         .ok_or("the account answered no project")?;
+    if crate::recovery_web::generation() != project {
+        return Err("another project was opened while this one was being kept; save again".into());
+    }
     let source = format!("{base}/account/projects/{id}");
     crate::recovery_web::bind(Some(source), None);
+    // Still the same project, now kept in the account: its snapshot is its
+    // own, not one to set aside.
+    crate::recovery_web::adopt();
     Ok(())
 }
 
@@ -205,13 +239,19 @@ async fn send(method: &str, url: &str, bytes: &[u8]) -> Result<Value, String> {
         .await
         .map_err(|_| format!("{OFFLINE} (offline?)"))?;
     let response: web_sys::Response = answer.dyn_into().map_err(|_| "an odd answer")?;
-    let text = wasm_bindgen_futures::JsFuture::from(response.text().map_err(|_| "no answer")?)
-        .await
-        .ok()
-        .and_then(|t| t.as_string())
-        .unwrap_or_default();
+    // The answer cut off on its way is the network failing, not the account.
+    let text = wasm_bindgen_futures::JsFuture::from(
+        response
+            .text()
+            .map_err(|_| format!("{OFFLINE} (no answer)"))?,
+    )
+    .await
+    .map_err(|_| format!("{OFFLINE} (the answer was cut off)"))?
+    .as_string()
+    .unwrap_or_default();
     match response.status() {
         200 => serde_json::from_str(&text).map_err(|_| "the account answered something odd".into()),
+        status @ 500..=599 => Err(format!("{SERVER} ({status}); trying again")),
         401 => Err("not signed in to the account in this browser".into()),
         404 => Err("the account has no such project (or this service keeps none)".into()),
         status => Err(format!("the account refused ({status}): {text}")),

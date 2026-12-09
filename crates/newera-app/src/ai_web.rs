@@ -711,19 +711,24 @@ async fn save(
         stem.to_owned()
     };
     let _ = crate::recovery_web::save(&document.read());
-    let revision = document.read().revision();
     let payload = match crate::cloud_web::save_now(document, &name).await {
+        // The revision the account got, which is the one sent: a change made
+        // while it was on its way is not in it.
         Ok(cloud) => serde_json::json!({
             "state": "saved",
             "synced": true,
             "cloud_revision": cloud["cloud_revision"],
+            "revision": cloud["local_revision"],
             "cloud": cloud,
-            "revision": revision,
             "recovery": crate::recovery_web::status(),
         }),
         Err(why) => {
             let filename = format!("{}.newera", if stem.is_empty() { "projeto" } else { stem });
-            let bytes = newera_core::to_project_bytes(&document.read());
+            // Bytes and revision read together.
+            let (revision, bytes) = {
+                let doc = document.read();
+                (doc.revision(), newera_core::to_project_bytes(&doc))
+            };
             let byte_count = bytes.len();
             crate::files::save_bytes("New Era", "newera", &filename, || Ok(bytes))?;
             serde_json::json!({

@@ -136,15 +136,21 @@ async fn incoming(
     let Some(account) = login::signed_in(app, headers).await else {
         return Err((StatusCode::UNAUTHORIZED, "sign in to keep the project"));
     };
-    let bytes = body.to_vec();
-    let opens =
-        tokio::task::spawn_blocking(move || newera_core::project_from_bytes(&bytes).is_ok())
-            .await
-            .unwrap_or(false);
-    if !opens {
+    if !looks_like_a_project(body) {
         return Err((StatusCode::BAD_REQUEST, "not a .newera project"));
     }
     Ok(account)
+}
+
+/// Whether bytes have the shape of a `.newera`: a ZIP bundle or the plain
+/// JSON. Only the head is read: unpacking what anyone signed in sends would
+/// let a small, deeply compressed file take the server's memory.
+fn looks_like_a_project(bytes: &[u8]) -> bool {
+    bytes.starts_with(b"PK\x03\x04")
+        || bytes
+            .iter()
+            .find(|b| !b.is_ascii_whitespace())
+            .is_some_and(|b| *b == b'{')
 }
 
 /// Why the plan has no room for `size` more bytes beside the account's other
@@ -178,35 +184,46 @@ async fn no_room(
         }))
 }
 
+/// A written project as the statement that wrote it read it back: another
+/// write landing just after cannot lend it its revision.
+type Written = (String, String, i64, i32, i64, i64);
+
+/// What [`Written`] reads back.
+const WRITTEN: &str = "id, name, revision, size, extract(epoch from updated_at)::bigint,
+    (extract(epoch from updated_at) * 1000)::bigint";
+
 /// What the editor is told once a project is written: which, at what
-/// revision, how big and when — only after the database has it.
-async fn written(app: &AppState, account: &str, id: &str) -> Response {
-    // `updated` in seconds exactly as the projects list says it.
-    let row: Result<(String, i64, i32, i64, i64), _> = sqlx::query_as(
-        "select name, revision, size, extract(epoch from updated_at)::bigint,
-                (extract(epoch from updated_at) * 1000)::bigint
-         from projects where id = $1 and account_id = $2",
+/// revision, how big and when (`updated` in seconds exactly as the projects
+/// list says it) — only after the database has it.
+fn written((id, name, revision, size, updated, updated_ms): Written) -> Response {
+    Json(json!({
+        "saved": true,
+        "id": id,
+        "name": name,
+        "cloud_revision": revision,
+        "bytes": size,
+        "updated": updated,
+        "updated_ms": updated_ms,
+    }))
+    .into_response()
+}
+
+/// Makes `project` the account's active one, in the transaction that wrote
+/// it: both or neither.
+async fn activate_in(
+    tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
+    account: &str,
+    project: &str,
+) -> sqlx::Result<()> {
+    sqlx::query(
+        "insert into active_projects (account_id, project_id) values ($1, $2)
+         on conflict (account_id) do update set project_id = $2",
     )
-    .bind(id)
     .bind(account)
-    .fetch_one(&app.db)
-    .await;
-    match row {
-        Ok((name, revision, size, updated, updated_ms)) => Json(json!({
-            "saved": true,
-            "id": id,
-            "name": name,
-            "cloud_revision": revision,
-            "bytes": size,
-            "updated": updated,
-            "updated_ms": updated_ms,
-        }))
-        .into_response(),
-        Err(err) => {
-            tracing::error!("reading a written project: {err}");
-            StatusCode::INTERNAL_SERVER_ERROR.into_response()
-        }
-    }
+    .bind(project)
+    .execute(&mut **tx)
+    .await?;
+    Ok(())
 }
 
 /// `PUT /account/projects/{id}`: the editor in a browser tab keeps its
@@ -231,29 +248,36 @@ pub async fn upload(
             return StatusCode::INTERNAL_SERVER_ERROR.into_response();
         }
     }
-    let kept = sqlx::query(
-        "update projects set data = $1, size = $2, updated_at = now(), revision = revision + 1
-         where id = $3 and account_id = $4",
-    )
-    .bind(body.as_ref())
-    .bind(i32::try_from(body.len()).unwrap_or(i32::MAX))
-    .bind(&id)
-    .bind(&account.id)
-    .execute(&app.db)
+    let kept: sqlx::Result<Option<Written>> = async {
+        let mut tx = app.db.begin().await?;
+        let row: Option<Written> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+            "update projects set data = $1, size = $2, updated_at = now(), revision = revision + 1
+             where id = $3 and account_id = $4 returning {WRITTEN}"
+        )))
+        .bind(body.as_ref())
+        .bind(i32::try_from(body.len()).unwrap_or(i32::MAX))
+        .bind(&id)
+        .bind(&account.id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if row.is_some() {
+            activate_in(&mut tx, &account.id, &id).await?;
+            tx.commit().await?;
+        }
+        Ok(row)
+    }
     .await;
     match kept {
-        Ok(done) if done.rows_affected() == 1 => {}
-        Ok(_) => return StatusCode::NOT_FOUND.into_response(),
+        Ok(Some(row)) => {
+            app.engine.forget(&account.id);
+            written(row)
+        }
+        Ok(None) => StatusCode::NOT_FOUND.into_response(),
         Err(err) => {
             tracing::error!("writing a project: {err}");
-            return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+            StatusCode::INTERNAL_SERVER_ERROR.into_response()
         }
     }
-    if let Err(err) = crate::engine::activate(&app.db, &account.id, &id).await {
-        tracing::warn!("activating a written project: {err}");
-    }
-    app.engine.forget(&account.id);
-    written(&app, &account.id, &id).await
 }
 
 #[derive(Debug, Deserialize)]
@@ -316,22 +340,32 @@ pub async fn create(
         } else {
             format!("{base} ({n})")
         };
-        let made = sqlx::query(
-            "insert into projects (id, account_id, name, data, size, revision) values ($1, $2, $3, $4, $5, 1)",
-        )
-        .bind(&id)
-        .bind(&account.id)
-        .bind(&name)
-        .bind(body.as_ref())
-        .bind(i32::try_from(body.len()).unwrap_or(i32::MAX))
-        .execute(&app.db)
+        let made: sqlx::Result<Written> = async {
+            let mut tx = app.db.begin().await?;
+            let row: Written = sqlx::query_as(sqlx::AssertSqlSafe(format!(
+                "insert into projects (id, account_id, name, data, size, revision)
+                 values ($1, $2, $3, $4, $5, 1) returning {WRITTEN}"
+            )))
+            .bind(&id)
+            .bind(&account.id)
+            .bind(&name)
+            .bind(body.as_ref())
+            .bind(i32::try_from(body.len()).unwrap_or(i32::MAX))
+            .fetch_one(&mut *tx)
+            .await?;
+            activate_in(&mut tx, &account.id, &id).await?;
+            tx.commit().await?;
+            Ok(row)
+        }
         .await;
-        if made.is_ok() {
-            if let Err(err) = crate::engine::activate(&app.db, &account.id, &id).await {
-                tracing::warn!("activating a new project: {err}");
+        match made {
+            Ok(row) => {
+                app.engine.forget(&account.id);
+                return written(row);
             }
-            app.engine.forget(&account.id);
-            return written(&app, &account.id, &id).await;
+            // The name is taken: the next number. Anything else fails the same
+            // way fifty times and ends below.
+            Err(err) => tracing::debug!("a new project as {name}: {err}"),
         }
     }
     (StatusCode::CONFLICT, "no free name for the project").into_response()

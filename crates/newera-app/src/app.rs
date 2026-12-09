@@ -423,6 +423,7 @@ impl NewEraApp {
             source: s.source.clone(),
             confirmed: s.confirmed,
             saved_at: s.saved_at,
+            base: s.base,
         });
         let incoming = source
             .filter(|_| project.is_some())
@@ -437,23 +438,9 @@ impl NewEraApp {
         }
         if choice == Start::Local
             && let Some(snapshot) = &snapshot
+            && self.restore_snapshot(snapshot)
         {
-            use base64::Engine as _;
-            match base64::engine::general_purpose::STANDARD.decode(&snapshot.data) {
-                Ok(bytes) if self.open_bytes(&snapshot.name, &bytes) => {
-                    let revision = self.document.read().revision();
-                    crate::recovery_web::bind(
-                        snapshot.source.clone(),
-                        snapshot.confirmed.then_some(revision),
-                    );
-                    crate::recovery_web::restored(snapshot, revision);
-                    self.set_status(crate::i18n::tr("Projeto recuperado desta sessão."));
-                    // Work the account has not got goes there now.
-                    crate::cloud_web::nudge(&self.document);
-                    return;
-                }
-                _ => crate::recovery_web::failed("saved project could not be restored", None),
-            }
+            return;
         }
         // Nothing of the last visit to open: the address's project, or the
         // demo home.
@@ -463,11 +450,47 @@ impl NewEraApp {
             let revision = self.document.read().revision();
             let asked = incoming.as_ref().map(|i| i.source.clone());
             crate::recovery_web::bind(asked.clone(), asked.is_some().then_some(revision));
+            crate::recovery_web::set_base(updated_at.filter(|_| asked.is_some()));
             if let Some(asked) = &asked {
                 let aside = matches!(choice, Start::Incoming { keep_local: true })
                     .then_some(snapshot.as_ref())
                     .flatten();
                 crate::recovery_web::opened(asked, aside, revision);
+            }
+            return;
+        }
+        // The address's project would not open (a broken file, an error
+        // page): the tab's own copy rather than an empty home.
+        if choice != Start::Local
+            && let Some(snapshot) = &snapshot
+        {
+            self.restore_snapshot(snapshot);
+        }
+    }
+
+    /// Opens the tab's own copy, as the project it was: its source, what
+    /// that source holds of it, and the snapshot in storage as its own.
+    #[cfg(target_arch = "wasm32")]
+    fn restore_snapshot(&mut self, snapshot: &crate::recovery_web::Snapshot) -> bool {
+        use base64::Engine as _;
+        match base64::engine::general_purpose::STANDARD.decode(&snapshot.data) {
+            Ok(bytes) if self.open_bytes(&snapshot.name, &bytes) => {
+                let revision = self.document.read().revision();
+                crate::recovery_web::bind(
+                    snapshot.source.clone(),
+                    snapshot.confirmed.then_some(revision),
+                );
+                crate::recovery_web::set_base(snapshot.base);
+                crate::recovery_web::adopt();
+                crate::recovery_web::restored(snapshot, revision);
+                self.set_status(crate::i18n::tr("Projeto recuperado desta sessão."));
+                // Work the account has not got goes there now.
+                crate::cloud_web::nudge(&self.document);
+                true
+            }
+            _ => {
+                crate::recovery_web::failed("saved project could not be restored", None);
+                false
             }
         }
     }

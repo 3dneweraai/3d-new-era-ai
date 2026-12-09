@@ -16,8 +16,10 @@ use wasm_bindgen::JsValue;
 
 const KEY: &str = "newera-autosave";
 /// Where a snapshot with unsaved work goes when another project's takes the
-/// main place.
+/// main place: `<ASIDE>-<ms since 1970>`, the newest [`KEPT_ASIDE`] of them.
 const ASIDE: &str = "newera-autosave-previous";
+/// How many set-aside snapshots are kept; the oldest goes first.
+const KEPT_ASIDE: usize = 5;
 const LIMIT: usize = 3 * 1024 * 1024;
 
 /// Still version 1: the fields added since are optional, so an editor a
@@ -35,6 +37,10 @@ pub(crate) struct Snapshot {
     /// Whether that source holds exactly this copy.
     #[serde(default)]
     pub confirmed: bool,
+    /// When the source last changed as this copy last saw it (ms since
+    /// 1970, the source's own clock): opened from it, or written to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub base: Option<f64>,
 }
 
 thread_local! {
@@ -42,16 +48,40 @@ thread_local! {
     static SOURCE: RefCell<Option<String>> = const { RefCell::new(None) };
     /// The revision its source is known to hold exactly.
     static CLEAN: Cell<Option<u64>> = const { Cell::new(None) };
-    /// What the main place holds now: its source, and whether that source
-    /// has it. `None` until it is read or written.
-    static SLOT: RefCell<Option<(Option<String>, bool)>> = const { RefCell::new(None) };
+    /// When the source last changed, as this project last saw it.
+    static BASE: Cell<Option<f64>> = const { Cell::new(None) };
+    /// Which project is open: a new number each time one replaces another,
+    /// so two projects from nowhere are still two projects.
+    static GENERATION: Cell<u64> = const { Cell::new(0) };
+    /// What the main place holds now: the project it belongs to (0: one of
+    /// an earlier visit), and whether its source has it. `None` until it is
+    /// read or written.
+    static SLOT: Cell<Option<(u64, bool)>> = const { Cell::new(None) };
 }
 
-/// The project open now came from `source` (`None`: from nowhere, such as a
-/// new one), and its revision `clean` is exactly what that source holds.
+/// Another project is open now, from `source` (`None`: from nowhere, such as
+/// a new one), and its revision `clean` is exactly what that source holds.
 pub(crate) fn bind(source: Option<String>, clean: Option<u64>) {
     SOURCE.with(|s| *s.borrow_mut() = source);
     CLEAN.with(|c| c.set(clean));
+    BASE.with(|b| b.set(None));
+    GENERATION.with(|g| g.set(g.get() + 1));
+}
+
+/// Which project is open now; see `bind`.
+pub(crate) fn generation() -> u64 {
+    GENERATION.with(Cell::get)
+}
+
+/// The snapshot in the main place is the open project's own (it was just
+/// restored from there), not another's to set aside.
+pub(crate) fn adopt() {
+    SLOT.with(|s| s.set(s.get().map(|(_, kept)| (generation(), kept))));
+}
+
+/// The source of the open project last changed at `at` (ms since 1970).
+pub(crate) fn set_base(at: Option<f64>) {
+    BASE.with(|b| b.set(at));
 }
 
 /// Where the project open now came from.
@@ -83,10 +113,27 @@ pub(crate) fn set_aside() -> Result<(), String> {
     else {
         return Ok(());
     };
+    // A place of its own each, so a second project set aside does not
+    // replace the first; only the oldest beyond a few go.
     storage
-        .set_item(ASIDE, &raw)
+        .set_item(&format!("{ASIDE}-{}", js_sys::Date::now()), &raw)
         .map_err(|_| "browser refused to keep the previous project aside".to_owned())?;
-    SLOT.with(|s| *s.borrow_mut() = None);
+    let mut aside: Vec<String> = (0..storage.length().unwrap_or(0))
+        .filter_map(|i| storage.key(i).ok().flatten())
+        .filter(|key| key.starts_with(ASIDE))
+        .collect();
+    let stamp = |key: &String| {
+        key.rsplit('-')
+            .next()
+            .and_then(|ms| ms.parse::<f64>().ok())
+            .unwrap_or(0.0)
+    };
+    aside.sort_by(|a, b| stamp(a).total_cmp(&stamp(b)));
+    let extra = aside.len().saturating_sub(KEPT_ASIDE);
+    for key in &aside[..extra] {
+        let _ = storage.remove_item(key);
+    }
+    SLOT.with(|s| s.set(None));
     Ok(())
 }
 
@@ -153,13 +200,13 @@ pub(crate) fn load() -> Result<Option<Snapshot>, String> {
         if snapshot.version != 1 {
             return Err("unsupported browser snapshot version".into());
         }
-        SLOT.with(|s| *s.borrow_mut() = Some((snapshot.source.clone(), snapshot.confirmed)));
+        SLOT.with(|s| s.set(Some((0, snapshot.confirmed))));
         Ok(Some(snapshot))
     } else {
         let (name, data) = raw
             .split_once('\n')
             .ok_or("invalid legacy browser snapshot")?;
-        SLOT.with(|s| *s.borrow_mut() = Some((None, false)));
+        SLOT.with(|s| s.set(Some((0, false))));
         Ok(Some(Snapshot {
             version: 1,
             name: name.into(),
@@ -168,6 +215,7 @@ pub(crate) fn load() -> Result<Option<Snapshot>, String> {
             data: data.into(),
             source: None,
             confirmed: false,
+            base: None,
         }))
     }
 }
@@ -189,13 +237,13 @@ pub(crate) fn store(doc: &Document, bytes: &[u8]) -> Result<(), String> {
             data: base64::engine::general_purpose::STANDARD.encode(bytes),
             source: source(),
             confirmed: confirmed(doc.revision()),
+            base: BASE.with(Cell::get),
         };
         // Work on another project that its source never got goes aside
         // before this one takes its place; if it cannot, this one waits.
         let displaced = SLOT.with(|s| {
-            s.borrow()
-                .as_ref()
-                .is_some_and(|(from, kept)| !kept && *from != snapshot.source)
+            s.get()
+                .is_some_and(|(project, kept)| !kept && project != generation())
         });
         if displaced {
             set_aside()?;
@@ -206,7 +254,7 @@ pub(crate) fn store(doc: &Document, bytes: &[u8]) -> Result<(), String> {
         storage()?
             .set_item(KEY, &encoded)
             .map_err(|_| "browser refused snapshot (quota or storage disabled)".to_owned())?;
-        SLOT.with(|s| *s.borrow_mut() = Some((snapshot.source.clone(), snapshot.confirmed)));
+        SLOT.with(|s| s.set(Some((generation(), snapshot.confirmed))));
         let mut value = status();
         value["state"] = json!("saved");
         value["saved_revision"] = json!(snapshot.revision);
