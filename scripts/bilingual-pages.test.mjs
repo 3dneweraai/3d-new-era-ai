@@ -30,3 +30,19 @@ for (const page of pages) {
     assert.ok(html.includes('<script src="/legal.js" defer></script>'), `${page}: legal.js is not loaded`);
   });
 }
+
+// An address the site does not have is a 404, not the home page with a 200.
+// Without a top-level 404.html Cloudflare Pages serves the site as a
+// single-page app: robots that read "links" out of the program's strings
+// (/ping/sentrytelemetry.off…) landed on the home page and were recorded as
+// visitors there.
+test('an unknown address gets a page of its own, kept out of search', () => {
+  const path = join(site, '404.html');
+  assert.ok(existsSync(path), 'site/404.html is missing: Pages would answer every address with the home page');
+  const html = readFileSync(path, 'utf8');
+  assert.match(html, /<meta name="robots" content="noindex">/);
+  for (const code of ['pt', 'en']) {
+    assert.match(html, new RegExp(`<section id="${code}"[^>]*data-title="[^"]+"`), `404.html: no #${code}`);
+  }
+  assert.ok(html.includes('<script src="/legal.js" defer></script>'));
+});
