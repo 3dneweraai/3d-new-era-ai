@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The MCP `export` tool now creates missing folders for plans, 3D models and cut lists.
+
 ## [3.12.1] - 2026-12-09
 
 ### Fixed
