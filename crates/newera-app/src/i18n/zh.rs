@@ -443,6 +443,14 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
         "Afastamento" => "偏移",
         "Afastar (Ctrl -)" => "缩小（Ctrl -）",
         "Ajuda" => "帮助",
+        "Sobre o 3D New Era AI" => "关于 3D New Era AI",
+        "Editor de casas, plantas e interiores com IA." => "借助 AI 设计住宅、平面图和室内空间。",
+        "MIT ou Apache 2.0, à sua escolha." => "MIT 或 Apache 2.0，可任选其一。",
+        "Site do projeto" => "项目网站",
+        "Código-fonte" => "源代码",
+        "Licenças e créditos" => "许可证与致谢",
+        "Contribuidores" => "贡献者",
+        "Copiar versão" => "复制版本",
         "Quadro de cargas e NBR 5410" => "负荷表与 NBR 5410",
         "Nenhum circuito: atribua os pontos a circuitos (MCP electrical assign)." => {
             "没有回路：请将点位分配到回路（MCP electrical assign）。"
