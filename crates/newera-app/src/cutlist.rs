@@ -338,7 +338,7 @@ fn boards(
                         ui.weak(crate::i18n::tr("Fita"));
                         ui.end_row();
                         for row in read.found.rows.iter().filter(|r| r.board == material) {
-                            ui.label(&row.name);
+                            ui.label(crate::i18n::shown(&row.name));
                             ui.label(row.qty.to_string());
                             ui.label(format!("{} × {} mm", mm(row.size[0]), mm(row.size[1])));
                             ui.label(format!("{}+{}", row.edge[0], row.edge[1]));
