@@ -31,7 +31,9 @@ const FONT_NAME: &str = "Ubuntu-Light";
 /// Arabic). A name it cannot write would come out as boxes.
 #[must_use]
 pub fn can_write(text: &str) -> bool {
-    let face = FontRef::try_from_slice(FONT).expect("bundled font is valid");
+    let Ok(face) = FontRef::try_from_slice(FONT) else {
+        return false;
+    };
     text.chars()
         .filter(|c| !c.is_whitespace())
         .all(|c| face.glyph_id(c) != GlyphId(0))
