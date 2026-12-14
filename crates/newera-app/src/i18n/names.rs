@@ -1309,12 +1309,27 @@ pub(super) const NAMES: &[(&str, Row)] = &[
     ),
 ];
 
+/// How many names [`shown`] may look up for one name, the parts it tries
+/// included. The longest name the program generates takes about ten; a
+/// typed name built to look like many nested ones would otherwise send the
+/// lookup down every way of splitting it, each frame the panel draws.
+const LOOKUPS: u32 = 64;
+
 /// `name` in `lang` when it is a label of the window, a catalog piece or a
 /// name the program generates: one of [`NAMES`], one of them with numbers
 /// or other names in its `{}`, names joined by ` — `, or any of these with a
 /// number after it ("Quarto 2", "Fita de LED 3"). `None` for a name somebody
-/// typed, which stays as typed, and for Portuguese, which needs nothing.
+/// typed, which stays as typed, for Portuguese, which needs nothing, and for
+/// a name that takes more than [`LOOKUPS`] lookups to read.
 pub(super) fn shown(name: &str, lang: Lang) -> Option<String> {
+    let mut budget = LOOKUPS;
+    within(name, lang, &mut budget)
+}
+
+/// [`shown`], spending one of `budget` per name looked up, and giving up
+/// when none is left.
+fn within(name: &str, lang: Lang, budget: &mut u32) -> Option<String> {
+    *budget = budget.checked_sub(1)?;
     if let Some(text) = super::translated(name, lang) {
         return Some(text.to_owned());
     }
@@ -1328,20 +1343,21 @@ pub(super) fn shown(name: &str, lang: Lang) -> Option<String> {
         };
         let filled: Option<Vec<String>> = slots
             .iter()
-            .map(|slot| number(slot, lang).or_else(|| shown(slot, lang)))
+            .map(|slot| number(slot, lang).or_else(|| within(slot, lang, budget)))
             .collect();
         if let Some(filled) = filled {
             return Some(fill(row[column], &filled));
         }
     }
     if let Some((first, rest)) = name.split_once(" — ")
-        && let (Some(first), Some(rest)) = (shown(first, lang), shown(rest, lang))
+        && let Some(first) = within(first, lang, budget)
+        && let Some(rest) = within(rest, lang, budget)
     {
         return Some(format!("{first} — {rest}"));
     }
     let (base, n) = name.rsplit_once(' ')?;
     let n = number(n, lang)?;
-    Some(format!("{} {n}", shown(base, lang)?))
+    Some(format!("{} {n}", within(base, lang, budget)?))
 }
 
 /// What fills each `{}` of `pattern` to make `name`, or `None` when `name`

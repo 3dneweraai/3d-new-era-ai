@@ -6243,6 +6243,13 @@ mod tests {
         );
         assert_eq!(shown_in("Ripa nova", Lang::En), "Ripa nova");
         assert_eq!(shown_in("Puxador dourado", Lang::En), "Puxador dourado");
+        // A typed name shaped like many nested ones costs a bounded number of
+        // lookups, and stays as typed, instead of trying every way to split
+        // it on each frame.
+        let deep = format!("{}custom{}", "Puxador ".repeat(40), " 1".repeat(40));
+        assert_eq!(shown_in(&deep, Lang::En), deep);
+        let deep = format!("{}Lateral esquerda", "Cozinha — ".repeat(200));
+        assert_eq!(shown_in(&deep, Lang::En), deep);
     }
 
     /// Every row of generated names is whole: a key once, every language
