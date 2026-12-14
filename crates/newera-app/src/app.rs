@@ -2349,6 +2349,16 @@ impl NewEraApp {
                 ) {
                     self.dialog = Some(Dialog::Help);
                 }
+                ui.separator();
+                if menu_item(
+                    ui,
+                    icon::INFO,
+                    crate::i18n::tr("Sobre o 3D New Era AI"),
+                    "",
+                    true,
+                ) {
+                    self.dialog = Some(Dialog::About);
+                }
             });
         });
     }
@@ -4122,6 +4132,10 @@ mod tests {
     }
 }
 
+// App setup and rendering share the process-global interface language.
+#[cfg(test)]
+static SCREENSHOT_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 #[cfg(test)]
 mod screenshots {
     //! Renders the real UI headlessly for visual review:
@@ -4134,6 +4148,7 @@ mod screenshots {
     use super::*;
 
     fn render(name: &str, setup: impl FnOnce(&mut NewEraApp)) {
+        let _guard = SCREENSHOT_LOCK.lock().unwrap();
         let mut doc = Document::default();
         let pts = [(0.0, 0.0), (600.0, 0.0), (600.0, 400.0), (0.0, 400.0)];
         for i in 0..4 {
@@ -4177,6 +4192,10 @@ mod screenshots {
         });
         render("home-settings", NewEraApp::open_home_settings);
         render("help", |app| app.dialog = Some(Dialog::Help));
+        render("about", |app| {
+            app.set_lang(crate::i18n::Lang::En);
+            app.dialog = Some(Dialog::About);
+        });
         render("confirm-discard", |app| {
             app.dialog = Some(Dialog::ConfirmDiscard(Pending::New));
         });
@@ -4245,6 +4264,7 @@ mod furniture_screenshots {
     }
 
     fn render(name: &str, setup: impl FnOnce(&mut NewEraApp)) {
+        let _guard = SCREENSHOT_LOCK.lock().unwrap();
         let document = SharedDocument::new(furnished());
         let mut harness = Harness::builder()
             .with_size(egui::vec2(1400.0, 860.0))

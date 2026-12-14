@@ -6,6 +6,7 @@
 // std's clock panics in a browser: see clippy.toml.
 #![cfg_attr(target_arch = "wasm32", warn(clippy::disallowed_methods))]
 
+mod about;
 mod ai;
 #[cfg(target_arch = "wasm32")]
 mod ai_web;

@@ -165,6 +165,16 @@ pub(super) fn translation(pt: &str) -> Option<&'static str> {
             "Бесплатно, через MCP: ваш ИИ рисует в этом проекте, а вы видите каждое изменение."
         }
         "Ajuda" => "Справка",
+        "Sobre o 3D New Era AI" => "О 3D New Era AI",
+        "Editor de casas, plantas e interiores com IA." => {
+            "Проектирование домов, планировок и интерьеров с ИИ."
+        }
+        "MIT ou Apache 2.0, à sua escolha." => "MIT или Apache 2.0, на ваш выбор.",
+        "Site do projeto" => "Сайт",
+        "Código-fonte" => "Исходный код",
+        "Licenças e créditos" => "Лицензии и благодарности",
+        "Contribuidores" => "Участники",
+        "Copiar versão" => "Копировать версию",
         "Quadro de cargas e NBR 5410" => "Таблица нагрузок и NBR 5410",
         "Nenhum circuito: atribua os pontos a circuitos (MCP electrical assign)." => {
             "Нет линий: распределите точки по линиям (MCP electrical assign)."
