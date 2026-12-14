@@ -21,10 +21,6 @@ updates:
       # for jitterentropy, and the Flatpak build (-O2) then stops on its #error.
       - dependency-name: cc
         versions: [">= 1.13"]
-      # newera-editor-web names wgpu only to turn on WebGL for eframe's own
-      # copy: it moves when eframe moves to that wgpu, never on its own.
-      - dependency-name: wgpu
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
