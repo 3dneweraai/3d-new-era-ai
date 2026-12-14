@@ -265,6 +265,13 @@ pub(crate) fn shown(name: &str) -> String {
     displayed(shown_in(name, lang), lang)
 }
 
+/// Saved names on the plan and in its exports as the window shows them
+/// ([`shown`]): a room the program named reads in the interface language,
+/// one somebody typed as typed.
+pub(crate) fn drawing_names() -> newera_draw::Names {
+    newera_draw::Names(std::sync::Arc::new(|name: &str| shown(name)))
+}
+
 /// Only generated default patterns are localized for project titles.
 pub(crate) fn shown_home(name: &str) -> String {
     let lang = lang();

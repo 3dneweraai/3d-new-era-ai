@@ -11,8 +11,8 @@ pub use dxf::{LAYERS as DXF_LAYERS, to_dxf};
 pub use pdf::{PdfOptions, PdfPage, to_pdf, to_pdf_pages};
 pub use raster::{RenderError, RenderOptions, Viewport, render_pixmap, render_png};
 pub use scene::{
-    Align, Color, EM_TO_HEIGHT, FillTexture, Item, Palette, PieceImageFn, PieceImages, Primitive,
-    Scene, SceneOptions, Size, TextLook, compass_items, dimension_items, discipline_color,
-    furniture_items, plan_scene,
+    Align, Color, EM_TO_HEIGHT, FillTexture, Item, NameFn, Names, Palette, PieceImageFn,
+    PieceImages, Primitive, Scene, SceneOptions, Size, TextLook, compass_items, dimension_items,
+    discipline_color, furniture_items, plan_scene,
 };
 pub use svg::{SvgOptions, to_svg};

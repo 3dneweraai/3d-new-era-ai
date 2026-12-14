@@ -593,6 +593,7 @@ impl PlanView {
                 palette: input.palette.clone(),
                 show_background: true,
                 piece_images: input.piece_images.clone(),
+                names: Some(crate::i18n::drawing_names()),
             }
         };
         painter.rect_filled(rect, 0.0, color(input.palette.paper));
