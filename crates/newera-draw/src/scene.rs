@@ -307,6 +307,20 @@ impl std::fmt::Debug for PieceImages {
     }
 }
 
+/// How a name saved in the project is written on the drawing: the editor
+/// passes its interface language's, so a room the program named `Quarto 2`
+/// reads "Bedroom 2" in English. Without one, names are written as saved.
+pub type NameFn = dyn Fn(&str) -> String + Send + Sync;
+
+#[derive(Clone)]
+pub struct Names(pub std::sync::Arc<NameFn>);
+
+impl std::fmt::Debug for Names {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Names")
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct SceneOptions {
     pub selected: HashSet<ElementId>,
@@ -315,6 +329,18 @@ pub struct SceneOptions {
     pub show_background: bool,
     /// Top views drawn instead of symbols, for the pieces it returns.
     pub piece_images: Option<PieceImages>,
+    /// How saved names (rooms, pieces in legends and schedules) are written.
+    pub names: Option<Names>,
+}
+
+impl SceneOptions {
+    /// A saved name as the drawing writes it (see [`Names`]).
+    #[must_use]
+    pub fn name(&self, saved: &str) -> String {
+        self.names
+            .as_ref()
+            .map_or_else(|| saved.to_owned(), |names| (names.0)(saved))
+    }
 }
 
 /// Builds the plan scene. Draw order: background, rooms, furniture, walls
@@ -1101,7 +1127,7 @@ fn room_texts(scene: &mut Scene, room: &Room, options: &SceneOptions, obstacles:
             );
         };
         text(
-            room.name.clone(),
+            options.name(&room.name),
             room.name_style.as_ref(),
             room.name_offset,
             room.name_angle,
@@ -1121,7 +1147,7 @@ fn room_texts(scene: &mut Scene, room: &Room, options: &SceneOptions, obstacles:
     let Some(center) = label_spot(room, obstacles) else {
         return;
     };
-    let mut text = room.name.clone();
+    let mut text = options.name(&room.name);
     if room.area_visible {
         if !text.is_empty() {
             text.push('\n');
@@ -1227,7 +1253,7 @@ fn legend_items(scene: &mut Scene, home: &Home, options: &SceneOptions) {
         furniture_items(scene, &sample, false, &palette);
         text(
             scene,
-            format!("{}  ×{count}", piece.name),
+            format!("{}  ×{count}", options.name(&piece.name)),
             Point2::new(x + 50.0, y),
             13.0,
             false,
@@ -1338,10 +1364,10 @@ fn reference_items(scene: &mut Scene, home: &Home, options: &SceneOptions) {
         let title = match group.area {
             Some(area) => format!(
                 "{} — {}",
-                group.name.to_uppercase(),
+                options.name(&group.name).to_uppercase(),
                 options.unit.format_area(area)
             ),
-            None => group.name.to_uppercase(),
+            None => options.name(&group.name).to_uppercase(),
         };
         text(
             scene,
@@ -1357,7 +1383,7 @@ fn reference_items(scene: &mut Scene, home: &Home, options: &SceneOptions) {
             let size = options.unit.format_size(item.size);
             text(
                 scene,
-                format!("{:>2}  {} — {size}", item.tag, item.name),
+                format!("{:>2}  {} — {size}", item.tag, options.name(&item.name)),
                 Point2::new(x + 10.0, y),
                 13.0,
                 ink,
@@ -2119,6 +2145,69 @@ mod label_tests {
     use newera_core::{Furniture, FurnitureId, Home, Point2, Room, RoomId};
 
     use super::*;
+
+    /// A room's name is written the way the editor shows saved names, so a
+    /// name the program gave reads in the interface language; without a way
+    /// given, as saved. A styled name (its own offset) goes the same way.
+    #[test]
+    fn room_names_are_written_the_way_the_editor_shows_them() {
+        let mut home = Home::default();
+        let square = vec![
+            Point2::new(0.0, 0.0),
+            Point2::new(400.0, 0.0),
+            Point2::new(400.0, 400.0),
+            Point2::new(0.0, 400.0),
+        ];
+        home.rooms
+            .push(Room::new(RoomId(1), "Quarto 2", square.clone()));
+        let mut styled = Room::new(
+            RoomId(2),
+            "Suíte",
+            square
+                .iter()
+                .map(|p| Point2::new(p.x + 500.0, p.y))
+                .collect(),
+        );
+        styled.name_offset = [0.0, -40.0];
+        home.rooms.push(styled);
+        let texts = |options: &SceneOptions| -> Vec<String> {
+            plan_scene(&home, options)
+                .items
+                .into_iter()
+                .filter_map(|i| match i.primitive {
+                    Primitive::Text { text, .. } => Some(text),
+                    _ => None,
+                })
+                .collect()
+        };
+        let saved = texts(&SceneOptions::default());
+        assert!(saved.iter().any(|t| t.starts_with("Quarto 2")), "{saved:?}");
+        assert!(saved.iter().any(|t| t == "Suíte"), "{saved:?}");
+
+        let english = SceneOptions {
+            names: Some(Names(std::sync::Arc::new(|name: &str| {
+                match name {
+                    "Quarto 2" => "Bedroom 2",
+                    "Suíte" => "Primary suite",
+                    other => other,
+                }
+                .to_owned()
+            }))),
+            ..SceneOptions::default()
+        };
+        let shown = texts(&english);
+        assert!(
+            shown.iter().any(|t| t.starts_with("Bedroom 2")),
+            "{shown:?}"
+        );
+        assert!(shown.iter().any(|t| t == "Primary suite"), "{shown:?}");
+        assert!(
+            !shown
+                .iter()
+                .any(|t| t.contains("Quarto") || t.contains("Suíte")),
+            "{shown:?}"
+        );
+    }
 
     #[test]
     fn room_names_keep_clear_of_furniture_and_rugs_show_the_floor() {

@@ -265,6 +265,35 @@ pub(crate) fn shown(name: &str) -> String {
     displayed(shown_in(name, lang), lang)
 }
 
+/// Saved names on the plan and in its exports as the window shows them
+/// ([`shown`]): a room the program named reads in the interface language,
+/// one somebody typed as typed.
+pub(crate) fn drawing_names() -> newera_draw::Names {
+    newera_draw::Names(std::sync::Arc::new(|name: &str| shown(name)))
+}
+
+/// Saved names in an exported or printed plan: translated like
+/// [`drawing_names`] but in logical order (a file keeps `12`, where the
+/// window's Arabic shaping wants it turned). `bundled_font` is a PDF or PNG,
+/// set in a font with no Chinese or Arabic: there a translation it cannot
+/// write stays as saved, rather than boxes. SVG and DXF leave the font to
+/// whoever opens them and always get the translation.
+pub(crate) fn export_names(bundled_font: bool) -> newera_draw::Names {
+    newera_draw::Names(std::sync::Arc::new(move |name: &str| {
+        export_name(name, lang(), bundled_font)
+    }))
+}
+
+/// [`export_names`] in one named language.
+fn export_name(name: &str, lang: Lang, bundled_font: bool) -> String {
+    let translated = shown_in(name, lang);
+    if !bundled_font || newera_draw::can_write(&translated) {
+        translated
+    } else {
+        name.to_owned()
+    }
+}
+
 /// Only generated default patterns are localized for project titles.
 pub(crate) fn shown_home(name: &str) -> String {
     let lang = lang();
@@ -6150,6 +6179,25 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An exported plan keeps a name's digits in logical order and writes
+    /// a translation only when its font can: Chinese and Arabic exports keep
+    /// the saved name instead of boxes.
+    #[test]
+    fn exported_names_are_logical_and_writable() {
+        let pdf = |lang| export_name("Quarto 12", lang, true);
+        assert_eq!(pdf(Lang::En), shown_in("Quarto 12", Lang::En));
+        assert_ne!(pdf(Lang::En), "Quarto 12");
+        assert!(pdf(Lang::Ru).contains("12"));
+        assert_eq!(pdf(Lang::Zh), "Quarto 12");
+        assert_eq!(pdf(Lang::Ar), "Quarto 12");
+        assert_eq!(pdf(Lang::Pt), "Quarto 12");
+        // SVG and DXF: the translation, in logical order, whatever the script.
+        let file = |lang| export_name("Quarto 12", lang, false);
+        assert_eq!(file(Lang::Zh), shown_in("Quarto 12", Lang::Zh));
+        assert_ne!(file(Lang::Zh), "Quarto 12");
+        assert!(file(Lang::Ar).contains("12"), "{}", file(Lang::Ar));
+    }
 
     /// The names a new project starts with, and the catalog's, follow the
     /// window's language; one somebody typed does not. The English editor

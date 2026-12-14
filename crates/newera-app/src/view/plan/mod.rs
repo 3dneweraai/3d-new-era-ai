@@ -593,6 +593,7 @@ impl PlanView {
                 palette: input.palette.clone(),
                 show_background: true,
                 piece_images: input.piece_images.clone(),
+                names: Some(crate::i18n::drawing_names()),
             }
         };
         painter.rect_filled(rect, 0.0, color(input.palette.paper));
@@ -720,7 +721,13 @@ impl PlanView {
         let annotations = home.annotations;
         let bounds = if annotations.references || annotations.auto_dimensions || annotations.legend
         {
-            let drawn = plan_scene(home, &SceneOptions::default()).bounds();
+            // Measured with the names the painter writes: a translated
+            // label can be wider than the saved one.
+            let options = SceneOptions {
+                names: Some(crate::i18n::drawing_names()),
+                ..SceneOptions::default()
+            };
+            let drawn = plan_scene(home, &options).bounds();
             match (bounds, drawn) {
                 (Some((a, b)), Some((c, d))) => Some((
                     Point2::new(a.x.min(c.x), a.y.min(c.y)),
