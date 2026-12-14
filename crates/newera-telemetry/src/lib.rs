@@ -1178,7 +1178,7 @@ mod tests {
     }
 
     /// eframe giving up on one backend is a step of the fallback, whose end
-    /// newera_app reports once; eframe failing in any other way still is a
+    /// `newera_app` reports once; eframe failing in any other way still is a
     /// report.
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
