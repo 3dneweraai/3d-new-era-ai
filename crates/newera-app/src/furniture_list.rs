@@ -118,8 +118,12 @@ impl Column {
             Self::Elevation => unit.format_length(row.elevation),
             Self::Angle => format!("{:.0}°", row.angle),
             Self::Color => inventory::hex(row.color),
-            Self::Level => row.level_name.clone(),
-            Self::Room => row.room.clone().unwrap_or_default(),
+            Self::Level => crate::i18n::shown(&row.level_name),
+            Self::Room => row
+                .room
+                .as_deref()
+                .map(crate::i18n::shown)
+                .unwrap_or_default(),
             Self::Brand => row.brand.clone().unwrap_or_default(),
             Self::Price => match (&row.price, &row.currency) {
                 (Some(p), Some(c)) => format!("{p} {c}"),

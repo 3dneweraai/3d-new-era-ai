@@ -698,7 +698,7 @@ fn outliner(app: &mut NewEraApp, ui: &mut egui::Ui) {
                         let name = if r.name.is_empty() {
                             crate::i18n::tr("Sem nome").to_owned()
                         } else {
-                            r.name.clone()
+                            crate::i18n::shown(&r.name)
                         };
                         (r.id.into(), name, unit.format_area(r.area()))
                     })

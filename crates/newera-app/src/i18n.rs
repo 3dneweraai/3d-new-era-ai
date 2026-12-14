@@ -4,6 +4,7 @@
 
 mod ar;
 mod de;
+mod names;
 mod ru;
 mod zh;
 
@@ -256,7 +257,9 @@ fn displayed(text: String, lang: Lang) -> String {
 
 const COPY_SUFFIX: &str = " (cópia)";
 
-/// Display a saved name that can be a catalog label or a generated default.
+/// Display a saved name that can be a catalog label or a name the program
+/// generates (a cabinet's boards, a cove's strips, a new storey: see
+/// `names`); a name somebody typed stays as typed.
 pub(crate) fn shown(name: &str) -> String {
     let lang = lang();
     displayed(shown_in(name, lang), lang)
@@ -296,7 +299,7 @@ fn shown_in(name: &str, lang: Lang) -> String {
     let mut shown = if let Some(n) = version_number(base) {
         fill_in("Versão {}", lang, &[&n])
     } else {
-        translated(base, lang).unwrap_or(base).to_owned()
+        names::shown(base, lang).unwrap_or_else(|| base.to_owned())
     };
     let suffix = say(COPY_SUFFIX, lang);
     for _ in 0..copies {
@@ -6181,6 +6184,204 @@ mod tests {
         assert_eq!(shown_in("Versão final", Lang::En), "Versão final");
     }
 
+    /// The names the program gives what it builds read in the window's
+    /// language, numbers, sizes and all; a name somebody typed does not. The
+    /// English editor listed "Lateral esquerda", "Placa da sanca 1" and
+    /// "Quarto 2" under Furniture and Rooms.
+    #[test]
+    fn generated_names_follow_the_language() {
+        assert_eq!(shown_in("Lateral esquerda", Lang::En), "Left side");
+        assert_eq!(shown_in("Placa da sanca 1", Lang::En), "Cove board 1");
+        assert_eq!(shown_in("Prateleira 1.2", Lang::De), "Fachboden 1.2");
+        assert_eq!(shown_in("Gaveta 2 fundo", Lang::Fr), "Tiroir 2 fond");
+        assert_eq!(
+            shown_in("Puxador perfil da gaveta 2", Lang::En),
+            "Profile handle (Drawer 2)"
+        );
+        assert_eq!(
+            shown_in("Apoio do puxador Porta superior 1", Lang::En),
+            "Handle post (Upper door 1)"
+        );
+        assert_eq!(
+            shown_in("Puxador Porta basculante", Lang::Es),
+            "Tirador (Puerta abatible)"
+        );
+        // The decimal comma the joinery writes becomes a point in English.
+        assert_eq!(
+            shown_in("Armário 60 × 55 × 87,5 cm", Lang::En),
+            "Cabinet 60 × 55 × 87.5 cm"
+        );
+        assert_eq!(
+            shown_in("Armário 60 × 55 × 87,5 cm", Lang::De),
+            "Schrank 60 × 55 × 87,5 cm"
+        );
+        // A countertop's slabs are not a cabinet's top.
+        assert_eq!(shown_in("Tampo", Lang::En), "Top");
+        assert_eq!(shown_in("Tampo 1", Lang::En), "Countertop 1");
+        assert_eq!(
+            shown_in("Tampo atrás do recorte 1", Lang::Fr),
+            "Plan de travail derrière la découpe 1"
+        );
+        assert_eq!(shown_in("Tabica 1,5 cm", Lang::En), "Shadow gap 1.5 cm");
+        assert_eq!(shown_in("Quarto 2", Lang::En), "Bedroom 2");
+        assert_eq!(shown_in("Suíte", Lang::Uk), "Спальня з ванною");
+        assert_eq!(shown_in("2º andar", Lang::En), "Floor 2");
+        assert_eq!(
+            shown_in("Fita de LED 3 (cópia)", Lang::Es),
+            "Tira LED 3 (copia)"
+        );
+        assert_eq!(
+            shown_in("Cozinha — Suíte", Lang::En),
+            "Kitchen — Master bedroom"
+        );
+        // Portuguese is what the file holds, and a typed name is left alone,
+        // even beside a word the program uses.
+        assert_eq!(shown_in("Placa da sanca 1", Lang::Pt), "Placa da sanca 1");
+        assert_eq!(
+            shown_in("Lateral da bancada — lavanderia", Lang::En),
+            "Lateral da bancada — lavanderia"
+        );
+        assert_eq!(shown_in("Ripa nova", Lang::En), "Ripa nova");
+        assert_eq!(shown_in("Puxador dourado", Lang::En), "Puxador dourado");
+    }
+
+    /// Every row of generated names is whole: a key once, every language
+    /// filled in, each with the `{}` of its key, and none hidden behind a row
+    /// of the window's own tables, which are looked up first.
+    #[test]
+    fn every_generated_name_has_every_language() {
+        let mut seen = std::collections::HashSet::new();
+        let mut wrong: Vec<&str> = Vec::new();
+        for (pt, row) in names::NAMES {
+            let places = pt.matches("{}").count();
+            let shadowed = Lang::ALL
+                .into_iter()
+                .any(|lang| translated(pt, lang).is_some());
+            if !seen.insert(*pt)
+                || shadowed
+                || row
+                    .iter()
+                    .any(|text| text.trim().is_empty() || text.matches("{}").count() != places)
+            {
+                wrong.push(*pt);
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    /// What the joinery builds — every kind, every front, handle and cutout
+    /// it knows — names its group and each part in every language, with a
+    /// number after the name or not. A part it learns to name without a row
+    /// in `names` shows up in this list.
+    #[test]
+    fn every_name_the_joinery_generates_is_shown_in_every_language() {
+        const ROOM: &str = "[[0,0],[400,0],[400,300],[0,300]]";
+        let builds = [
+            r#"{"kind":"cabinet","w":70,"h":87,"d":60,"shelves":0,"cooktop":true,"top_cutout":[4,4,62,52]}"#.to_owned(),
+            r#"{"kind":"cabinet","w":200,"h":240,"d":60,"dividers":2,"shelves":4}"#.to_owned(),
+            r#"{"kind":"cabinet","w":160,"t":15,"drawers":1,"handle":"cava"}"#.to_owned(),
+            r#"{"kind":"cabinet","w":60,"h":85,"d":55,"door":"drawers","drawers":3,"handle":"profile"}"#.to_owned(),
+            r#"{"kind":"cabinet","w":90,"h":230,"d":58,"rod":true,"drawers":2,"handle":"knob"}"#.to_owned(),
+            r#"{"kind":"cabinet","w":64,"h":220,"d":58,"shelves":2,"niches":[{"bottom":80,"height":62}]}"#.to_owned(),
+            r#"{"kind":"cabinet","w":64,"h":220,"d":58,"shelves":1,"niches":[{"bottom":50,"height":45},{"bottom":130,"height":40}]}"#.to_owned(),
+            r#"{"kind":"cabinet","w":100,"h":87,"blind_left":58,"shelves":1}"#.to_owned(),
+            r#"{"kind":"cabinet","w":100,"h":87,"blind_right":40,"shelves":1,"handle":"none"}"#.to_owned(),
+            r#"{"kind":"cabinet","w":60,"h":40,"d":35,"plinth":0,"shelves":1,"door":"lift"}"#.to_owned(),
+            r#"{"kind":"cabinet","door":"sliding"}"#.to_owned(),
+            r#"{"kind":"slats"}"#.to_owned(),
+            r#"{"kind":"countertop","length":240,"support":"legs","cutouts":[{"kind":"sink","x":60},{"kind":"cooktop","x":170}]}"#.to_owned(),
+            r#"{"kind":"countertop","support":"brackets","cutouts":[{"kind":"sink","x":90,"drawn":false}]}"#.to_owned(),
+            format!(r#"{{"kind":"cove","type":"open","pts":{ROOM}}}"#),
+            format!(r#"{{"kind":"cove","type":"closed","pts":{ROOM}}}"#),
+            format!(r#"{{"kind":"cove","type":"inverted","pts":{ROOM}}}"#),
+            format!(r#"{{"kind":"shadow_gap","led":true,"pts":{ROOM}}}"#),
+            r#"{"kind":"sofa"}"#.to_owned(),
+            r#"{"kind":"filler"}"#.to_owned(),
+        ];
+        let mut generated = std::collections::BTreeSet::new();
+        for json in &builds {
+            let build: newera_joinery::Build =
+                serde_json::from_str(json).unwrap_or_else(|e| panic!("{json}: {e}"));
+            let out = newera_joinery::generate(&build).unwrap_or_else(|e| panic!("{json}: {e}"));
+            generated.insert(out.name.clone());
+            for part in out.parts.iter().chain(&out.extra_cuts) {
+                generated.insert(part.name.clone());
+            }
+        }
+        // Roofs and storeys, named outside the joinery.
+        generated.insert(newera_core::RoofParams::default().name);
+        for name in ["Água do telhado", "Claraboia", "1º andar", "Térreo"] {
+            generated.insert(name.to_owned());
+        }
+        let mut missing: Vec<String> = Vec::new();
+        for name in &generated {
+            for name in [name.clone(), format!("{name} 2")] {
+                for lang in Lang::ALL.into_iter().filter(|&lang| lang != Lang::Pt) {
+                    let known = names::shown(&name, lang)
+                        .is_some_and(|text| !text.trim().is_empty() && !text.contains("{}"));
+                    if !known || (lang == Lang::En && shown_in(&name, lang) == name) {
+                        missing.push(format!("{name} ({})", lang.tag()));
+                    }
+                }
+            }
+        }
+        assert!(missing.is_empty(), "left in Portuguese: {missing:#?}");
+    }
+
+    /// The projects that ship — the demo every visitor opens and the reviewed
+    /// sample — show no name the program gave in Portuguese to an English
+    /// window: a joinery part nobody renamed, a build's own name, a catalog
+    /// piece, a storey, and in the demo every piece and room.
+    #[test]
+    fn the_shipped_projects_show_no_generated_name_in_portuguese() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        for path in [
+            "web/demo.newera",
+            "docs/projects/upper-west-side-reviewed.newera",
+        ] {
+            let demo = path.starts_with("web/");
+            let bytes = std::fs::read(root.join(path)).unwrap_or_else(|e| panic!("{path}: {e}"));
+            let (project, _) =
+                newera_core::project_from_bytes(&bytes).unwrap_or_else(|e| panic!("{path}: {e}"));
+            let mut generated: Vec<String> = Vec::new();
+            for (_, home) in &project.variants {
+                for piece in home
+                    .furniture
+                    .iter()
+                    .flat_map(newera_core::Furniture::flatten)
+                {
+                    let part = piece.properties.get(newera_joinery::PART_KEY);
+                    let built = piece
+                        .properties
+                        .get(newera_joinery::PARAMS_KEY)
+                        .and_then(|p| newera_joinery::merged(p, &serde_json::json!({})).ok())
+                        .and_then(|build| newera_joinery::generate(&build).ok())
+                        .map(|out| out.name);
+                    let listed = newera_catalog::find(&piece.catalog).map(|item| item.name);
+                    if demo
+                        || part == Some(&piece.name)
+                        || built.as_ref() == Some(&piece.name)
+                        || listed == Some(piece.name.as_str())
+                    {
+                        generated.push(piece.name.clone());
+                    }
+                }
+                generated.extend(home.levels.iter().map(|l| l.name.clone()));
+                if demo {
+                    generated.extend(home.rooms.iter().map(|r| r.name.clone()));
+                }
+            }
+            assert!(generated.len() > 10, "{path}: {generated:?}");
+            let mut left: Vec<&String> = generated
+                .iter()
+                .filter(|name| shown_in(name, Lang::En) == **name)
+                .collect();
+            left.sort();
+            left.dedup();
+            assert!(left.is_empty(), "{path}: {left:#?}");
+        }
+    }
+
     /// Every literal handed to `tr` has every other language, or the window
     /// silently falls back to Portuguese for whoever picked one of them —
     /// which is exactly how a new panel ships half translated.
@@ -6475,7 +6676,11 @@ mod tests {
     #[test]
     fn the_chinese_font_draws_every_chinese_label() {
         let face = ttf_parser::Face::parse(CHINESE_FONT, 0).expect("the Chinese font parses");
-        let source = concat!(include_str!("i18n/zh.rs"), include_str!("i18n.rs"));
+        let source = concat!(
+            include_str!("i18n/zh.rs"),
+            include_str!("i18n/names.rs"),
+            include_str!("i18n.rs")
+        );
         let missing: std::collections::BTreeSet<char> = source
             .chars()
             .filter(|&c| matches!(c, '\u{2E80}'..='\u{9FFF}' | '\u{FF00}'..='\u{FFEF}'))

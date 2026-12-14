@@ -17,6 +17,11 @@ All notable changes to this project are documented here. The format follows
 ### Fixed
 
 - The MCP `export` tool now creates missing folders for plans, 3D models and cut lists.
+- Names the program gives what it builds now follow the interface language: a cabinet's
+  sides, drawers, doors and handles, a countertop's slabs, a cove's boards and LED strips,
+  a sofa's cushions, a new storey, and the demo's rooms. The left panel's furniture and
+  rooms, the storey menu, the furniture list and the cut list showed them in Portuguese
+  in every language. A name somebody typed still shows as typed.
 
 ## [3.12.1] - 2026-12-09
 

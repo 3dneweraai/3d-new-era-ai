@@ -7,9 +7,10 @@
 # everyday text), the punctuation rows of GB 2312, and every character its
 # own Chinese text uses — under 1 MB.
 #
-# Run it again after the Chinese catalog (crates/newera-app/src/i18n/zh.rs)
-# gains a character the font lacks: the test
-# `i18n::tests::the_chinese_font_draws_every_chinese_label` names it.
+# Run it again after the Chinese catalog (crates/newera-app/src/i18n/zh.rs,
+# or the generated names in i18n/names.rs) gains a character the font
+# lacks: the test `i18n::tests::the_chinese_font_draws_every_chinese_label`
+# names it.
 #
 #   scripts/cjk-font-subset.sh [path/to/NotoSansCJK-Regular.ttc]
 #
@@ -35,7 +36,11 @@ for high in list(range(0xA1, 0xAA)) + list(range(0xB0, 0xD8)):
             chars.add(bytes([high, low]).decode("gb2312"))
         except UnicodeDecodeError:
             pass
-for path in ("crates/newera-app/src/i18n/zh.rs", "crates/newera-app/src/i18n.rs"):
+for path in (
+    "crates/newera-app/src/i18n/zh.rs",
+    "crates/newera-app/src/i18n/names.rs",
+    "crates/newera-app/src/i18n.rs",
+):
     with open(f"{root}/{path}", encoding="utf-8") as source:
         chars.update(c for c in source.read() if ord(c) >= 0x2E80)
 sys.stdout.write("".join(sorted(chars)))
