@@ -131,8 +131,24 @@ pub fn cache_dir() -> PathBuf {
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("LOCALAPPDATA").map(PathBuf::from))
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".cache")))
-        .unwrap_or_else(std::env::temp_dir);
+        .unwrap_or_else(temp_dir);
     base.join("3d-new-era-ai")
+}
+
+/// The system's temporary folder, the last resort for a folder of ours. A
+/// browser has none: `std::env::temp_dir` panics there and stops the editor
+/// at /app/, so it gets a path that reads and writes nothing (every file
+/// call answers an error, which the callers already handle).
+#[must_use]
+pub fn temp_dir() -> PathBuf {
+    #[cfg(target_arch = "wasm32")]
+    {
+        PathBuf::from("/")
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::env::temp_dir()
+    }
 }
 
 /// Resolves a stored asset path against the asset directory.

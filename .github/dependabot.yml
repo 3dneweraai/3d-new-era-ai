@@ -17,6 +17,12 @@ updates:
       # (loaded without wasm-bindgen) cannot provide: it never starts.
       - dependency-name: zip
         versions: [">= 9.1"]
+      # ureq 3.6's `rustls` feature moved from ring to aws-lc-rs, whose C
+      # build (aws-lc-sys) stops the Flatpak build: its jitterentropy must be
+      # compiled at -O0 and the Flatpak's CFLAGS (-O2) win. Until the app
+      # picks its TLS provider itself, ureq stays on 3.5.
+      - dependency-name: ureq
+        versions: [">= 3.6"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
