@@ -1,7 +1,7 @@
 //! Pictures and files: the plan, the 3D view, a photo, and the exports.
 
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use base64::Engine as _;
@@ -702,6 +702,7 @@ impl NewEraMcp {
                     let doc = self.document.read();
                     (doc.home().clone(), doc.asset_dir())
                 };
+                create_export_dir(&path)?;
                 newera_render::export_home(&home, &path, assets.as_deref())
                     .map_err(|e| invalid(e.to_string()))?;
                 let levels = newera_render::exported_levels(&home);
@@ -739,6 +740,7 @@ impl NewEraMcp {
                 let asked = (p.w.unwrap_or(1600), p.h.unwrap_or(1200));
                 let size = png_size(asked);
                 let png = self.render(asked.0, asked.1, None, false)?;
+                create_export_dir(&path)?;
                 std::fs::write(&path, png)
                     .map_err(|e| invalid(format!("cannot write {}: {e}", path.display())))?;
                 let mut reply = format!("ok {} {}x{} px", path.display(), size.0, size.1);
@@ -757,10 +759,19 @@ impl NewEraMcp {
                 ));
             }
         };
+        create_export_dir(&path)?;
         std::fs::write(&path, bytes)
             .map_err(|e| invalid(format!("cannot write {}: {e}", path.display())))?;
         Ok(format!("ok {}", path.display()))
     }
+}
+
+pub(super) fn create_export_dir(path: &Path) -> Result<(), ErrorData> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| invalid(format!("cannot create {}: {e}", parent.display())))?;
+    }
+    Ok(())
 }
 
 /// The product photo at the render's height, at most 1600 px wide and in
@@ -1128,6 +1139,26 @@ mod tests {
     }
 
     #[test]
+    fn export_creates_missing_folders_and_reports_blocked_paths() {
+        let dir = std::env::temp_dir().join(format!("newera-export-dir-{}", std::process::id()));
+        let export = |path: &Path| {
+            crate::call(
+                newera_core::SharedDocument::new(newera_core::Document::default()),
+                "export",
+                serde_json::json!({"path": path}),
+            )
+        };
+        assert!(export(&dir.join("invalid/plan.txt")).is_err());
+        assert!(!dir.exists());
+        let svg = dir.join("nested/plan.svg");
+        export(&svg).unwrap();
+        assert!(std::fs::read_to_string(&svg).unwrap().contains("<svg"));
+        let error = export(&svg.join("blocked.svg")).unwrap_err();
+        assert!(error.contains("plan.svg"), "{error}");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
     fn exports_pdf_and_3d_models() {
         let s = server();
         let params: CreateParams = serde_json::from_str(
@@ -1136,8 +1167,7 @@ mod tests {
         .unwrap();
         s.create(Parameters(params)).unwrap();
         let dir = std::env::temp_dir().join(format!("newera-mcp-export-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        for file in ["casa.pdf", "casa.dxf", "casa.glb", "casa.obj"] {
+        for file in ["casa.pdf", "casa.dxf", "models/casa.glb", "models/casa.obj"] {
             let path = dir.join(file).display().to_string();
             let reply = s
                 .export_plan(Parameters(ExportParams {
@@ -1192,8 +1222,7 @@ mod tests {
     #[test]
     fn a_png_export_says_the_size_it_wrote_and_why_not_the_one_asked() {
         let dir = std::env::temp_dir().join(format!("newera-export-png-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("plan.png");
+        let path = dir.join("images/plan.png");
         let document = newera_core::SharedDocument::new(newera_core::Document::default());
         let call = |w: u32| {
             let answer = crate::call(

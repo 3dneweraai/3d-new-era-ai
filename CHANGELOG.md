@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- The MCP `export` tool now creates missing folders for plans, 3D models and cut lists.
 - The browser editor no longer stops when a folder of ours is asked for: with no settings
   folder in a browser, the last resort was the system's temporary folder, which panics
   there ("no filesystem on this platform"). It now answers a path that reads nothing, and

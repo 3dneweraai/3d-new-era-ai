@@ -475,7 +475,8 @@ impl NewEraMcp {
         drop(doc);
         let mut sheets = newera_joinery::sheets_used(&rows, &stock).map_err(invalid)?;
         if let Some(path) = &p.path {
-            let ext = std::path::Path::new(path)
+            let target = std::path::Path::new(path);
+            let ext = target
                 .extension()
                 .and_then(|e| e.to_str())
                 .map(str::to_ascii_lowercase);
@@ -492,7 +493,8 @@ impl NewEraMcp {
                 }
                 None => newera_joinery::cut_list_csv(&rows),
             };
-            std::fs::write(path, bytes).map_err(|e| invalid(format!("{path}: {e}")))?;
+            super::render::create_export_dir(target)?;
+            std::fs::write(target, bytes).map_err(|e| invalid(format!("{path}: {e}")))?;
         }
         let rows: Vec<serde_json::Value> = rows
             .iter()
@@ -982,8 +984,7 @@ mod tests {
         assert!(joinery(r#"{"id":"w1","p":{}}"#).is_err());
 
         let dir = std::env::temp_dir().join(format!("newera-cut-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let csv = dir.join("corte.csv");
+        let csv = dir.join("boards/corte.csv");
         let list: serde_json::Value = serde_json::from_str(
             &s.cut_list(Parameters(CutListParams {
                 ids: None,
