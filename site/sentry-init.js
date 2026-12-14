@@ -131,8 +131,19 @@
         return EXTENSION.test(name);
       });
     }
+    // A rejected object's own stack: every frame line must be an extension's,
+    // so a stack that also passes through this site's code is still sent.
     var thrown = event.extra && event.extra.__serialized__;
-    return !!thrown && typeof thrown.stack === 'string' && EXTENSION.test(thrown.stack);
+    if (!thrown || typeof thrown.stack !== 'string') return false;
+    var lines = thrown.stack.split('\n').filter(function (line) {
+      return /^\s*at\s|@/.test(line);
+    });
+    return (
+      lines.length > 0 &&
+      lines.every(function (line) {
+        return EXTENSION.test(line);
+      })
+    );
   }
   /** What every event goes through before it is sent. */
   function beforeSend(event) {

@@ -165,7 +165,7 @@ pub fn after_window(result: &std::thread::Result<eframe::Result>) -> bool {
     {
         // The one report of a GPU no backend opened: eframe's own line for
         // each step it gave up on is a breadcrumb (see newera-telemetry).
-        tracing::error!("no graphics backend could open the window: {err}");
+        gpu::report_no_window(&err.to_string());
         no_window::explain_no_gpu(&err.to_string());
     }
     false

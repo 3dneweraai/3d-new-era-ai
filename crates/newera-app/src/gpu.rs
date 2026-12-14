@@ -223,6 +223,17 @@ pub(crate) fn launch() -> Step {
     chosen
 }
 
+/// Set once this process has reported why its window cannot open, so the
+/// end of the window does not report the same failure again.
+static SAID_WHY: AtomicBool = AtomicBool::new(false);
+
+/// Reports, once per process, that no way of opening the window worked.
+pub(crate) fn report_no_window(err: &str) {
+    if !SAID_WHY.swap(true, Ordering::Relaxed) {
+        tracing::error!("no graphics backend could open the window: {err}");
+    }
+}
+
 /// Whether this process has drawn a frame.
 pub(crate) fn drew() -> bool {
     FIRST_FRAME.get().is_some()
@@ -512,6 +523,7 @@ pub(crate) fn checked_device(
         if let Some(error) = internal.or(validation) {
             let detail = summary(&error.to_string());
             tracing::error!("the GPU cannot build the window's pipeline: {detail}");
+            SAID_WHY.store(true, Ordering::Relaxed);
             return Err(WgpuError::CustomNativeAdapterSelectionError(detail));
         }
         Ok(WgpuSetup::Existing(WgpuSetupExisting {

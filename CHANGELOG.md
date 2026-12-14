@@ -20,7 +20,8 @@ All notable changes to this project are documented here. The format follows
 - The browser editor no longer stops when a folder of ours is asked for: with no settings
   folder in a browser, the last resort was the system's temporary folder, which panics
   there ("no filesystem on this platform"). It now answers a path that reads nothing, and
-  CI's browser build refuses `std::env::temp_dir` like the system clock.
+  CI's browser clippy refuses `std::env::temp_dir` in the editor's crates (core, MCP, app),
+  as it does the system clock.
 - A computer whose GPU no backend opens is one error report, not one per backend tried: the
   window giving up on Vulkan, then OpenGL, then OpenGL through X11 was a dozen reports from
   one machine. The editor reports once, when nothing is left to try.
