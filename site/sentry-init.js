@@ -110,13 +110,62 @@
     if (trap) window.__neweraPanicked = false;
     return trap;
   }
+  var EXTENSION = /(chrome|moz|safari(-web)?|ms-browser)-extension:\/\//;
+  /**
+   * An error a browser extension raised in the page: a crypto wallet whose
+   * provider "is disconnected from all chains", rejecting a promise of its
+   * own. Nothing of ours ran, and nothing here can fix it. Known by its
+   * stack: every frame, or the rejected object's own stack, is the
+   * extension's.
+   */
+  function fromAnExtension(event) {
+    var values = (event.exception && event.exception.values) || [];
+    var frames = [];
+    values.forEach(function (value) {
+      ((value.stacktrace && value.stacktrace.frames) || []).forEach(function (frame) {
+        frames.push(frame.abs_path || frame.filename || '');
+      });
+    });
+    if (frames.length) {
+      return frames.every(function (name) {
+        return EXTENSION.test(name);
+      });
+    }
+    var thrown = event.extra && event.extra.__serialized__;
+    return !!thrown && typeof thrown.stack === 'string' && EXTENSION.test(thrown.stack);
+  }
   /** What every event goes through before it is sent. */
   function beforeSend(event) {
-    if (isTrapAfterPanic(event)) return null;
+    if (isTrapAfterPanic(event) || fromAnExtension(event)) return null;
     return withoutQuery(event);
+  }
+  /**
+   * Session replay, unless the page has one already: an extension that
+   * brings its own Sentry into the page, or this script run twice, made
+   * `replayIntegration` throw ("Multiple Sentry Session Replay instances are
+   * not supported") and the page's errors went unreported. Then the page
+   * starts without a replay of its own.
+   */
+  function replay() {
+    try {
+      return [
+        window.Sentry.replayIntegration({
+          maskAllText: false,
+          maskAllInputs: true,
+          // body[data-mcp] holds the MCP address, which works as a credential.
+          maskAttributes: ['title', 'placeholder', 'aria-label', 'data-mcp'],
+          blockAllMedia: false,
+        }),
+      ];
+    } catch (error) {
+      return [];
+    }
   }
   var host = location.hostname;
   if (!window.Sentry || (host !== '3dneweraai.com' && !/\.3dneweraai\.com$/.test(host))) return;
+  // Once per page, however many times the script is loaded.
+  if (window.__neweraSentryStarted) return;
+  window.__neweraSentryStarted = true;
   var path = location.pathname;
   var surface = /^\/app\//.test(path) ? 'editor' : /^\/viewer\//.test(path) ? 'viewer' : 'site';
   var privateText = surface !== 'site';
@@ -139,16 +188,8 @@
       environment: 'production',
       sendDefaultPii: false,
       dataCollection: { urlQueryParams: false },
-      integrations: [
-        window.Sentry.browserTracingIntegration(),
-        window.Sentry.replayIntegration({
-          maskAllText: false,
-          maskAllInputs: true,
-          // body[data-mcp] holds the MCP address, which works as a credential.
-          maskAttributes: ['title', 'placeholder', 'aria-label', 'data-mcp'],
-          blockAllMedia: false,
-        }),
-      ].concat(
+      integrations: [window.Sentry.browserTracingIntegration()].concat(
+        replay(),
         canvasIntegration ? [canvasIntegration] : [],
         privateText
           ? [

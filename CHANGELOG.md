@@ -14,6 +14,21 @@ All notable changes to this project are documented here. The format follows
   notice offline or visit the contributors. The dialog is translated into all nine
   interface languages.
 
+### Fixed
+
+- The browser editor no longer stops when a folder of ours is asked for: with no settings
+  folder in a browser, the last resort was the system's temporary folder, which panics
+  there ("no filesystem on this platform"). It now answers a path that reads nothing, and
+  CI's browser build refuses `std::env::temp_dir` like the system clock.
+- A computer whose GPU no backend opens is one error report, not one per backend tried: the
+  window giving up on Vulkan, then OpenGL, then OpenGL through X11 was a dozen reports from
+  one machine. The editor reports once, when nothing is left to try.
+- The site's error reports no longer carry what browser extensions do in the page (a crypto
+  wallet rejecting its own promises), and a page where another Sentry replay is already
+  running starts without its own instead of failing to start.
+- An MCP client asking about a session that had already ended is no longer reported as an
+  error of the editor's MCP server.
+
 ## [3.12.1] - 2026-12-09
 
 ### Fixed

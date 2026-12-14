@@ -85,8 +85,23 @@ pub fn config_dir() -> PathBuf {
                 }
             })
         })
-        .unwrap_or_else(std::env::temp_dir);
+        .unwrap_or_else(temp_dir);
     base.join("3d-new-era-ai")
+}
+
+/// The system's temporary folder, the last resort for a folder of ours. A
+/// browser has none: `std::env::temp_dir` panics there and stops the editor
+/// at /app/, so it gets a path that reads and writes nothing (every file
+/// call answers an error, which the callers already handle).
+fn temp_dir() -> PathBuf {
+    #[cfg(target_arch = "wasm32")]
+    {
+        PathBuf::from("/")
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::env::temp_dir()
+    }
 }
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -699,12 +714,18 @@ where
         use tracing_log::NormalizeEvent as _;
         let normalized = event.normalized_metadata();
         let meta = normalized.as_ref().unwrap_or_else(|| event.metadata());
-        let goes = filter(*meta.level(), meta.target());
+        let mut goes = filter(*meta.level(), meta.target());
         if goes == Goes::Ignore {
             return;
         }
         let mut message = Message::default();
         event.record(&mut message);
+        if goes == Goes::Report
+            && (a_step_of_the_gpu_fallback(meta.target(), message.0.as_deref())
+                || a_session_the_client_left(meta.target(), message.0.as_deref()))
+        {
+            goes = Goes::Breadcrumb;
+        }
         // Every line that is kept is also a log of its own, searchable in
         // Sentry with the ones around it, crash or no crash.
         if let Some(body) = &message.0 {
@@ -779,6 +800,28 @@ impl tracing::field::Visit for Message {
             self.0 = Some(value.to_owned());
         }
     }
+}
+
+/// Whether a line is eframe giving up on one graphics backend. The editor
+/// then opens itself again on the next one (`newera_app::gpu`), and says so
+/// in a report of its own only when none is left: each step was a report of
+/// its own, a dozen from one machine whose GPU nothing opens.
+#[cfg(not(target_arch = "wasm32"))]
+fn a_step_of_the_gpu_fallback(target: &str, body: Option<&str>) -> bool {
+    target.starts_with("eframe::native::run")
+        && body.is_some_and(|b| b.starts_with("Exiting because of error: WGPU error"))
+}
+
+/// Whether a line is the MCP server answering a client about a session that
+/// had already ended: the client hung up, or asked again after its session's
+/// worker stopped. Nothing failed on this side, as with `rmcp::service`.
+#[cfg(not(target_arch = "wasm32"))]
+fn a_session_the_client_left(target: &str, body: Option<&str>) -> bool {
+    target.starts_with("rmcp::transport")
+        && body.is_some_and(|b| {
+            b.contains("Session service terminated")
+                || b.contains("connection closed: initialize request")
+        })
 }
 
 /// What a log line becomes, by [`filter`].
@@ -1132,6 +1175,61 @@ mod tests {
         // A name that only begins like one of ours is not ours.
         assert_eq!(filter(Level::ERROR, "neweraish"), Goes::Breadcrumb);
         assert_eq!(filter(Level::WARN, "newera_app"), Goes::Breadcrumb);
+    }
+
+    /// eframe giving up on one backend is a step of the fallback, whose end
+    /// newera_app reports once; eframe failing in any other way still is a
+    /// report.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_backend_eframe_gives_up_on_is_a_step_not_a_report() {
+        let run = "eframe::native::run";
+        assert!(a_step_of_the_gpu_fallback(
+            run,
+            Some(
+                "Exiting because of error: WGPU error: Failed to create surface for any enabled backend: {}"
+            ),
+        ));
+        assert!(a_step_of_the_gpu_fallback(
+            run,
+            Some("Exiting because of error: WGPU error: No suitable graphics adapter found"),
+        ));
+        // Any other way the window fails to start is still the app failing.
+        assert!(!a_step_of_the_gpu_fallback(
+            run,
+            Some("Exiting because of error: Winit error: os error"),
+        ));
+        assert!(!a_step_of_the_gpu_fallback(
+            "newera_app",
+            Some("Exiting because of error: WGPU error")
+        ));
+        assert!(!a_step_of_the_gpu_fallback(run, None));
+    }
+
+    /// A client asking about a session that ended is not a fault; the MCP
+    /// server failing in any other way still is.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_session_the_client_left_is_not_a_report() {
+        let http = "rmcp::transport::common::server_side_http";
+        assert!(a_session_the_client_left(
+            http,
+            Some(
+                "Internal server error when get session: Session error: Session service terminated"
+            ),
+        ));
+        assert!(a_session_the_client_left(
+            "rmcp::transport::streamable_http_server::tower",
+            Some("Failed to serve session: connection closed: initialize request"),
+        ));
+        assert!(!a_session_the_client_left(
+            http,
+            Some("Internal server error when create session: bind")
+        ));
+        assert!(!a_session_the_client_left(
+            "newera_mcp",
+            Some("Session service terminated")
+        ));
     }
 
     /// egui-winit, wgpu-hal and others log through the `log` crate, which
