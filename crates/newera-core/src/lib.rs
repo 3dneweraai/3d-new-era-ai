@@ -103,8 +103,8 @@ pub use measure::{
 pub use project::{
     BundledFiles, PROJECT_EXTENSION, Project, ProjectError, SaveReport, cache_dir,
     from_project_json, model_companions, mtl_map_file, open_project, project_from_bytes,
-    resolve_asset, resolve_project_path, save_project, save_project_report, to_project_bytes,
-    to_project_json,
+    resolve_asset, resolve_project_path, save_project, save_project_report, temp_dir,
+    to_project_bytes, to_project_json,
 };
 pub use roof_fit::{
     ROOF_FIT_ABOVE, ROOF_FIT_KEY, RoofFit, fit_commands, fit_to_roof, roof_height_at,
