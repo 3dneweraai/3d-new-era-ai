@@ -68,11 +68,23 @@ impl Column {
         }
     }
 
-    /// How two rows compare in this column: numbers as numbers, text
-    /// without regard to case, names as the cells show them (see
-    /// [`Column::cell`]), so a sorted column reads in order in any language.
-    fn compare(self, a: &FurnitureRow, b: &FurnitureRow) -> Ordering {
+    /// What a column of names sorts a row by: the name as the cell shows it
+    /// (see [`Column::cell`]), in lower case, so a sorted column reads in
+    /// order in any language. `None` for the other columns.
+    fn name_key(self, row: &FurnitureRow) -> Option<String> {
         use crate::i18n::shown;
+        let name = match self {
+            Self::Name => shown(&row.name),
+            Self::Level => shown(&row.level_name),
+            Self::Room => row.room.as_deref().map(shown).unwrap_or_default(),
+            _ => return None,
+        };
+        Some(name.to_lowercase())
+    }
+
+    /// How two rows compare in this column: numbers as numbers, text
+    /// without regard to case, names by [`Column::name_key`].
+    fn compare(self, a: &FurnitureRow, b: &FurnitureRow) -> Ordering {
         let text = |x: &str, y: &str| x.to_lowercase().cmp(&y.to_lowercase());
         let opt = |x: &Option<String>, y: &Option<String>| {
             text(
@@ -81,7 +93,7 @@ impl Column {
             )
         };
         match self {
-            Self::Name => text(&shown(&a.name), &shown(&b.name)),
+            Self::Name | Self::Level | Self::Room => self.name_key(a).cmp(&self.name_key(b)),
             Self::Catalog => text(&a.catalog, &b.catalog),
             Self::Width => a.width.total_cmp(&b.width),
             Self::Depth => a.depth.total_cmp(&b.depth),
@@ -89,11 +101,6 @@ impl Column {
             Self::Elevation => a.elevation.total_cmp(&b.elevation),
             Self::Angle => a.angle.total_cmp(&b.angle),
             Self::Color => a.color.cmp(&b.color),
-            Self::Level => text(&shown(&a.level_name), &shown(&b.level_name)),
-            Self::Room => text(
-                &a.room.as_deref().map(shown).unwrap_or_default(),
-                &b.room.as_deref().map(shown).unwrap_or_default(),
-            ),
             Self::Brand => opt(&a.brand, &b.brand),
             Self::Price => price(a)
                 .total_cmp(&price(b))
@@ -172,6 +179,15 @@ impl FurnitureListWindow {
     /// The rows of the home, sorted as the window says.
     pub(crate) fn rows(&self, home: &newera_core::Home) -> Vec<FurnitureRow> {
         let mut rows = inventory::rows(home, self.all_levels);
+        // A name is looked up once per row, not once per comparison.
+        if matches!(self.sort, Column::Name | Column::Level | Column::Room) {
+            if self.descending {
+                rows.sort_by_cached_key(|row| std::cmp::Reverse(self.sort.name_key(row)));
+            } else {
+                rows.sort_by_cached_key(|row| self.sort.name_key(row));
+            }
+            return rows;
+        }
         rows.sort_by(|a, b| {
             let order = self.sort.compare(a, b);
             if self.descending {
