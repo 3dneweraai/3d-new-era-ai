@@ -14,6 +14,10 @@ All notable changes to this project are documented here. The format follows
   notice offline or visit the contributors. The dialog is translated into all nine
   interface languages.
 
+### Fixed
+
+- The MCP `export` tool now creates missing folders for plans, 3D models and cut lists.
+
 ## [3.12.1] - 2026-12-09
 
 ### Fixed
