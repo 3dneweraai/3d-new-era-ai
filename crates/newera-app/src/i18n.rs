@@ -272,6 +272,24 @@ pub(crate) fn drawing_names() -> newera_draw::Names {
     newera_draw::Names(std::sync::Arc::new(|name: &str| shown(name)))
 }
 
+/// Saved names in an exported or printed plan: translated like
+/// [`drawing_names`] but in logical order (a file keeps `12`, where the
+/// window's Arabic shaping wants it turned), and as saved when the export's
+/// font cannot write the translation (Chinese, Arabic), rather than boxes.
+pub(crate) fn export_names() -> newera_draw::Names {
+    newera_draw::Names(std::sync::Arc::new(|name: &str| export_name(name, lang())))
+}
+
+/// [`export_names`] in one named language.
+fn export_name(name: &str, lang: Lang) -> String {
+    let translated = shown_in(name, lang);
+    if newera_draw::can_write(&translated) {
+        translated
+    } else {
+        name.to_owned()
+    }
+}
+
 /// Only generated default patterns are localized for project titles.
 pub(crate) fn shown_home(name: &str) -> String {
     let lang = lang();
@@ -6157,6 +6175,22 @@ fn translations(pt: &str) -> Option<[&'static str; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// An exported plan keeps a name's digits in logical order and writes
+    /// a translation only when its font can: Chinese and Arabic exports keep
+    /// the saved name instead of boxes.
+    #[test]
+    fn exported_names_are_logical_and_writable() {
+        assert_eq!(
+            export_name("Quarto 12", Lang::En),
+            shown_in("Quarto 12", Lang::En)
+        );
+        assert_ne!(export_name("Quarto 12", Lang::En), "Quarto 12");
+        assert!(export_name("Quarto 12", Lang::Ru).contains("12"));
+        assert_eq!(export_name("Quarto 12", Lang::Zh), "Quarto 12");
+        assert_eq!(export_name("Quarto 12", Lang::Ar), "Quarto 12");
+        assert_eq!(export_name("Quarto 12", Lang::Pt), "Quarto 12");
+    }
 
     /// The names a new project starts with, and the catalog's, follow the
     /// window's language; one somebody typed does not. The English editor

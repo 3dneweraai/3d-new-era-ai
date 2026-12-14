@@ -193,7 +193,7 @@ impl Sheet {
             &SceneOptions {
                 unit: self.unit,
                 show_background: true,
-                names: Some(crate::i18n::drawing_names()),
+                names: Some(crate::i18n::export_names()),
                 ..SceneOptions::default()
             },
         );

@@ -11,7 +11,9 @@ All notable changes to this project are documented here. The format follows
 - Room names on the plan, in its PDF, PNG and DXF exports and on the printed sheet follow
   the interface language the way the side panel does: a room the program named ("Quarto
   2", "Suíte") reads "Bedroom 2" in English, and so do the pieces and rooms named in the
-  plan's legend and schedules. A name somebody typed still shows as typed.
+  plan's legend and schedules. A name somebody typed still shows as typed. PDF and PNG are
+  set in a font with no Chinese or Arabic, so in those languages an export keeps the saved
+  name rather than drawing boxes.
 
 ## [3.13.0] - 2026-12-14
 

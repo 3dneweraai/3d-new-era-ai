@@ -8,7 +8,7 @@ mod scene;
 mod svg;
 
 pub use dxf::{LAYERS as DXF_LAYERS, to_dxf};
-pub use pdf::{PdfOptions, PdfPage, to_pdf, to_pdf_pages};
+pub use pdf::{PdfOptions, PdfPage, can_write, to_pdf, to_pdf_pages};
 pub use raster::{RenderError, RenderOptions, Viewport, render_pixmap, render_png};
 pub use scene::{
     Align, Color, EM_TO_HEIGHT, FillTexture, Item, NameFn, Names, Palette, PieceImageFn,

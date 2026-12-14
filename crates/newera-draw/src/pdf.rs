@@ -26,6 +26,17 @@ const PT_PER_CM: f64 = 72.0 / 2.54;
 const FONT: &[u8] = epaint_default_fonts::UBUNTU_LIGHT;
 const FONT_NAME: &str = "Ubuntu-Light";
 
+/// Whether the font PDF and PNG exports set their text in has a glyph for
+/// every character of `text` (Latin, Greek and Cyrillic; no Chinese or
+/// Arabic). A name it cannot write would come out as boxes.
+#[must_use]
+pub fn can_write(text: &str) -> bool {
+    let face = FontRef::try_from_slice(FONT).expect("bundled font is valid");
+    text.chars()
+        .filter(|c| !c.is_whitespace())
+        .all(|c| face.glyph_id(c) != GlyphId(0))
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct PdfOptions {
     /// Paper size in centimeters `[width, height]` (A3 landscape by default).
@@ -614,6 +625,14 @@ fn plan_content(fonts: &Fonts, scene: &Scene, options: &PdfOptions) -> String {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_export_font_writes_latin_and_cyrillic_not_chinese_or_arabic() {
+        assert!(super::can_write("Bedroom 2 — Suíte"));
+        assert!(super::can_write("Спальня 2"));
+        assert!(!super::can_write("卧室 2"));
+        assert!(!super::can_write("غرفة نوم 2"));
+    }
+
     use super::*;
     use crate::scene::{SceneOptions, plan_scene};
     use newera_core::{Home, Label, Room, Wall};
