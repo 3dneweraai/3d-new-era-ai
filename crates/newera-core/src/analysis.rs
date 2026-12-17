@@ -569,7 +569,7 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
             }
             let kind = if cross_level {
                 Overlap::CrossLevel
-            } else if let Some(kind) = point_in_piece(a, b) {
+            } else if let Some(kind) = point_in_piece(a, b, area, &footprints[i], &footprints[j]) {
                 kind
             } else {
                 classify(a, b, area, extent, &footprints[i], &footprints[j])
@@ -1813,15 +1813,42 @@ fn extent_of(shared: &geo::MultiPolygon<f64>, a: &Furniture, b: &Furniture) -> [
     [plan[0], plan[1], z].map(round_mm)
 }
 
+/// Tallest a fixed point of the project is, cm: an outlet tower, a smart
+/// lock, a wall light. A taller piece carrying a discipline is a body of
+/// equipment — a radiator, a heater, a panel — that fights for the space
+/// it overlaps.
+const POINT_HEIGHT: f64 = 30.0;
+
+/// Whether a piece carrying a discipline is a small point of the project
+/// (a socket, a water point, a drain) and not a body of equipment.
+fn is_small_point(f: &Furniture) -> bool {
+    f.discipline.is_some() && f.height <= POINT_HEIGHT
+}
+
 /// When one of two overlapping pieces is a point of a project and the other
-/// is not, the point is where it was put on purpose: the water point in the
-/// basin, the sewer under the toilet, an outlet behind the fridge or set
-/// into a cabinet — a technique, not a clash. Loose points are said apart
-/// (`loose`), and whether a point can be set there by `mounting`.
-fn point_in_piece(a: &Furniture, b: &Furniture) -> Option<Overlap> {
-    match (a.discipline, b.discipline) {
-        (Some(_), None) | (None, Some(_)) => Some(Overlap::Served),
-        _ => None,
+/// is not, the point is where it was put on purpose — the water point in
+/// the basin, the sewer under the toilet, an outlet behind the fridge or
+/// set into a cabinet — when it is small and mostly inside the piece: a
+/// technique, not a clash. A body of equipment on a technical layer (a
+/// radiator, a heater) is no point, and overlapping a piece it is a
+/// collision. Loose points are said apart (`loose`), and whether a point
+/// can be set there by `mounting`.
+fn point_in_piece(
+    a: &Furniture,
+    b: &Furniture,
+    shared_area: f64,
+    fa: &Polygon<f64>,
+    fb: &Polygon<f64>,
+) -> Option<Overlap> {
+    let (point, area) = match (a.discipline, b.discipline) {
+        (Some(_), None) => (a, fa.unsigned_area()),
+        (None, Some(_)) => (b, fb.unsigned_area()),
+        _ => return None,
+    };
+    if is_small_point(point) && shared_area >= 0.6 * area {
+        Some(Overlap::Served)
+    } else {
+        Some(Overlap::Collision)
     }
 }
 
@@ -3293,6 +3320,71 @@ mod tests {
         // Mirrored, the chaise runs from x 165 to 246, into the table.
         home.furniture[0].mirrored = true;
         assert!(overlaps(&home), "{:?}", check_layout(&home));
+    }
+
+    /// A radiator or heater body on a technical layer is no point: it
+    /// clashes with a bathtub as a collision, not served; a small point
+    /// inside the tub stays served (#396).
+    #[test]
+    fn a_technical_body_collides_with_a_bathtub_while_a_small_point_is_served() {
+        use crate::style::Discipline;
+        let mut home = room_home();
+        let mut tub = piece(20, (300.0, 120.0), (170.0, 75.0, 55.0));
+        tub.catalog = "bathtub".into();
+        tub.name = "Banheira".into();
+        home.furniture.push(tub);
+        let mut radiator = piece(21, (300.0, 80.0), (40.0, 10.0, 113.0));
+        radiator.name = "Radiador".into();
+        radiator.elevation = 15.0;
+        radiator.discipline = Some(Discipline::Plumbing);
+        home.furniture.push(radiator);
+        let pair = |i: &Issue| {
+            matches!(
+                i,
+                Issue::Overlap { a, b, .. }
+                    if (*a == FurnitureId(20) && *b == FurnitureId(21))
+                        || (*a == FurnitureId(21) && *b == FurnitureId(20))
+            )
+        };
+        let issues = check_layout(&home);
+        assert!(
+            issues.iter().any(|i| pair(i)
+                && matches!(
+                    i,
+                    Issue::Overlap {
+                        kind: Overlap::Collision,
+                        ..
+                    }
+                )),
+            "{issues:?}"
+        );
+        assert!(
+            !issues.iter().any(|i| pair(i)
+                && matches!(
+                    i,
+                    Issue::Overlap {
+                        kind: Overlap::Served,
+                        ..
+                    }
+                )),
+            "{issues:?}"
+        );
+        let mut water = piece(22, (280.0, 120.0), (8.0, 8.0, 8.0));
+        water.catalog = "cold-water".into();
+        water.name = "Ponto de água fria".into();
+        water.elevation = 20.0;
+        water.discipline = Some(Discipline::Plumbing);
+        home.furniture.push(water);
+        let issues = check_layout(&home);
+        assert!(
+            issues.iter().any(|i| matches!(
+                i,
+                Issue::Overlap { a, b, kind: Overlap::Served, .. }
+                    if (*a == FurnitureId(22) && *b == FurnitureId(20))
+                        || (*a == FurnitureId(20) && *b == FurnitureId(22))
+            )),
+            "{issues:?}"
+        );
     }
 }
 

@@ -628,17 +628,46 @@ const SILL_CLEAR: f64 = 5.0;
 /// shell, under the machine — no hand reaches it, and the plug has no room.
 fn in_appliance(view: &Home, piece: &Furniture) -> Option<Text> {
     let (lo, hi) = (piece.elevation, piece.elevation + piece.height);
+    // Water and sewer points on the wall inside the footprint of a washing
+    // machine, a dryer or a dishwasher, below its top, are where they
+    // connect: served, not inside the machine.
+    let service_behind = matches!(piece.catalog.as_str(), "cold-water" | "hot-water" | "sewer");
     view.furniture
         .iter()
         .flat_map(Furniture::flatten)
         .filter(|f| f.id != piece.id && f.discipline.is_none() && f.opening.is_none() && is_appliance(f))
         .find(|f| {
             let (flo, fhi) = f.height_range();
-            f.contains(piece.position) && lo < fhi && hi > flo
+            f.contains(piece.position)
+                && lo < fhi
+                && hi > flo
+                && !(service_behind && is_laundry_machine(f))
         })
         .map(|f| {
             say!("{} {} está dentro de {} ({}): tomada de eletrodoméstico vai ao lado dele ou acima do seu topo ({} cm), onde a mão alcança.", piece.name, piece.id, f.name, f.id, f.height_range().1.round())
         })
+}
+
+/// Whether a piece is a machine that takes its water and sewer points on
+/// the wall inside its footprint: a washing machine, a dryer or a
+/// dishwasher, by catalog or name.
+fn is_laundry_machine(f: &Furniture) -> bool {
+    if matches!(f.catalog.as_str(), "washer" | "dryer" | "dishwasher") {
+        return true;
+    }
+    let name = crate::annotations::fold(&f.name);
+    [
+        "maquina de lavar",
+        "lava e seca",
+        "lava-e-seca",
+        "lavadora",
+        "lava-louca",
+        "lava loucas",
+        "lava louca",
+        "secadora",
+    ]
+    .iter()
+    .any(|w| name.contains(w))
 }
 
 /// Property a piece declares itself fixed (`true`: a countertop, a cabinet)
@@ -1563,5 +1592,130 @@ mod tests {
             blocked(&home, &outlet(110.0, (450.0, 3.0))).is_none(),
             "above it"
         );
+    }
+
+    /// A tap, a hot-water point and a sewer point on the wall inside the
+    /// footprint of a washing machine, a dryer or a dishwasher, below its
+    /// top, are where they connect: served in layout and plumbing, not
+    /// loose and not refused. An outlet there is still refused (#396).
+    #[test]
+    fn water_points_behind_laundry_machines_are_served() {
+        use crate::elements::Room;
+        use crate::ids::RoomId;
+        use crate::style::Discipline;
+        let mut home = Home::default();
+        let corners = [(0.0, 0.0), (500.0, 0.0), (500.0, 350.0), (0.0, 350.0)];
+        for k in 0..4 {
+            let (a, b) = (corners[k], corners[(k + 1) % 4]);
+            let mut w = Wall::new(
+                WallId(k as u64 + 1),
+                Point2::new(a.0, a.1),
+                Point2::new(b.0, b.1),
+            );
+            w.height = 270.0;
+            home.walls.push(w);
+        }
+        home.rooms.push(Room::new(
+            RoomId(9),
+            "Lavanderia",
+            corners.iter().map(|&(x, y)| Point2::new(x, y)).collect(),
+        ));
+        for (id, catalog, name, at, depth) in [
+            (20, "washer", "Máquina de lavar", (100.0, 40.0), 65.0),
+            (21, "dryer", "Secadora", (200.0, 40.0), 65.0),
+            (22, "dishwasher", "Lava-louças", (300.0, 37.5), 60.0),
+        ] {
+            home.furniture.push(Furniture {
+                id: FurnitureId(id),
+                catalog: catalog.into(),
+                name: name.into(),
+                position: Point2::new(at.0, at.1),
+                width: 60.0,
+                depth,
+                height: 85.0,
+                ..Furniture::default()
+            });
+        }
+        let mut tap = outlet(60.0, (100.0, 3.0));
+        tap.id = FurnitureId(30);
+        tap.catalog = "cold-water".into();
+        tap.name = "Ponto de água fria".into();
+        tap.width = 8.0;
+        tap.depth = 8.0;
+        tap.height = 8.0;
+        tap.discipline = Some(Discipline::Plumbing);
+        seat(&home, &mut tap).unwrap();
+        let mut sewer = outlet(50.0, (200.0, 3.0));
+        sewer.id = FurnitureId(31);
+        sewer.catalog = "sewer".into();
+        sewer.name = "Ponto de esgoto".into();
+        sewer.width = 10.0;
+        sewer.depth = 10.0;
+        sewer.height = 5.0;
+        sewer.discipline = Some(Discipline::Plumbing);
+        sewer.position = Point2::new(200.0, 10.0);
+        let mut hot = outlet(60.0, (300.0, 3.0));
+        hot.id = FurnitureId(32);
+        hot.catalog = "hot-water".into();
+        hot.name = "Ponto de água quente".into();
+        hot.width = 8.0;
+        hot.depth = 8.0;
+        hot.height = 8.0;
+        hot.discipline = Some(Discipline::Plumbing);
+        seat(&home, &mut hot).unwrap();
+        home.furniture
+            .extend([tap.clone(), sewer.clone(), hot.clone()]);
+        let points = [&tap, &sewer, &hot];
+        let machine_of = |point: FurnitureId| match point {
+            FurnitureId(30) => FurnitureId(20),
+            FurnitureId(31) => FurnitureId(21),
+            _ => FurnitureId(22),
+        };
+        for point in points {
+            assert!(
+                blocked(&home, point).is_none(),
+                "{:?}",
+                blocked(&home, point)
+            );
+        }
+        let issues = crate::analysis::check_layout(&home);
+        for point in points {
+            assert!(
+                !issues.iter().any(|i| matches!(
+                    i,
+                    crate::analysis::Issue::Loose { piece, .. } if *piece == point.id
+                )),
+                "{issues:?}"
+            );
+            let machine = machine_of(point.id);
+            assert!(
+                issues.iter().any(|i| matches!(
+                    i,
+                    crate::analysis::Issue::Overlap {
+                        a,
+                        b,
+                        kind: crate::analysis::Overlap::Served,
+                        ..
+                    } if (*a == point.id && *b == machine)
+                        || (*a == machine && *b == point.id)
+                )),
+                "{issues:?}"
+            );
+        }
+        let plumbing = crate::plumbing::check(&home);
+        for point in points {
+            assert!(
+                !plumbing
+                    .iter()
+                    .any(|f| f.key == format!("plumb:mount:{}", point.id)),
+                "{:?}",
+                plumbing.iter().map(|f| &f.key).collect::<Vec<_>>()
+            );
+        }
+        // An outlet inside the washing machine is still refused.
+        let mut socket = outlet(30.0, (100.0, 3.0));
+        seat(&home, &mut socket).unwrap();
+        let why = blocked(&home, &socket).unwrap();
+        assert!(why.contains("dentro de"), "{why}");
     }
 }

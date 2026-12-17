@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Water and sewer points on the wall inside the footprint of a washing machine, a dryer or
+  a dishwasher, below its top, are now served in layout and plumbing instead of reported
+  as loose and as a `plumb:mount` finding. A radiator or heater body on a technical layer
+  overlapping a piece is now a collision instead of a served overlap (#396).
+
 ## [3.13.1] - 2026-12-14
 
 ### Fixed
