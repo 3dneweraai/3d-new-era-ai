@@ -640,7 +640,7 @@ fn in_appliance(view: &Home, piece: &Furniture) -> Option<Text> {
             f.contains(piece.position)
                 && lo < fhi
                 && hi > flo
-                && !service_behind(piece, f)
+                && !(service_behind(piece, f) && in_wall(view, piece).is_some())
         })
         .map(|f| {
             say!("{} {} está dentro de {} ({}): tomada de eletrodoméstico vai ao lado dele ou acima do seu topo ({} cm), onde a mão alcança.", piece.name, piece.id, f.name, f.id, f.height_range().1.round())
@@ -652,6 +652,15 @@ fn in_appliance(view: &Home, piece: &Furniture) -> Option<Text> {
 pub(crate) fn service_behind(point: &Furniture, host: &Furniture) -> bool {
     matches!(point.catalog.as_str(), "cold-water" | "hot-water" | "sewer")
         && is_laundry_machine(host)
+}
+
+/// Whether the service point is supported on a wall of its storey.
+pub(crate) fn service_behind_on_level(
+    home: &Home,
+    level: Option<crate::LevelId>,
+    point: &Furniture,
+) -> bool {
+    in_wall(&home.level_view(level), point).is_some()
 }
 
 /// Whether a piece is a machine that takes its water and sewer points on

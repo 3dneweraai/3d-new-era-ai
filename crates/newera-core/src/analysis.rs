@@ -569,7 +569,9 @@ pub fn check_layout_in(home: &Home, scope: Storeys) -> Vec<Issue> {
             }
             let kind = if cross_level {
                 Overlap::CrossLevel
-            } else if let Some(kind) = point_in_piece(a, b, area, &footprints[i], &footprints[j]) {
+            } else if let Some(kind) =
+                point_in_piece(a, b, area, &footprints[i], &footprints[j], home, levels[i])
+            {
                 kind
             } else {
                 classify(a, b, area, extent, &footprints[i], &footprints[j])
@@ -1819,6 +1821,10 @@ fn extent_of(shared: &geo::MultiPolygon<f64>, a: &Furniture, b: &Furniture) -> [
 /// it overlaps.
 const POINT_HEIGHT: f64 = 30.0;
 
+/// Largest footprint side of a small point, cm: a service point is a small
+/// box, not a low equipment body that reaches the 60% threshold.
+const POINT_FOOTPRINT_CM: f64 = 30.0;
+
 /// Whether a piece carrying a discipline is a small point of the project
 /// (a socket, a water point, a drain) and not a body of equipment.
 fn is_small_point(f: &Furniture) -> bool {
@@ -1839,6 +1845,8 @@ fn point_in_piece(
     shared_area: f64,
     fa: &Polygon<f64>,
     fb: &Polygon<f64>,
+    home: &Home,
+    level: Option<LevelId>,
 ) -> Option<Overlap> {
     let (point, host, area) = match (a.discipline, b.discipline) {
         (Some(_), None) => (a, b, fa.unsigned_area()),
@@ -1849,9 +1857,11 @@ fn point_in_piece(
     // connects is served even when a rear clearance puts part of its box
     // outside the machine's footprint. The 60% threshold still governs
     // other small points, and equipment bodies still collide.
-    if is_small_point(point)
-        && (shared_area >= 0.6 * area || crate::mounting::service_behind(point, host))
-    {
+    let wall_service = crate::mounting::service_behind(point, host)
+        && crate::mounting::service_behind_on_level(home, level, point);
+    let small_enough_for_threshold =
+        point.width.max(point.depth) <= POINT_FOOTPRINT_CM && shared_area >= 0.6 * area;
+    if is_small_point(point) && (wall_service || small_enough_for_threshold) {
         Some(Overlap::Served)
     } else {
         Some(Overlap::Collision)
@@ -3440,6 +3450,80 @@ mod tests {
                         ..
                     }
                 )),
+            "{issues:?}"
+        );
+    }
+
+    /// A low equipment body with a large footprint is still a body, not a
+    /// small point, even when most of it lies inside a bathtub.
+    #[test]
+    fn low_technical_body_with_large_footprint_collides_with_bathtub() {
+        use crate::style::Discipline;
+        let mut home = room_home();
+        let mut tub = piece(20, (300.0, 120.0), (170.0, 75.0, 55.0));
+        tub.catalog = "bathtub".into();
+        tub.name = "Banheira".into();
+        home.furniture.push(tub);
+        let mut heater = piece(21, (300.0, 120.0), (40.0, 40.0, 20.0));
+        heater.catalog = "heater".into();
+        heater.name = "Aquecedor".into();
+        heater.elevation = 10.0;
+        heater.discipline = Some(Discipline::Plumbing);
+        home.furniture.push(heater);
+        let issues = check_layout(&home);
+        assert!(
+            issues.iter().any(|i| matches!(
+                i,
+                Issue::Overlap { a, b, kind: Overlap::Collision, .. }
+                    if (*a == FurnitureId(20) && *b == FurnitureId(21))
+                        || (*a == FurnitureId(21) && *b == FurnitureId(20))
+            )),
+            "{issues:?}"
+        );
+        assert!(
+            !issues.iter().any(|i| matches!(
+                i,
+                Issue::Overlap { a, b, kind: Overlap::Served, .. }
+                    if (*a == FurnitureId(20) && *b == FurnitureId(21))
+                        || (*a == FurnitureId(21) && *b == FurnitureId(20))
+            )),
+            "{issues:?}"
+        );
+    }
+
+    /// A front-side sewer point away from walls is not a supported wall
+    /// service connection, so it collides with the washer it overlaps.
+    #[test]
+    fn front_side_sewer_point_away_from_wall_collides_with_washer() {
+        use crate::style::Discipline;
+        let mut home = room_home();
+        let mut washer = piece(20, (100.0, 100.0), (60.0, 65.0, 85.0));
+        washer.catalog = "washer".into();
+        washer.name = "Máquina de lavar".into();
+        home.furniture.push(washer);
+        let mut sewer = piece(21, (100.0, 132.5), (10.0, 10.0, 5.0));
+        sewer.catalog = "sewer".into();
+        sewer.name = "Ponto de esgoto".into();
+        sewer.elevation = 50.0;
+        sewer.discipline = Some(Discipline::Plumbing);
+        home.furniture.push(sewer);
+        let issues = check_layout(&home);
+        assert!(
+            issues.iter().any(|i| matches!(
+                i,
+                Issue::Overlap { a, b, kind: Overlap::Collision, .. }
+                    if (*a == FurnitureId(20) && *b == FurnitureId(21))
+                        || (*a == FurnitureId(21) && *b == FurnitureId(20))
+            )),
+            "{issues:?}"
+        );
+        assert!(
+            !issues.iter().any(|i| matches!(
+                i,
+                Issue::Overlap { a, b, kind: Overlap::Served, .. }
+                    if (*a == FurnitureId(20) && *b == FurnitureId(21))
+                        || (*a == FurnitureId(21) && *b == FurnitureId(20))
+            )),
             "{issues:?}"
         );
     }
