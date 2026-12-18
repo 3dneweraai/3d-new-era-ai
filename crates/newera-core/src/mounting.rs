@@ -631,7 +631,6 @@ fn in_appliance(view: &Home, piece: &Furniture) -> Option<Text> {
     // Water and sewer points on the wall inside the footprint of a washing
     // machine, a dryer or a dishwasher, below its top, are where they
     // connect: served, not inside the machine.
-    let service_behind = matches!(piece.catalog.as_str(), "cold-water" | "hot-water" | "sewer");
     view.furniture
         .iter()
         .flat_map(Furniture::flatten)
@@ -641,11 +640,18 @@ fn in_appliance(view: &Home, piece: &Furniture) -> Option<Text> {
             f.contains(piece.position)
                 && lo < fhi
                 && hi > flo
-                && !(service_behind && is_laundry_machine(f))
+                && !service_behind(piece, f)
         })
         .map(|f| {
             say!("{} {} está dentro de {} ({}): tomada de eletrodoméstico vai ao lado dele ou acima do seu topo ({} cm), onde a mão alcança.", piece.name, piece.id, f.name, f.id, f.height_range().1.round())
         })
+}
+
+/// Whether a service point sits behind a laundry machine that takes its
+/// water and sewer connections on the wall inside the machine's footprint.
+pub(crate) fn service_behind(point: &Furniture, host: &Furniture) -> bool {
+    matches!(point.catalog.as_str(), "cold-water" | "hot-water" | "sewer")
+        && is_laundry_machine(host)
 }
 
 /// Whether a piece is a machine that takes its water and sewer points on

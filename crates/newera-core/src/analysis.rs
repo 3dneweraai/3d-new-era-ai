@@ -1840,12 +1840,18 @@ fn point_in_piece(
     fa: &Polygon<f64>,
     fb: &Polygon<f64>,
 ) -> Option<Overlap> {
-    let (point, area) = match (a.discipline, b.discipline) {
-        (Some(_), None) => (a, fa.unsigned_area()),
-        (None, Some(_)) => (b, fb.unsigned_area()),
+    let (point, host, area) = match (a.discipline, b.discipline) {
+        (Some(_), None) => (a, b, fa.unsigned_area()),
+        (None, Some(_)) => (b, a, fb.unsigned_area()),
         _ => return None,
     };
-    if is_small_point(point) && shared_area >= 0.6 * area {
+    // A supported wall-mounted service point behind the laundry machine it
+    // connects is served even when a rear clearance puts part of its box
+    // outside the machine's footprint. The 60% threshold still governs
+    // other small points, and equipment bodies still collide.
+    if is_small_point(point)
+        && (shared_area >= 0.6 * area || crate::mounting::service_behind(point, host))
+    {
         Some(Overlap::Served)
     } else {
         Some(Overlap::Collision)
@@ -3383,6 +3389,57 @@ mod tests {
                     if (*a == FurnitureId(22) && *b == FurnitureId(20))
                         || (*a == FurnitureId(20) && *b == FurnitureId(22))
             )),
+            "{issues:?}"
+        );
+    }
+
+    /// A wall-mounted water point behind a washing machine with rear
+    /// clearance is still a supported service connection, although only
+    /// part of its box lies inside the machine's footprint (#396).
+    #[test]
+    fn wall_service_point_behind_washer_with_rear_clearance_is_served() {
+        use crate::style::Discipline;
+        let mut home = room_home();
+        let mut washer = piece(20, (100.0, 43.5), (60.0, 65.0, 85.0));
+        washer.catalog = "washer".into();
+        washer.name = "Máquina de lavar".into();
+        home.furniture.push(washer);
+        let mut water = piece(21, (100.0, 11.5), (8.0, 8.0, 8.0));
+        water.catalog = "cold-water".into();
+        water.name = "Ponto de água fria".into();
+        water.elevation = 60.0;
+        water.discipline = Some(Discipline::Plumbing);
+        home.furniture.push(water);
+
+        let pair = |i: &Issue| {
+            matches!(
+                i,
+                Issue::Overlap { a, b, .. }
+                    if (*a == FurnitureId(20) && *b == FurnitureId(21))
+                        || (*a == FurnitureId(21) && *b == FurnitureId(20))
+            )
+        };
+        let issues = check_layout(&home);
+        assert!(
+            issues.iter().any(|i| pair(i)
+                && matches!(
+                    i,
+                    Issue::Overlap {
+                        kind: Overlap::Served,
+                        ..
+                    }
+                )),
+            "{issues:?}"
+        );
+        assert!(
+            !issues.iter().any(|i| pair(i)
+                && matches!(
+                    i,
+                    Issue::Overlap {
+                        kind: Overlap::Collision,
+                        ..
+                    }
+                )),
             "{issues:?}"
         );
     }
