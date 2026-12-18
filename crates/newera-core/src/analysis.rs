@@ -1861,11 +1861,25 @@ fn point_in_piece(
         && crate::mounting::service_behind_on_level(home, level, point);
     let small_enough_for_threshold =
         point.width.max(point.depth) <= POINT_FOOTPRINT_CM && shared_area >= 0.6 * area;
-    if is_small_point(point) && (wall_service || small_enough_for_threshold) {
+    if is_small_point(point)
+        && (wall_service || drain_in_wet_fixture(point, host) || small_enough_for_threshold)
+    {
         Some(Overlap::Served)
     } else {
         Some(Overlap::Collision)
     }
+}
+
+/// A drain serving a shower or bathtub is a recognized service relationship:
+/// a long linear grate inside the fixture stays served even though its
+/// footprint is wider than [`POINT_FOOTPRINT_CM`]. Other overlapping bodies
+/// still collide.
+fn drain_in_wet_fixture(point: &Furniture, host: &Furniture) -> bool {
+    crate::plumbing::drain_spec(&point.catalog).is_some()
+        && matches!(
+            crate::plumbing::Fixture::of(host),
+            Some(crate::plumbing::Fixture::Shower | crate::plumbing::Fixture::Bathtub)
+        )
 }
 
 /// Is this overlap a defect, or is one piece simply built into the other?
@@ -3526,6 +3540,56 @@ mod tests {
             )),
             "{issues:?}"
         );
+    }
+
+    /// Both linear-drain catalog variants stay served when centered inside a
+    /// shower, although their 70 cm grate is wider than the small-point bound.
+    #[test]
+    fn linear_drain_variants_inside_shower_are_served() {
+        use crate::style::Discipline;
+        for catalog in ["linear-drain", "linear-drain-trap"] {
+            let mut home = room_home();
+            let mut shower = piece(20, (300.0, 200.0), (90.0, 90.0, 200.0));
+            shower.catalog = "shower".into();
+            shower.name = "Box".into();
+            home.furniture.push(shower);
+            let mut drain = piece(21, (300.0, 200.0), (70.0, 7.2, 4.2));
+            drain.catalog = catalog.into();
+            drain.name = "Ralo linear".into();
+            drain.discipline = Some(Discipline::Plumbing);
+            home.furniture.push(drain);
+            let pair = |i: &Issue| {
+                matches!(
+                    i,
+                    Issue::Overlap { a, b, .. }
+                        if (*a == FurnitureId(20) && *b == FurnitureId(21))
+                            || (*a == FurnitureId(21) && *b == FurnitureId(20))
+                )
+            };
+            let issues = check_layout(&home);
+            assert!(
+                issues.iter().any(|i| pair(i)
+                    && matches!(
+                        i,
+                        Issue::Overlap {
+                            kind: Overlap::Served,
+                            ..
+                        }
+                    )),
+                "{catalog}: {issues:?}"
+            );
+            assert!(
+                !issues.iter().any(|i| pair(i)
+                    && matches!(
+                        i,
+                        Issue::Overlap {
+                            kind: Overlap::Collision,
+                            ..
+                        }
+                    )),
+                "{catalog}: {issues:?}"
+            );
+        }
     }
 }
 
