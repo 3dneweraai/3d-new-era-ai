@@ -212,7 +212,7 @@ impl Fixture {
         }
     }
 
-    fn of(piece: &Furniture) -> Option<Self> {
+    pub(crate) fn of(piece: &Furniture) -> Option<Self> {
         // A glass screen keeps the water in; the shower is the head and the
         // drain beside it. Called "Box de vidro", it still draws no water.
         if piece.discipline.is_some() || piece.is_glass_panel() {
