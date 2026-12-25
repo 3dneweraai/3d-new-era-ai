@@ -700,7 +700,7 @@ impl BackgroundImage {
     /// in reality.
     pub fn cm_per_px_from(a_px: Point2, b_px: Point2, distance_cm: f64) -> Option<f64> {
         let px = a_px.distance(b_px);
-        (px > 0.0 && distance_cm > 0.0).then(|| distance_cm / px)
+        (px > 0.0 && distance_cm > 0.0).then_some(distance_cm / px)
     }
 
     /// Horizontal and vertical scale, cm per pixel.

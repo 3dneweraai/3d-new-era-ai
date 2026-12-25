@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- `ungroup` puts the parts on the group's storey. They used to go back to the storey they
+  were grouped on, or to the one being edited (#389).
+
 ## [3.13.2] - 2026-12-23
 
 ### Fixed
