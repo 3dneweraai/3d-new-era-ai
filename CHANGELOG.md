@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.13.3] - 2026-12-27
+
 ### Changed
 
 - The project's lint and dependency checks pass again with Rust 1.101, with no change to how
@@ -2262,7 +2264,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.2...HEAD
+[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.3...HEAD
+[3.13.3]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.2...v3.13.3
 [3.13.2]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.1...v3.13.2
 [3.13.1]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.12.1...v3.13.0
