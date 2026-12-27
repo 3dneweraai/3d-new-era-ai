@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The project's lint and dependency checks pass again with Rust 1.101, with no change to how
+  the app behaves. The audit now accepts RUSTSEC-2026-0724 in zbus, which the Linux app uses
+  only as a client, until an egui release allows the patched version.
+
 ## [3.13.2] - 2026-12-23
 
 ### Fixed
