@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- The weekly run that warms the release build cache now allows for GitHub starting it hours
+  late, and a failed build is run again up to twice before Sentry opens an issue.
+
 ## [3.13.2] - 2026-12-23
 
 ### Fixed
