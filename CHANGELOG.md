@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The assistant answers with your own TrustedRouter key too: *Edit → Preferences → Advanced:
+  use your own key*, next to OpenRouter.
+
 ## [3.13.2] - 2026-12-23
 
 ### Fixed

@@ -258,8 +258,8 @@ in the open project, and each request undoes with one Ctrl+Z.
   Me a Coffee. Paying with another email? Paste your account's link code (`NE-…`, shown in
   the panel) in the payment's note.
 - **Free, with your own key or a local model.** In *Edit → Preferences → Advanced: use your
-  own key*, pick Anthropic, OpenAI or OpenRouter and paste your API key, which goes straight
-  to the provider and is billed by it, or pick Ollama and run a model on your machine for
+  own key*, pick Anthropic, OpenAI, OpenRouter or TrustedRouter and paste your API key, which
+  goes straight to the provider and is billed by it, or pick Ollama and run a model on your machine for
   nothing. The key stays in the system keychain. Where there is no keychain (a Linux without
   a desktop session, say), it goes in a file only you can read, `assistant/<provider>.key`
   in the app's settings folder (`$XDG_CONFIG_HOME/3d-new-era-ai` when that is set, otherwise

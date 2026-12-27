@@ -258,8 +258,8 @@ mobilia e gera imagens no projeto aberto, e cada pedido se desfaz com um Ctrl+Z.
   US$ 20), comprados pelo Buy Me a Coffee. Vai pagar com outro e-mail? Cole o código da sua
   conta (`NE-…`, que aparece no painel) na nota do pagamento.
 - **De graça, com a sua própria chave ou um modelo local.** Em *Editar → Preferências →
-  Avançado: usar sua própria chave*, escolha Anthropic, OpenAI ou OpenRouter e cole a sua
-  chave de API, que vai direto ao provedor e é cobrada por ele, ou escolha o Ollama e rode
+  Avançado: usar sua própria chave*, escolha Anthropic, OpenAI, OpenRouter ou TrustedRouter e cole
+  a sua chave de API, que vai direto ao provedor e é cobrada por ele, ou escolha o Ollama e rode
   um modelo no seu computador sem pagar nada. A chave fica no chaveiro do sistema. Onde não
   há chaveiro (um Linux sem sessão gráfica, por exemplo), ela vai para um arquivo que só você
   lê, `assistant/<provedor>.key`, na pasta de configurações do app
