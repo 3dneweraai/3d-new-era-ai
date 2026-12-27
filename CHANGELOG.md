@@ -8,6 +8,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
+- The project's lint and dependency checks pass again with Rust 1.101, with no change to how
+  the app behaves. The audit now accepts RUSTSEC-2026-0724 in zbus, which the Linux app uses
+  only as a client, until an egui release allows the patched version.
 - The weekly run that warms the release build cache now allows for GitHub starting it hours
   late, and a failed build is run again up to twice before Sentry opens an issue.
 
