@@ -92,7 +92,9 @@ fn report_panic(text: &str) {
 }
 
 /// Starts the editor in the canvas with id `canvas_id`, opening `bytes`
-/// (a `.newera` project named `name`) when given.
+/// (a `.newera` project named `name`) when given. `webgl` draws on WebGL
+/// even where the browser has WebGPU: the page asks for it after this
+/// browser's WebGPU failed to start the editor.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen]
 pub async fn start(
@@ -100,6 +102,7 @@ pub async fn start(
     name: Option<String>,
     bytes: Option<Vec<u8>>,
     asked: Option<bool>,
+    webgl: Option<bool>,
 ) -> Result<(), JsValue> {
     use wasm_bindgen::JsCast;
     report_panics();
@@ -112,7 +115,8 @@ pub async fn start(
         .ok_or_else(|| JsValue::from_str("canvas not found"))?
         .dyn_into::<web_sys::HtmlCanvasElement>()?;
     let project = bytes.map(|b| (name.unwrap_or_else(|| "projeto.newera".into()), b));
-    newera_app::start_web(canvas, project, asked.unwrap_or(false)).await
+    let (asked, webgl) = (asked.unwrap_or(false), webgl.unwrap_or(false));
+    newera_app::start_web(canvas, project, asked, webgl).await
 }
 
 /// Runs a bounded render in an isolated worker, reporting progress by message.
