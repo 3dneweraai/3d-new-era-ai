@@ -145,9 +145,23 @@
       })
     );
   }
+  var LINK_SCANNER = /^Non-Error promise rejection captured with value: Object Not Found Matching Id:\d+, MethodName:\w+, ParamCount:\d+/;
+  /**
+   * The rejection a mail link scanner leaves behind (Microsoft's Safe Links
+   * opening the site from a message, "Object Not Found Matching Id:3,
+   * MethodName:update, ParamCount:4"): its own script calling into a page
+   * that never registered those objects. No person was on the page and none
+   * of our code ran.
+   */
+  function fromALinkScanner(event) {
+    var values = (event.exception && event.exception.values) || [];
+    return values.some(function (value) {
+      return LINK_SCANNER.test(value.value || '');
+    });
+  }
   /** What every event goes through before it is sent. */
   function beforeSend(event) {
-    if (isTrapAfterPanic(event) || fromAnExtension(event)) return null;
+    if (isTrapAfterPanic(event) || fromAnExtension(event) || fromALinkScanner(event)) return null;
     return withoutQuery(event);
   }
   /**

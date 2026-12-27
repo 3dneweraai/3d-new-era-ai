@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The browser editor opens on WebGL when the browser's WebGPU fails while it starts, as
+  it did on an iPhone that handed back an empty buffer (`RangeError: Length out of range
+  of buffer`) and left the page blank. The page loads once more on WebGL,
+  keeps that choice until the next version, and shows the failure if WebGL fails too.
+
 ## [3.13.2] - 2026-12-23
 
 ### Fixed
