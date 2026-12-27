@@ -73,6 +73,9 @@ const CLIENT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** A parameter value: a short token, no spaces, nothing to escape downstream. */
 const VALUE = /^[A-Za-z0-9_.:+-]{1,64}$/;
 
+/** A model id: the same token, plus the slash of a router's `vendor/model`. */
+const MODEL = /^[A-Za-z0-9_.:+\/-]{1,64}$/;
+
 /**
  * The Measurement Protocol payload for one accepted ping, or `null` when the
  * ping is not one. Built field by field: nothing the caller sent is passed
@@ -93,7 +96,7 @@ export function payloadFor(body, country) {
     const value = body[name];
     if (value === undefined || value === null) continue;
     const text = String(value).trim();
-    if (!VALUE.test(text)) continue;
+    if (!(name === 'model' ? MODEL : VALUE).test(text)) continue;
     if (allowed === true || allowed.includes(text)) params[name] = text;
   }
   // Cloudflare knows the country from the connection; the address itself stays
