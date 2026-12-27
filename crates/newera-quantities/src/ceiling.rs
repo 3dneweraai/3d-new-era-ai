@@ -359,7 +359,7 @@ fn planes(tris: &[CeilingTriangle]) -> Vec<Plane> {
                 u.2 * v.0 - u.0 * v.2,
                 u.0 * v.1 - u.1 * v.0,
             );
-            (n.2.abs() > 1e-9).then(|| Plane {
+            (n.2.abs() > 1e-9).then_some(Plane {
                 points: t.points,
                 gx: -n.0 / n.2,
                 gy: -n.1 / n.2,
