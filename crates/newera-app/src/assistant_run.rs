@@ -133,19 +133,42 @@ enum Cost {
     Unknown,
 }
 
+/// The name the model that answered goes by in the trace: its own when the
+/// price table knows it or it is a dated version of the known model asked
+/// for (`claude-haiku-5-5-20261001`), and `custom` otherwise. A gateway can
+/// answer under any name, and one the person chose is theirs.
+#[cfg(not(target_arch = "wasm32"))]
+fn answering_model(answered: &str, requested: &str) -> String {
+    static PRICES: std::sync::OnceLock<newera_agent::Prices> = std::sync::OnceLock::new();
+    let known = PRICES
+        .get_or_init(newera_agent::Prices::embedded)
+        .get(answered)
+        .is_some()
+        || answered == requested
+        || answered.strip_prefix(requested).is_some_and(|rest| {
+            rest.starts_with('-') && rest[1..].chars().all(|c| c.is_ascii_digit())
+        });
+    if known && requested != newera_telemetry::agent::CUSTOM_MODEL {
+        answered.to_owned()
+    } else {
+        newera_telemetry::agent::CUSTOM_MODEL.to_owned()
+    }
+}
+
 /// What the trace is told of each thing the session reports.
 #[cfg(not(target_arch = "wasm32"))]
 fn trace(
     run: &mut newera_telemetry::agent::AgentRun,
     event: &Event,
     cost: Cost,
+    requested: &str,
     call: (std::time::SystemTime, std::time::SystemTime),
 ) {
     match event {
         Event::Call(record) => run.chat(&newera_telemetry::agent::Chat {
             started: call.0,
             ended: call.1,
-            model: record.model.clone(),
+            model: answering_model(&record.model, requested),
             tokens: newera_telemetry::agent::Tokens {
                 input: record.usage.input,
                 cache_read: record.usage.cache_read,
@@ -154,6 +177,9 @@ fn trace(
             },
             cost_micro: match cost {
                 Cost::Free => Some(0),
+                // A reply without its usage cost an unknown amount: the
+                // session charged the worst case and recorded zero.
+                Cost::Priced if record.usage == newera_agent::Usage::default() => None,
                 Cost::Priced => Some(record.cost_micro),
                 Cost::Unknown => None,
             },
@@ -193,6 +219,7 @@ fn run(
         } else {
             Cost::Unknown
         };
+        let requested = labels.model.clone();
         let mut traced = newera_telemetry::agent::AgentRun::start(labels);
         let (depth, variant) = begin(&doc);
         let mut budget = Budget::usd(cap_usd);
@@ -211,7 +238,12 @@ fn run(
                 let answered = std::time::SystemTime::now();
                 let next = match reply {
                     Err(error) => {
-                        traced.chat_failed(sent, error_name(error.kind));
+                        traced.chat_failed(
+                            sent,
+                            error_name(error.kind),
+                            error.kind == newera_agent::provider::ErrorKind::Interrupted
+                                && !matches!(cost, Cost::Free),
+                        );
                         let (failed, added) = session.fail(&error);
                         // A lost answer may still have been billed: count the
                         // worst case.
@@ -219,7 +251,7 @@ fn run(
                         Next::Finished(failed)
                     }
                     Ok(reply) => session.absorb(reply, &doc, &mut budget, &mut |e| {
-                        trace(&mut traced, &e, cost, (sent, answered));
+                        trace(&mut traced, &e, cost, &requested, (sent, answered));
                         push(&live, &ctx, e);
                     }),
                 };
@@ -418,6 +450,23 @@ mod tests {
         assert!(super::in_worker("render_3d"));
         assert!(!super::in_worker("home"));
         assert!(!super::in_worker("place"));
+    }
+
+    /// The model that answered keeps its name only when the build knows it:
+    /// a gateway answering under a name of its own goes as custom.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_answering_model_is_named_only_when_known() {
+        assert_eq!(
+            super::answering_model("claude-haiku-5-5-20261001", "claude-haiku-5-5"),
+            "claude-haiku-5-5-20261001"
+        );
+        assert_eq!(super::answering_model("qwen3:8b", "qwen3:8b"), "qwen3:8b");
+        assert_eq!(
+            super::answering_model("acme-private-model", "qwen3:8b"),
+            "custom"
+        );
+        assert_eq!(super::answering_model("anything", "custom"), "custom");
     }
 
     /// A dimension given as null is left out, as the tool itself reads it.

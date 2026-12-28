@@ -209,8 +209,14 @@ mod imp {
         }
 
         /// A call to the model that got no answer: `kind` says how it failed
-        /// (`transport`, `rate_limit`, `auth`…), never the provider's words.
-        pub fn chat_failed(&mut self, started: SystemTime, kind: &str) {
+        /// (`transport`, `busy`, `auth`…), never the provider's words.
+        /// `maybe_billed` when the request went out and the answer got lost:
+        /// the provider may have charged, so the request's total cost is no
+        /// longer known.
+        pub fn chat_failed(&mut self, started: SystemTime, kind: &str, maybe_billed: bool) {
+            if maybe_billed {
+                self.priced = false;
+            }
             let parent: TransactionOrSpan = self.transaction.clone().into();
             let span: TransactionOrSpan = parent
                 .start_child_with_details(
@@ -342,7 +348,7 @@ mod tests {
         run.tool_finished(true);
         run.tool_started("measure");
         run.tool_finished(false);
-        run.chat_failed(SystemTime::now(), "transport");
+        run.chat_failed(SystemTime::now(), "transport", false);
         run.finish("error");
     }
 
@@ -389,6 +395,21 @@ mod tests {
             chat.data.get("gen_ai.cost.total_tokens"),
             Some(&Value::from(0.0015))
         );
+    }
+
+    /// A call that may have been billed with its answer lost leaves the
+    /// request's total cost unknown rather than too low.
+    #[test]
+    fn a_lost_answer_leaves_the_cost_unknown() {
+        let sent = traced(|| {
+            let mut run = AgentRun::start(labels());
+            run.chat_failed(SystemTime::now(), "interrupted", true);
+            run.finish("error");
+        });
+        let sentry::protocol::Context::Trace(root) = &sent[0].contexts["trace"] else {
+            panic!()
+        };
+        assert!(!root.data.contains_key("gen_ai.cost.total_tokens"));
     }
 
     /// Nothing of what was asked, answered or drawn is in the trace: the
