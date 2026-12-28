@@ -62,6 +62,61 @@ for (const [languages, said] of [
   c.neweraFail('RuntimeError: unreachable');
   assert.match(node('failed-text').textContent, said, languages[0]);
 }
+// WebGPU that fails while the editor starts: the page loads once more on
+// WebGL, for this build, and shows the failure if that happens again.
+{
+  const {context:c, node, events} = page();
+  const stored = {}, session = {};
+  let reloads = 0;
+  c.localStorage = {getItem:k => stored[k] ?? null, setItem:(k, v) => {stored[k] = v;}};
+  c.sessionStorage = {getItem:k => session[k] ?? null, setItem:(k, v) => {session[k] = v;}};
+  c.location = {reload:() => {reloads++;}};
+  c.neweraStamp = 'build-7';
+  assert.equal(c.neweraWebglOnly(), false);
+  events.error({message:'RangeError: Length out of range of buffer'});
+  assert.equal(reloads, 1);
+  assert.equal(stored['newera-webgl-only'], 'build-7');
+  assert.equal(c.neweraWebglOnly(), true);
+  assert.equal(node('failed').style.display, undefined, 'no failure shown before the WebGL try');
+  events.error({message:'RangeError: Length out of range of buffer'});
+  assert.equal(reloads, 1, 'reloads once');
+  assert.equal(c.neweraDiagnostic.phase, 'startup');
+  c.neweraStamp = 'build-8';
+  assert.equal(c.neweraWebglOnly(), false, 'a new build tries WebGPU again');
+}
+{
+  const {context:c, events} = page();
+  let reloads = 0;
+  c.location = {reload:() => {reloads++;}};
+  c.neweraStamp = 'build-7';
+  c.neweraReady = true;
+  events.error({message:'RangeError: Length out of range of buffer'});
+  assert.equal(reloads, 0, 'a running editor is not reloaded');
+  assert.equal(c.neweraDiagnostic, undefined);
+}
+// Chromium before 127 has WebGPU without GPUAdapter.info, which wgpu reads
+// while the device is made: such a browser starts on WebGL, and the error it
+// threw counts as a WebGPU start failure.
+{
+  const {context:c} = page();
+  assert.equal(c.neweraOldWebgpu(), false, 'no WebGPU at all is not old WebGPU');
+  c.GPUAdapter = function GPUAdapter() {};
+  assert.equal(c.neweraOldWebgpu(), true, 'an adapter without info');
+  Object.defineProperty(c.GPUAdapter.prototype, 'info', {get() { return {}; }});
+  assert.equal(c.neweraOldWebgpu(), false, 'an adapter with info');
+}
+{
+  const {context:c, events} = page();
+  const stored = {}, session = {};
+  let reloads = 0;
+  c.localStorage = {getItem:k => stored[k] ?? null, setItem:(k, v) => {stored[k] = v;}};
+  c.sessionStorage = {getItem:k => session[k] ?? null, setItem:(k, v) => {session[k] = v;}};
+  c.location = {reload:() => {reloads++;}};
+  c.neweraStamp = 'build-7';
+  events.error({message:"Uncaught TypeError: Cannot read properties of undefined (reading 'description')"});
+  assert.equal(reloads, 1);
+  assert.equal(c.neweraWebglOnly(), true);
+}
 console.log('Editor diagnostics: startup, runtime, concurrent operations, redaction and languages passed');
 
 {

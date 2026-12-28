@@ -11,6 +11,13 @@ All notable changes to this project are documented here. The format follows
 - The assistant answers with your own TrustedRouter key too: *Edit → Preferences → Advanced:
   use your own key*, next to OpenRouter.
 
+### Fixed
+
+- The browser editor opens in older Chrome and Edge (before version 127, such as Edge 115 on
+  Windows), which have WebGPU but not the adapter details wgpu reads: the page stayed blank
+  with `Cannot read properties of undefined (reading 'description')`. Those browsers now start
+  on WebGL, and that error also counts as a WebGPU failure at start.
+
 ## [3.13.3] - 2026-12-27
 
 ### Changed
@@ -18,6 +25,15 @@ All notable changes to this project are documented here. The format follows
 - The project's lint and dependency checks pass again with Rust 1.101, with no change to how
   the app behaves. The audit now accepts RUSTSEC-2026-0724 in zbus, which the Linux app uses
   only as a client, until an egui release allows the patched version.
+- The weekly run that warms the release build cache now allows for GitHub starting it hours
+  late, and a failed build is run again up to twice before Sentry opens an issue.
+
+### Fixed
+
+- The browser editor opens on WebGL when the browser's WebGPU fails while it starts, as
+  it did on an iPhone that handed back an empty buffer (`RangeError: Length out of range
+  of buffer`) and left the page blank. The page loads once more on WebGL,
+  keeps that choice until the next version, and shows the failure if WebGL fails too.
 
 ## [3.13.2] - 2026-12-23
 
