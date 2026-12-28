@@ -241,7 +241,15 @@
   // on WebGL, so the page loads once more asking for it. The choice is kept
   // for this build only (a new one tries WebGPU again) and the page reloads
   // at most once a tab: if WebGL fails too, the failure is shown.
-  const GPU_START = /Length out of range of buffer|Invalid typed array length/i;
+  // Chromium before 127 (Edge 115 on Windows, 3.13.3) has WebGPU but no
+  // GPUAdapter.info, which wgpu reads as the device is made: the start threw
+  // "Cannot read properties of undefined (reading 'description')" and the
+  // page stayed blank. Such a browser opens on WebGL from the start; the
+  // message stays among the start failures in case another one gets that far.
+  const GPU_START = /Length out of range of buffer|Invalid typed array length|reading 'description'/i;
+  window.neweraOldWebgpu = () => {
+    try { return typeof GPUAdapter === "function" && !("info" in GPUAdapter.prototype); } catch (_) { return false; }
+  };
   window.neweraWebglOnly = () => {
     try { return localStorage.getItem("newera-webgl-only") === window.neweraStamp; } catch (_) { return false; }
   };
@@ -334,7 +342,8 @@
       glue = await boot(true);
     }
     loading.remove();
-    await glue.start("newera", name, bytes, params.has("project"), window.neweraWebglOnly());
+    await glue.start("newera", name, bytes, params.has("project"),
+      window.neweraWebglOnly() || window.neweraOldWebgpu());
     window.neweraReady = true;
   } catch (error) {
     window.neweraFail(error);
