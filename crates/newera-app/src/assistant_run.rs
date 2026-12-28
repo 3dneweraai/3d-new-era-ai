@@ -155,6 +155,25 @@ fn answering_model(answered: &str, requested: &str) -> String {
     }
 }
 
+/// The name a tool goes by in the trace: its own when it is one the
+/// assistant is offered, `unknown` otherwise.
+#[cfg(not(target_arch = "wasm32"))]
+fn traced_tool(name: &str) -> &str {
+    static OFFERED: std::sync::OnceLock<std::collections::HashSet<String>> =
+        std::sync::OnceLock::new();
+    let offered = OFFERED.get_or_init(|| {
+        newera_agent::tools::specs()
+            .into_iter()
+            .map(|spec| spec.name)
+            .collect()
+    });
+    if offered.contains(name) {
+        name
+    } else {
+        newera_telemetry::agent::UNKNOWN_TOOL
+    }
+}
+
 /// What the trace is told of each thing the session reports.
 #[cfg(not(target_arch = "wasm32"))]
 fn trace(
@@ -187,11 +206,7 @@ fn trace(
         }),
         // Only a tool that exists goes by its name: the model can ask for
         // any name at all, and one it made up could carry what it read.
-        Event::ToolCalled { name, .. } => run.tool_started(if newera_agent::tools::offered(name) {
-            name
-        } else {
-            newera_telemetry::agent::UNKNOWN_TOOL
-        }),
+        Event::ToolCalled { name, .. } => run.tool_started(traced_tool(name)),
         Event::ToolDone { ok, .. } => run.tool_finished(*ok),
         Event::Text(_) => {}
     }
@@ -450,6 +465,16 @@ mod tests {
         assert!(super::in_worker("render_3d"));
         assert!(!super::in_worker("home"));
         assert!(!super::in_worker("place"));
+    }
+
+    /// A tool the model made up goes as unknown; one it is offered keeps its
+    /// name.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_made_up_tool_goes_as_unknown() {
+        assert_eq!(super::traced_tool("place"), "place");
+        assert_eq!(super::traced_tool("private_project_text"), "unknown");
+        assert_eq!(super::traced_tool("file"), "unknown", "not the agent's");
     }
 
     /// The model that answered keeps its name only when the build knows it:
