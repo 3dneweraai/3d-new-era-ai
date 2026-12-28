@@ -6,6 +6,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- The browser editor opens in older Chrome and Edge (before version 127, such as Edge 115 on
+  Windows), which have WebGPU but not the adapter details wgpu reads: the page stayed blank
+  with `Cannot read properties of undefined (reading 'description')`. Those browsers now start
+  on WebGL, and that error also counts as a WebGPU failure at start.
+
 ## [3.13.3] - 2026-12-27
 
 ### Changed
