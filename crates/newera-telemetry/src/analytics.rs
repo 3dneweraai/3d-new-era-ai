@@ -136,6 +136,9 @@ pub struct AssistantSession {
     /// and the usage metrics carry it as `custom`.
     pub model_known: bool,
     pub steps: u32,
+    /// Whether every call's cost is known: a provider that left out what a
+    /// call used leaves the session's cost unknown, not lower.
+    pub cost_known: bool,
     pub input_tokens: u64,
     pub cache_read_tokens: u64,
     pub cache_write_tokens: u64,
@@ -248,6 +251,7 @@ mod tests {
                 model: "claude-haiku-5-5".into(),
                 model_known: true,
                 steps: 7,
+                cost_known: true,
                 input_tokens: 1200,
                 cache_read_tokens: 90_000,
                 cache_write_tokens: 3000,

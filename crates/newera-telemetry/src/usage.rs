@@ -151,7 +151,7 @@ pub fn assistant_session(s: &crate::analytics::AssistantSession) {
     // A cost of zero is a fact only for a model on the person's machine; for
     // any other, it is a price this build does not know, and counting it
     // would pull the typical cost down.
-    if s.cost_micro > 0 || s.mode == "local" {
+    if s.mode == "local" || (s.cost_known && s.cost_micro > 0) {
         // A model on the person's machine costs nothing, even one named like
         // a model the price table knows.
         #[allow(clippy::cast_precision_loss)]
@@ -260,6 +260,7 @@ mod tests {
                 model: "claude-haiku-5-5".into(),
                 model_known: true,
                 steps: 7,
+                cost_known: true,
                 input_tokens: 1200,
                 cache_read_tokens: 90_000,
                 cache_write_tokens: 3000,
@@ -282,6 +283,24 @@ mod tests {
         for metric in &sent {
             only_known_labels(metric);
         }
+    }
+
+    /// A session with a call whose usage the provider left out has no cost.
+    #[test]
+    fn an_unknown_usage_leaves_no_cost() {
+        let sent = metrics(|| {
+            super::assistant_session(&crate::analytics::AssistantSession {
+                mode: "byok",
+                provider: "anthropic",
+                model: "claude-haiku-5-5".into(),
+                model_known: true,
+                cost_micro: 1000,
+                cost_known: false,
+                result: "done",
+                ..Default::default()
+            });
+        });
+        assert!(sent.iter().all(|m| m.name != "assistant.cost"));
     }
 
     /// An unknown price is not a cost of zero.

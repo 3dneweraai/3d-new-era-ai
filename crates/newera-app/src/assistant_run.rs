@@ -140,18 +140,27 @@ enum Cost {
 #[cfg(not(target_arch = "wasm32"))]
 fn answering_model(answered: &str, requested: &str) -> String {
     static PRICES: std::sync::OnceLock<newera_agent::Prices> = std::sync::OnceLock::new();
-    let known = PRICES
+    let custom = newera_telemetry::agent::CUSTOM_MODEL;
+    if requested == custom {
+        return custom.to_owned();
+    }
+    // A dated version of the model asked for (`-20261001`) goes under the
+    // name asked for: only a date may follow it, never any other text.
+    let dated = answered
+        .strip_prefix(requested)
+        .and_then(|rest| rest.strip_prefix('-'))
+        .is_some_and(|date| date.len() == 8 && date.chars().all(|c| c.is_ascii_digit()));
+    if answered == requested || dated {
+        return requested.to_owned();
+    }
+    if PRICES
         .get_or_init(newera_agent::Prices::embedded)
         .get(answered)
         .is_some()
-        || answered == requested
-        || answered.strip_prefix(requested).is_some_and(|rest| {
-            rest.starts_with('-') && rest[1..].chars().all(|c| c.is_ascii_digit())
-        });
-    if known && requested != newera_telemetry::agent::CUSTOM_MODEL {
+    {
         answered.to_owned()
     } else {
-        newera_telemetry::agent::CUSTOM_MODEL.to_owned()
+        custom.to_owned()
     }
 }
 
@@ -196,11 +205,11 @@ fn trace(
             },
             cost_micro: match cost {
                 Cost::Free => Some(0),
-                // A reply without its usage cost an unknown amount: the
-                // session charged the worst case and recorded zero.
-                Cost::Priced if record.usage == newera_agent::Usage::default() => None,
-                Cost::Priced => Some(record.cost_micro),
-                Cost::Unknown => None,
+                // A reply without its usage, or with part of it, cost an
+                // unknown amount: the session charged the worst case and
+                // recorded zero.
+                Cost::Priced if record.usage_known => Some(record.cost_micro),
+                Cost::Priced | Cost::Unknown => None,
             },
             finish_reason: stop_name(&record.stop),
         }),
@@ -484,7 +493,11 @@ mod tests {
     fn the_answering_model_is_named_only_when_known() {
         assert_eq!(
             super::answering_model("claude-haiku-5-5-20261001", "claude-haiku-5-5"),
-            "claude-haiku-5-5-20261001"
+            "claude-haiku-5-5"
+        );
+        assert_eq!(
+            super::answering_model("qwen3:8b-123456789", "qwen3:8b"),
+            "custom"
         );
         assert_eq!(super::answering_model("qwen3:8b", "qwen3:8b"), "qwen3:8b");
         assert_eq!(

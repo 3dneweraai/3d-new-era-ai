@@ -213,6 +213,7 @@ struct Counted {
     provider: &'static str,
     model: String,
     model_known: bool,
+    cost_known: bool,
     steps: u32,
     usage: newera_agent::Usage,
     cost_micro: u64,
@@ -235,6 +236,9 @@ pub(crate) struct Assistant {
     /// The model of the kept session: switching models starts another
     /// conversation.
     session_model: String,
+    /// Who the request in progress went to, as it was sent: the mode can
+    /// change while it runs (signing in switches to the hosted assistant).
+    request_mode: Option<Mode>,
     /// A random id for the kept session's chat, for its traces: follow-ups
     /// share it, a new session draws another.
     #[cfg(not(target_arch = "wasm32"))]
@@ -538,11 +542,21 @@ fn finished(app: &mut NewEraApp, done: Done) {
     }
     // A finished conversation keeps the session for the next request; an error
     // starts another, because the history may have been left half done.
+    let sent_to = a.request_mode.take().unwrap_or(mode);
+    // The calls of this request are the session's last `steps`.
+    let cost_known = done
+        .session
+        .calls()
+        .iter()
+        .rev()
+        .take(steps as usize)
+        .all(|call| call.usage_known);
     a.pending = Some(Counted {
-        mode: mode.paid_by(),
-        provider: mode.provider(),
+        mode: sent_to.paid_by(),
+        provider: sent_to.provider(),
         model: report.model.clone(),
-        model_known: known_model(mode, &report.model),
+        model_known: known_model(sent_to, &report.model),
+        cost_known,
         steps,
         usage,
         cost_micro,
@@ -625,6 +639,7 @@ fn count_session(c: &Counted) {
             provider: c.provider,
             model: c.model.clone(),
             model_known: c.model_known,
+            cost_known: c.cost_known,
             steps: c.steps,
             input_tokens: c.usage.input,
             cache_read_tokens: c.usage.cache_read,
@@ -1723,6 +1738,7 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
         }
     };
     a.session_model = model;
+    a.request_mode = Some(mode);
     a.last_request.clone_from(&request);
     a.begin(request);
     a.prompt.clear();
