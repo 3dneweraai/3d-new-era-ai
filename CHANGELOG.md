@@ -25,6 +25,10 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Sentry keeps the traces of the site, the browser editor and builds made without the project's
+  keys: the endpoint that forwards them now gives their trace header the project's key in place
+  of the placeholder, and Sentry had been dropping every one of those spans (about 6,000 a day)
+  as invalid.
 - The browser editor opens in older Chrome and Edge (before version 127, such as Edge 115 on
   Windows), which have WebGPU but not the adapter details wgpu reads: the page stayed blank
   with `Cannot read properties of undefined (reading 'description')`. Those browsers now start

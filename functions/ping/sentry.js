@@ -41,6 +41,7 @@ export function ingest(dsn) {
   return {
     url: `${url.protocol}//${url.host}/api/${project}/envelope/`,
     auth: `Sentry sentry_version=7, sentry_client=newera-tunnel/1.0, sentry_key=${key}`,
+    key,
   };
 }
 
@@ -48,9 +49,14 @@ export function ingest(dsn) {
  * The envelope with the `dsn` of its header removed, so the DSN this endpoint
  * signs with is the only one in play. Sentry reads the project from the URL;
  * the field is optional and the app's placeholder has no business arriving.
+ *
+ * With `key`, the trace header's `public_key` becomes that key too: the
+ * senders only know the placeholder's (`tunnel`), and Sentry finds the trace's
+ * project by that key. Left as it came, Sentry counted every span from the
+ * site and from key-less builds as invalid (`missing_dsc`) and kept none.
  * Anything that is not an envelope comes back as `null`.
  */
-export function withoutDsn(bytes) {
+export function withoutDsn(bytes, key) {
   const end = bytes.indexOf(NEWLINE);
   if (end < 0) return null;
   let header;
@@ -60,8 +66,12 @@ export function withoutDsn(bytes) {
     return null;
   }
   if (!header || typeof header !== 'object' || Array.isArray(header)) return null;
-  if (!('dsn' in header)) return bytes;
+  const trace = header.trace;
+  const rekey =
+    key && trace && typeof trace === 'object' && !Array.isArray(trace) && trace.public_key !== key;
+  if (!('dsn' in header) && !rekey) return bytes;
   delete header.dsn;
+  if (rekey) trace.public_key = key;
   const rewritten = new TextEncoder().encode(JSON.stringify(header));
   const rest = bytes.subarray(end);
   const out = new Uint8Array(rewritten.length + rest.length);
@@ -80,7 +90,7 @@ export async function onRequestPost({ request, env }) {
 
   const body = new Uint8Array(await request.arrayBuffer());
   if (body.length > MAX_BODY) return new Response('too large', { status: 413 });
-  const envelope = withoutDsn(body);
+  const envelope = withoutDsn(body, target.key);
   if (!envelope) return new Response('not an envelope', { status: 400 });
 
   const answer = await fetch(target.url, {
