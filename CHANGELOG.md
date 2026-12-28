@@ -6,8 +6,29 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Usage metrics in Sentry, under the same telemetry switch: how often each tool is called (by
+  MCP or by the assistant), how long it takes and how it ends, which menu items are chosen, how
+  often the app opens, what the request for support leads to, and for each assistant session how
+  it ended and what it cost in steps, tokens and dollars. Numbers with a few fixed labels, no
+  installation id and nothing of the project; a run sends at most 20,000 of them.
+- The desktop assistant's requests are traced for Sentry's AI agent monitoring: one span per
+  call to the model, with its tokens and estimated cost, and one per tool it ran. The prompt, the
+  model's words and the tools' input and output are never sent.
+
+### Changed
+
+- A quarter of the MCP tool calls are kept as traces instead of all of them: the new metrics
+  count every one, and this reduces how much of the span quota of Sentry's free plan is used.
+- The privacy policy says what the metrics and the assistant's traces carry.
+
 ### Fixed
 
+- Sentry keeps the traces of the site, the browser editor and builds made without the project's
+  keys: the endpoint that forwards them now gives their trace header the project's key in place
+  of the placeholder, and Sentry had been dropping every one of those spans (about 6,000 a day)
+  as invalid.
 - The browser editor opens in older Chrome and Edge (before version 127, such as Edge 115 on
   Windows), which have WebGPU but not the adapter details wgpu reads: the page stayed blank
   with `Cannot read properties of undefined (reading 'description')`. Those browsers now start

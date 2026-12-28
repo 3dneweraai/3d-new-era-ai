@@ -69,17 +69,156 @@ fn finish(live: &Shared, ctx: &egui::Context, done: Done) {
     ctx.request_repaint();
 }
 
-/// Starts the session and returns what to follow it through.
+/// What a session's trace is told it runs on (see `newera_telemetry::agent`).
+/// The browser's assistant is not traced: Sentry's client there is the
+/// page's, in `site/sentry-init.js`.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type Labels = newera_telemetry::agent::Labels;
+#[cfg(target_arch = "wasm32")]
+pub(crate) type Labels = ();
+
+/// Starts the session and returns what to follow it through. `labels` say
+/// what it runs on, for its trace.
 pub(crate) fn start(
     session: Session,
     wire: Box<dyn Wire + Send>,
     doc: SharedDocument,
     ctx: egui::Context,
     cap_usd: f64,
+    labels: Labels,
 ) -> Shared {
     let live: Shared = Arc::default();
-    run(session, wire, doc, ctx, cap_usd, live.clone());
+    run(session, wire, doc, ctx, cap_usd, live.clone(), labels);
     live
+}
+
+/// Why a call's answer ended, as the trace names it.
+#[cfg(not(target_arch = "wasm32"))]
+fn stop_name(stop: &newera_agent::Stop) -> String {
+    use newera_agent::Stop;
+    match stop {
+        Stop::EndTurn => "end_turn".to_owned(),
+        Stop::ToolUse => "tool_use".to_owned(),
+        Stop::MaxTokens => "max_tokens".to_owned(),
+        Stop::Refusal => "refusal".to_owned(),
+        Stop::PauseTurn => "pause_turn".to_owned(),
+        // Any other word a provider or gateway sends could be anything.
+        Stop::Other(_) => "other".to_owned(),
+    }
+}
+
+/// How a call failed, as the trace names it: the kind only, never the
+/// provider's message.
+#[cfg(not(target_arch = "wasm32"))]
+fn error_name(kind: newera_agent::provider::ErrorKind) -> &'static str {
+    use newera_agent::provider::ErrorKind;
+    match kind {
+        ErrorKind::Auth => "auth",
+        ErrorKind::BadRequest => "bad_request",
+        ErrorKind::Busy => "busy",
+        ErrorKind::Transport => "transport",
+        ErrorKind::Interrupted => "interrupted",
+    }
+}
+
+/// What a call costs, as the trace says it.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy)]
+enum Cost {
+    /// A model on the person's machine: nothing, whatever it is called.
+    Free,
+    /// What the price table says.
+    Priced,
+    /// A price this build does not know.
+    Unknown,
+}
+
+/// The name the model that answered goes by in the trace: its own when the
+/// price table knows it or it is a dated version of the known model asked
+/// for (`claude-haiku-5-5-20261001`), and `custom` otherwise. A gateway can
+/// answer under any name, and one the person chose is theirs.
+#[cfg(not(target_arch = "wasm32"))]
+fn answering_model(answered: &str, requested: &str) -> String {
+    static PRICES: std::sync::OnceLock<newera_agent::Prices> = std::sync::OnceLock::new();
+    let custom = newera_telemetry::agent::CUSTOM_MODEL;
+    if requested == custom {
+        return custom.to_owned();
+    }
+    // A dated version of the model asked for (`-20261001`) goes under the
+    // name asked for: only a date may follow it, never any other text.
+    let dated = answered
+        .strip_prefix(requested)
+        .and_then(|rest| rest.strip_prefix('-'))
+        .is_some_and(|date| date.len() == 8 && date.chars().all(|c| c.is_ascii_digit()));
+    if answered == requested || dated {
+        return requested.to_owned();
+    }
+    if PRICES
+        .get_or_init(newera_agent::Prices::embedded)
+        .get(answered)
+        .is_some()
+    {
+        answered.to_owned()
+    } else {
+        custom.to_owned()
+    }
+}
+
+/// The name a tool goes by in the trace: its own when it is one the
+/// assistant is offered, `unknown` otherwise.
+#[cfg(not(target_arch = "wasm32"))]
+fn traced_tool(name: &str) -> &str {
+    static OFFERED: std::sync::OnceLock<std::collections::HashSet<String>> =
+        std::sync::OnceLock::new();
+    let offered = OFFERED.get_or_init(|| {
+        newera_agent::tools::specs()
+            .into_iter()
+            .map(|spec| spec.name)
+            .collect()
+    });
+    if offered.contains(name) {
+        name
+    } else {
+        newera_telemetry::agent::UNKNOWN_TOOL
+    }
+}
+
+/// What the trace is told of each thing the session reports.
+#[cfg(not(target_arch = "wasm32"))]
+fn trace(
+    run: &mut newera_telemetry::agent::AgentRun,
+    event: &Event,
+    cost: Cost,
+    requested: &str,
+    call: (std::time::SystemTime, std::time::SystemTime),
+) {
+    match event {
+        Event::Call(record) => run.chat(&newera_telemetry::agent::Chat {
+            started: call.0,
+            ended: call.1,
+            model: answering_model(&record.model, requested),
+            tokens: newera_telemetry::agent::Tokens {
+                input: record.usage.input,
+                cache_read: record.usage.cache_read,
+                cache_write: record.usage.cache_write,
+                output: record.usage.output,
+            },
+            cost_micro: match cost {
+                Cost::Free => Some(0),
+                // A reply without its usage, or with part of it, cost an
+                // unknown amount: the session charged the worst case and
+                // recorded zero.
+                Cost::Priced if record.usage_known => Some(record.cost_micro),
+                Cost::Priced | Cost::Unknown => None,
+            },
+            finish_reason: stop_name(&record.stop),
+        }),
+        // Only a tool that exists goes by its name: the model can ask for
+        // any name at all, and one it made up could carry what it read.
+        Event::ToolCalled { name, .. } => run.tool_started(traced_tool(name)),
+        Event::ToolDone { ok, .. } => run.tool_finished(*ok),
+        Event::Text(_) => {}
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -90,10 +229,22 @@ fn run(
     ctx: egui::Context,
     cap_usd: f64,
     live: Shared,
+    labels: Labels,
 ) {
     use newera_agent::Provider as _;
     std::thread::spawn(move || {
         let mut provider = newera_agent::http::Http::new(wire);
+        // A model on the person's machine costs nothing; any other model
+        // costs what the price table says, when it knows it.
+        let cost = if labels.mode == "local" {
+            Cost::Free
+        } else if session.priced() {
+            Cost::Priced
+        } else {
+            Cost::Unknown
+        };
+        let requested = labels.model.clone();
+        let mut traced = newera_telemetry::agent::AgentRun::start(labels);
         let (depth, variant) = begin(&doc);
         let mut budget = Budget::usd(cap_usd);
         // A tool that panics must not leave the panel "working" forever: the
@@ -106,9 +257,17 @@ fn run(
                 if let Next::Finished(f) = session.before_call(&budget) {
                     break f;
                 }
+                let sent = std::time::SystemTime::now();
                 let reply = provider.send(&session.request());
+                let answered = std::time::SystemTime::now();
                 let next = match reply {
                     Err(error) => {
+                        traced.chat_failed(
+                            sent,
+                            error_name(error.kind),
+                            error.kind == newera_agent::provider::ErrorKind::Interrupted
+                                && !matches!(cost, Cost::Free),
+                        );
                         let (failed, added) = session.fail(&error);
                         // A lost answer may still have been billed: count the
                         // worst case.
@@ -116,6 +275,7 @@ fn run(
                         Next::Finished(failed)
                     }
                     Ok(reply) => session.absorb(reply, &doc, &mut budget, &mut |e| {
+                        trace(&mut traced, &e, cost, &requested, (sent, answered));
                         push(&live, &ctx, e);
                     }),
                 };
@@ -125,6 +285,7 @@ fn run(
             }
         }))
         .unwrap_or_else(|_| Finish::Error("the assistant failed internally".to_owned()));
+        traced.finish(crate::assistant::result_name(&outcome));
         let undo_depth = end(&doc, depth, variant);
         finish(
             &live,
@@ -147,6 +308,7 @@ fn run(
     ctx: egui::Context,
     cap_usd: f64,
     live: Shared,
+    _labels: Labels,
 ) {
     wasm_bindgen_futures::spawn_local(async move {
         let (depth, variant) = begin(&doc);
@@ -312,6 +474,37 @@ mod tests {
         assert!(super::in_worker("render_3d"));
         assert!(!super::in_worker("home"));
         assert!(!super::in_worker("place"));
+    }
+
+    /// A tool the model made up goes as unknown; one it is offered keeps its
+    /// name.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn a_made_up_tool_goes_as_unknown() {
+        assert_eq!(super::traced_tool("place"), "place");
+        assert_eq!(super::traced_tool("private_project_text"), "unknown");
+        assert_eq!(super::traced_tool("file"), "unknown", "not the agent's");
+    }
+
+    /// The model that answered keeps its name only when the build knows it:
+    /// a gateway answering under a name of its own goes as custom.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn the_answering_model_is_named_only_when_known() {
+        assert_eq!(
+            super::answering_model("claude-haiku-5-5-20261001", "claude-haiku-5-5"),
+            "claude-haiku-5-5"
+        );
+        assert_eq!(
+            super::answering_model("qwen3:8b-123456789", "qwen3:8b"),
+            "custom"
+        );
+        assert_eq!(super::answering_model("qwen3:8b", "qwen3:8b"), "qwen3:8b");
+        assert_eq!(
+            super::answering_model("acme-private-model", "qwen3:8b"),
+            "custom"
+        );
+        assert_eq!(super::answering_model("anything", "custom"), "custom");
     }
 
     /// A dimension given as null is left out, as the tool itself reads it.
