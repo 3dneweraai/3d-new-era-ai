@@ -20,7 +20,7 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - A quarter of the MCP tool calls are kept as traces instead of all of them: the new metrics
-  count every one, and this keeps the span quota of Sentry's free plan out of reach.
+  count every one, and this reduces how much of the span quota of Sentry's free plan is used.
 - The privacy policy says what the metrics and the assistant's traces carry.
 
 ### Fixed

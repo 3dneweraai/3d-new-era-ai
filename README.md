@@ -480,7 +480,7 @@ took and how it ended, which menu items are chosen (by their Portuguese label), 
 assistant session how it ended, how many steps, tokens and dollars it took — and a **trace of
 each request to the assistant** for Sentry's AI agent monitoring: one span per call to the
 model with its model, tokens and estimated cost, and one per tool it ran, by name. Never the
-request, the model's words, the system prompt or what the tools were given and answered. A
+request, the model's words, the system prompt or what the tools were given and answered; a model name you typed yourself goes as `custom`, and a tool name the model made up as `unknown`. A
 run sends at most 20,000 metrics, and a quarter of the MCP tool calls are kept as traces (all
 of them are counted); see [`newera-telemetry`](crates/newera-telemetry/src/usage.rs). A build made without the project's keys reports
 through the same endpoint, so installing from source counts like any other install;

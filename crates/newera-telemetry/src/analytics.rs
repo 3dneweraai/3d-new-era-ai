@@ -131,6 +131,10 @@ pub struct AssistantSession {
     /// `anthropic`, `openai`, `openrouter`, `ollama` or `newera-hosted`.
     pub provider: &'static str,
     pub model: String,
+    /// Whether `model` is one this build knows (its price table, a
+    /// provider's default). A name the person typed for any other is theirs,
+    /// and the usage metrics carry it as `custom`.
+    pub model_known: bool,
     pub steps: u32,
     pub input_tokens: u64,
     pub cache_read_tokens: u64,
@@ -242,6 +246,7 @@ mod tests {
                 mode: "byok",
                 provider: "anthropic",
                 model: "claude-haiku-5-5".into(),
+                model_known: true,
                 steps: 7,
                 input_tokens: 1200,
                 cache_read_tokens: 90_000,

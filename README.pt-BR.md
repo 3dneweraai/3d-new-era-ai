@@ -382,7 +382,7 @@ português) e, de cada sessão do assistente, como terminou e quantos passos, to
 custou — e um **rastro de cada pedido ao assistente** para o monitoramento de agentes de IA do
 Sentry: um trecho por chamada ao modelo, com o modelo, os tokens e o custo estimado, e um por
 ferramenta executada, só pelo nome. Nunca o pedido, as palavras do modelo, o prompt de sistema
-nem o que as ferramentas receberam e responderam. Uma execução manda no máximo 20.000 métricas,
+nem o que as ferramentas receberam e responderam; um nome de modelo digitado por você vai como `custom`, e um nome de ferramenta inventado pelo modelo, como `unknown`. Uma execução manda no máximo 20.000 métricas,
 e um quarto das chamadas de ferramenta do MCP vira rastro (todas são contadas). Um build feito sem as chaves do projeto conta pelo mesmo endereço, então instalar
 compilando conta como qualquer outra instalação; `cargo build` num clone e a integração
 contínua não contam nada. O conector na nuvem guarda só o necessário: e-mail, projetos e uso,

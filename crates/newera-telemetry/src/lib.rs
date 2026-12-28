@@ -490,8 +490,8 @@ pub const AGENT_TRACES: f32 = 1.0;
 /// The share of MCP tool calls traced. An agent at work makes thousands a
 /// day, and every one is already counted, with its duration, by the
 /// `tool.call` and `tool.duration` metrics: the traces are there to look at
-/// a slow call, and a quarter of them is plenty for that while keeping the
-/// span quota of Sentry's free plan out of reach.
+/// a slow call, and a quarter of them is plenty for that while using a
+/// quarter of the span quota of Sentry's free plan they used to.
 #[cfg(not(target_arch = "wasm32"))]
 pub const MCP_TOOL_TRACES: f32 = 0.25;
 

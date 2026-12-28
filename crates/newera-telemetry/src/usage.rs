@@ -132,7 +132,11 @@ pub fn support(action: &str) {
 /// read and wrote, and what it cost.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn assistant_session(s: &crate::analytics::AssistantSession) {
-    let model = label(&s.model);
+    let model = if s.model_known {
+        label(&s.model)
+    } else {
+        crate::agent::CUSTOM_MODEL.to_owned()
+    };
     send::counter("assistant.session", 1)
         .attribute("mode", s.mode)
         .attribute("provider", s.provider)
@@ -148,8 +152,14 @@ pub fn assistant_session(s: &crate::analytics::AssistantSession) {
     // any other, it is a price this build does not know, and counting it
     // would pull the typical cost down.
     if s.cost_micro > 0 || s.mode == "local" {
+        // A model on the person's machine costs nothing, even one named like
+        // a model the price table knows.
         #[allow(clippy::cast_precision_loss)]
-        let usd = s.cost_micro as f64 / 1_000_000.0;
+        let usd = if s.mode == "local" {
+            0.0
+        } else {
+            s.cost_micro as f64 / 1_000_000.0
+        };
         send::distribution("assistant.cost", usd)
             .unit(send::Unit::Other("usd".into()))
             .attribute("mode", s.mode)
@@ -248,6 +258,7 @@ mod tests {
                 mode: "byok",
                 provider: "anthropic",
                 model: "claude-haiku-5-5".into(),
+                model_known: true,
                 steps: 7,
                 input_tokens: 1200,
                 cache_read_tokens: 90_000,
@@ -286,6 +297,33 @@ mod tests {
             });
         });
         assert!(sent.iter().all(|m| m.name != "assistant.cost"));
+    }
+
+    /// A model name the person typed is theirs: it goes as `custom`, and a
+    /// local model costs nothing whatever it is called.
+    #[test]
+    fn a_typed_model_is_custom_and_local_is_free() {
+        let sent = metrics(|| {
+            super::assistant_session(&crate::analytics::AssistantSession {
+                mode: "local",
+                provider: "ollama",
+                model: "acme-private-project".into(),
+                model_known: false,
+                cost_micro: 999,
+                result: "done",
+                ..Default::default()
+            });
+        });
+        for metric in &sent {
+            assert_ne!(
+                attribute(metric, "model").as_deref(),
+                Some("acme-private-project")
+            );
+        }
+        let session = sent.iter().find(|m| m.name == "assistant.session").unwrap();
+        assert_eq!(attribute(session, "model").as_deref(), Some("custom"));
+        let cost = sent.iter().find(|m| m.name == "assistant.cost").unwrap();
+        assert!(cost.value.abs() < f64::EPSILON);
     }
 
     #[test]

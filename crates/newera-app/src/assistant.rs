@@ -212,6 +212,7 @@ struct Counted {
     mode: &'static str,
     provider: &'static str,
     model: String,
+    model_known: bool,
     steps: u32,
     usage: newera_agent::Usage,
     cost_micro: u64,
@@ -472,6 +473,13 @@ pub(crate) fn tick(app: &mut NewEraApp, ctx: &egui::Context) {
     }
 }
 
+/// Whether a model is one this build knows by name — its price table or the
+/// provider's default — rather than a name the person typed, which the
+/// usage metrics and traces keep out.
+fn known_model(mode: Mode, model: &str) -> bool {
+    model == mode.default_model() || Prices::embedded().get(model).is_some()
+}
+
 pub(crate) fn result_name(finish: &Finish) -> &'static str {
     match finish {
         Finish::Done => "done",
@@ -534,6 +542,7 @@ fn finished(app: &mut NewEraApp, done: Done) {
         mode: mode.paid_by(),
         provider: mode.provider(),
         model: report.model.clone(),
+        model_known: known_model(mode, &report.model),
         steps,
         usage,
         cost_micro,
@@ -615,6 +624,7 @@ fn count_session(c: &Counted) {
             mode: c.mode,
             provider: c.provider,
             model: c.model.clone(),
+            model_known: c.model_known,
             steps: c.steps,
             input_tokens: c.usage.input,
             cache_read_tokens: c.usage.cache_read,
@@ -1720,7 +1730,11 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
     let labels = newera_telemetry::agent::Labels {
         mode: mode.paid_by(),
         provider: mode.api(),
-        model: a.session_model.clone(),
+        model: if known_model(mode, &a.session_model) {
+            a.session_model.clone()
+        } else {
+            newera_telemetry::agent::CUSTOM_MODEL.to_owned()
+        },
         conversation: a.conversation.clone(),
     };
     #[cfg(target_arch = "wasm32")]

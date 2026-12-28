@@ -19,6 +19,14 @@
 //! Like everything in this crate it rides the telemetry switch, and is inert
 //! when the build has nowhere to report.
 
+/// What a model is called in telemetry when its name is one the person typed
+/// rather than one the build knows: a name like that is theirs.
+pub const CUSTOM_MODEL: &str = "custom";
+
+/// The name a tool goes by in telemetry when the model asked for one that
+/// does not exist: whatever it made up stays out.
+pub const UNKNOWN_TOOL: &str = "unknown";
+
 /// What one request runs on, set when it starts.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Labels {
@@ -28,7 +36,8 @@ pub struct Labels {
     /// `openai`, `openrouter`, `ollama` (the hosted assistant is Anthropic's
     /// API through the project's service).
     pub provider: &'static str,
-    /// The model asked for.
+    /// The model asked for, or [`CUSTOM_MODEL`] for one the build does not
+    /// know.
     pub model: String,
     /// A random id for the chat this request belongs to: follow-ups in the
     /// same chat share it.
@@ -170,7 +179,14 @@ mod imp {
                 )
                 .into();
             common(&span, &self.labels, "chat");
-            span.set_data("gen_ai.response.model", text(chat.model.clone()));
+            // A model typed by the person answers under the name it was given:
+            // that stays out with it.
+            let answered = if self.labels.model == super::CUSTOM_MODEL {
+                super::CUSTOM_MODEL.to_owned()
+            } else {
+                chat.model.clone()
+            };
+            span.set_data("gen_ai.response.model", text(answered));
             span.set_data(
                 "gen_ai.response.finish_reasons",
                 Value::Array(vec![text(chat.finish_reason.clone())]),

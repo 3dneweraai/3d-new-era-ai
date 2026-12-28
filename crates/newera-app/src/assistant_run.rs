@@ -121,12 +121,24 @@ fn error_name(kind: newera_agent::provider::ErrorKind) -> &'static str {
     }
 }
 
+/// What a call costs, as the trace says it.
+#[cfg(not(target_arch = "wasm32"))]
+#[derive(Clone, Copy)]
+enum Cost {
+    /// A model on the person's machine: nothing, whatever it is called.
+    Free,
+    /// What the price table says.
+    Priced,
+    /// A price this build does not know.
+    Unknown,
+}
+
 /// What the trace is told of each thing the session reports.
 #[cfg(not(target_arch = "wasm32"))]
 fn trace(
     run: &mut newera_telemetry::agent::AgentRun,
     event: &Event,
-    priced: bool,
+    cost: Cost,
     call: (std::time::SystemTime, std::time::SystemTime),
 ) {
     match event {
@@ -140,10 +152,20 @@ fn trace(
                 cache_write: record.usage.cache_write,
                 output: record.usage.output,
             },
-            cost_micro: priced.then_some(record.cost_micro),
+            cost_micro: match cost {
+                Cost::Free => Some(0),
+                Cost::Priced => Some(record.cost_micro),
+                Cost::Unknown => None,
+            },
             finish_reason: stop_name(&record.stop),
         }),
-        Event::ToolCalled { name, .. } => run.tool_started(name),
+        // Only a tool that exists goes by its name: the model can ask for
+        // any name at all, and one it made up could carry what it read.
+        Event::ToolCalled { name, .. } => run.tool_started(if newera_agent::tools::offered(name) {
+            name
+        } else {
+            newera_telemetry::agent::UNKNOWN_TOOL
+        }),
         Event::ToolDone { ok, .. } => run.tool_finished(*ok),
         Event::Text(_) => {}
     }
@@ -164,7 +186,13 @@ fn run(
         let mut provider = newera_agent::http::Http::new(wire);
         // A model on the person's machine costs nothing; any other model
         // costs what the price table says, when it knows it.
-        let priced = session.priced() || labels.mode == "local";
+        let cost = if labels.mode == "local" {
+            Cost::Free
+        } else if session.priced() {
+            Cost::Priced
+        } else {
+            Cost::Unknown
+        };
         let mut traced = newera_telemetry::agent::AgentRun::start(labels);
         let (depth, variant) = begin(&doc);
         let mut budget = Budget::usd(cap_usd);
@@ -191,7 +219,7 @@ fn run(
                         Next::Finished(failed)
                     }
                     Ok(reply) => session.absorb(reply, &doc, &mut budget, &mut |e| {
-                        trace(&mut traced, &e, priced, (sent, answered));
+                        trace(&mut traced, &e, cost, (sent, answered));
                         push(&live, &ctx, e);
                     }),
                 };
