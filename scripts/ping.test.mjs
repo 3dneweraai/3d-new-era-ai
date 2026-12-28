@@ -168,6 +168,33 @@ test("the placeholder DSN of a key-less build is taken out of the envelope", () 
   assert.equal(withoutDsn(new TextEncoder().encode('not an envelope')), null);
 });
 
+test("a trace header gets the site's key, so Sentry keeps the spans", () => {
+  const envelope =
+    '{"event_id":"abc","dsn":"https://tunnel@3dneweraai.com/0","trace":{"trace_id":"t1","public_key":"tunnel","sample_rate":"1"}}\n{"type":"transaction"}\n{}';
+  const kept = new TextDecoder().decode(withoutDsn(new TextEncoder().encode(envelope), 'thekey'));
+  const header = JSON.parse(kept.split('\n')[0]);
+  assert.equal(header.dsn, undefined);
+  assert.deepEqual(header.trace, { trace_id: 't1', public_key: 'thekey', sample_rate: '1' });
+  assert.equal(kept.split('\n').slice(1).join('\n'), '{"type":"transaction"}\n{}');
+  // Already the right key, and no DSN: untouched.
+  const right = '{"trace":{"trace_id":"t1","public_key":"thekey"}}\n{"type":"transaction"}\n{}';
+  assert.equal(
+    new TextDecoder().decode(withoutDsn(new TextEncoder().encode(right), 'thekey')),
+    right,
+  );
+});
+
+test('a crash report goes out with the trace keyed to the site', async () => {
+  const envelope = '{"trace":{"trace_id":"t1","public_key":"tunnel"}}\n{"type":"transaction"}\n{}';
+  const request = new Request('https://3dneweraai.com/ping/sentry', { method: 'POST', body: envelope });
+  const { calls } = await sent(crash, {
+    request,
+    env: { NEWERA_SENTRY_DSN: 'https://thekey@o1.ingest.sentry.io/2' },
+  });
+  const header = JSON.parse(new TextDecoder().decode(calls[0].options.body).split('\n')[0]);
+  assert.equal(header.trace.public_key, 'thekey');
+});
+
 test('a crash report is signed with the DSN the site holds', async () => {
   const envelope = '{"event_id":"abc"}\n{"type":"event"}\n{}';
   const request = new Request('https://3dneweraai.com/ping/sentry', {

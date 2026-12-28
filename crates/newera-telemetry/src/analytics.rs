@@ -93,6 +93,7 @@ fn payload(client: &str, mode: &str) -> serde_json::Value {
 /// `mode` is how it was started — `gui`, `serve`, `mcp` — so a headless
 /// server is not counted as somebody sitting in front of a window.
 pub fn opened(mode: &str) {
+    super::usage::app_opened(mode);
     send(|client| payload(client, mode));
 }
 
@@ -112,6 +113,7 @@ fn support_payload(client: &str, action: &str) -> serde_json::Value {
 /// Reports what was done with the request for support, in the background,
 /// under the same switch as [`opened`].
 pub fn support(action: &str) {
+    super::usage::support(action);
     send(|client| support_payload(client, action));
 }
 
@@ -130,7 +132,14 @@ pub struct AssistantSession {
     /// `newera-hosted`.
     pub provider: &'static str,
     pub model: String,
+    /// Whether `model` is one this build knows (its price table, a
+    /// provider's default). A name the person typed for any other is theirs,
+    /// and the usage metrics carry it as `custom`.
+    pub model_known: bool,
     pub steps: u32,
+    /// Whether every call's cost is known: a provider that left out what a
+    /// call used leaves the session's cost unknown, not lower.
+    pub cost_known: bool,
     pub input_tokens: u64,
     pub cache_read_tokens: u64,
     pub cache_write_tokens: u64,
@@ -167,6 +176,7 @@ fn assistant_payload(client: &str, s: &AssistantSession) -> serde_json::Value {
 /// Reports one assistant session, in the background, under the same switch
 /// as [`opened`].
 pub fn assistant_session(session: &AssistantSession) {
+    super::usage::assistant_session(session);
     let session = session.clone();
     send(move |client| assistant_payload(client, &session));
 }
@@ -240,7 +250,9 @@ mod tests {
                 mode: "byok",
                 provider: "anthropic",
                 model: "claude-haiku-5-5".into(),
+                model_known: true,
                 steps: 7,
+                cost_known: true,
                 input_tokens: 1200,
                 cache_read_tokens: 90_000,
                 cache_write_tokens: 3000,

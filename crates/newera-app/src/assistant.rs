@@ -97,6 +97,19 @@ impl Mode {
         }
     }
 
+    /// The API that answers, as Sentry's AI monitoring names providers: the
+    /// hosted assistant is Anthropic's, through the project's service.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn api(self) -> &'static str {
+        match self {
+            Self::Anthropic | Self::Unset | Self::Hosted => "anthropic",
+            Self::OpenAi => "openai",
+            Self::OpenRouter => "openrouter",
+            Self::TrustedRouter => "trustedrouter",
+            Self::Ollama => "ollama",
+        }
+    }
+
     /// How the telemetry counts who paid: the person's key, their machine,
     /// or the project's credits.
     fn paid_by(self) -> &'static str {
@@ -208,6 +221,8 @@ struct Counted {
     mode: &'static str,
     provider: &'static str,
     model: String,
+    model_known: bool,
+    cost_known: bool,
     steps: u32,
     usage: newera_agent::Usage,
     cost_micro: u64,
@@ -230,6 +245,13 @@ pub(crate) struct Assistant {
     /// The model of the kept session: switching models starts another
     /// conversation.
     session_model: String,
+    /// Who the request in progress went to, as it was sent: the mode can
+    /// change while it runs (signing in switches to the hosted assistant).
+    request_mode: Option<Mode>,
+    /// A random id for the kept session's chat, for its traces: follow-ups
+    /// share it, a new session draws another.
+    #[cfg(not(target_arch = "wasm32"))]
+    conversation: String,
     live: Option<Shared>,
     spent_micro: u64,
     priced: bool,
@@ -464,7 +486,27 @@ pub(crate) fn tick(app: &mut NewEraApp, ctx: &egui::Context) {
     }
 }
 
-fn result_name(finish: &Finish) -> &'static str {
+/// Whether a model is one this build knows by name — its price table or the
+/// provider's default — rather than a name the person typed, which the
+/// usage metrics and traces keep out.
+fn known_model(mode: Mode, model: &str) -> bool {
+    model == mode.default_model() || Prices::embedded().get(model).is_some()
+}
+
+/// Whether what this request cost is known: every call of it (the session's
+/// last `steps`) said what it used, and none went out and lost its answer,
+/// which may have been billed.
+fn cost_known(session: &Session, steps: u32) -> bool {
+    session.unconfirmed_this_request() == 0
+        && session
+            .calls()
+            .iter()
+            .rev()
+            .take(steps as usize)
+            .all(|call| call.usage_known)
+}
+
+pub(crate) fn result_name(finish: &Finish) -> &'static str {
     match finish {
         Finish::Done => "done",
         Finish::Stopped => "stopped",
@@ -522,10 +564,14 @@ fn finished(app: &mut NewEraApp, done: Done) {
     }
     // A finished conversation keeps the session for the next request; an error
     // starts another, because the history may have been left half done.
+    let sent_to = a.request_mode.take().unwrap_or(mode);
+    let cost_known = cost_known(&done.session, steps);
     a.pending = Some(Counted {
-        mode: mode.paid_by(),
-        provider: mode.provider(),
+        mode: sent_to.paid_by(),
+        provider: sent_to.provider(),
         model: report.model.clone(),
+        model_known: known_model(sent_to, &report.model),
+        cost_known,
         steps,
         usage,
         cost_micro,
@@ -607,6 +653,8 @@ fn count_session(c: &Counted) {
             mode: c.mode,
             provider: c.provider,
             model: c.model.clone(),
+            model_known: c.model_known,
+            cost_known: c.cost_known,
             steps: c.steps,
             input_tokens: c.usage.input,
             cache_read_tokens: c.usage.cache_read,
@@ -1695,6 +1743,10 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
             session
         }
         _ => {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                a.conversation = newera_telemetry::agent::new_conversation();
+            }
             let config = Config::new(&model, s.effort());
             // With a known price (the Anthropic models the table has) the
             // session has a bill and a cap; the others run with no estimated
@@ -1706,21 +1758,62 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
         }
     };
     a.session_model = model;
+    a.request_mode = Some(mode);
     a.last_request.clone_from(&request);
     a.begin(request);
     a.prompt.clear();
+    #[cfg(not(target_arch = "wasm32"))]
+    let labels = newera_telemetry::agent::Labels {
+        mode: mode.paid_by(),
+        provider: mode.api(),
+        model: if known_model(mode, &a.session_model) {
+            a.session_model.clone()
+        } else {
+            newera_telemetry::agent::CUSTOM_MODEL.to_owned()
+        },
+        conversation: a.conversation.clone(),
+    };
+    #[cfg(target_arch = "wasm32")]
+    let labels = ();
     a.live = Some(crate::assistant_run::start(
         session,
         wire,
         app.document.clone(),
         ctx.clone(),
         cap,
+        labels,
     ));
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A call that succeeded, then one whose answer was lost: what the
+    /// request cost is not known, though the first call's is.
+    #[test]
+    fn a_lost_answer_leaves_the_request_cost_unknown() {
+        use newera_agent::script::{Script, reply};
+        let prices = Prices::embedded();
+        let model = prices.models().next().expect("a priced model").to_owned();
+        let mut session =
+            Session::new(Config::new(&model, Effort::Low), &prices, "two bedrooms").unwrap();
+        let doc = newera_core::SharedDocument::new(newera_core::Document::default());
+        let mut provider = Script::from_api([reply::tool("t1", "home", &serde_json::json!({}))])
+            .then_error(newera_agent::ProviderError {
+                kind: newera_agent::provider::ErrorKind::Interrupted,
+                message: "lost".into(),
+            });
+        let _ = session.run(
+            &mut provider,
+            &doc,
+            &mut newera_agent::Budget::usd(1.0),
+            &mut |_| {},
+        );
+        let (steps, _, _) = session.this_request();
+        assert_eq!(steps, 1, "the first call is recorded");
+        assert!(!cost_known(&session, steps));
+    }
 
     /// A refusal for want of credits shows the card until a balance read
     /// after it sets the mark; a balance held from before does not.

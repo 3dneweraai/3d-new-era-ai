@@ -30,7 +30,7 @@
   <section id="pt" lang="pt-BR" data-title="Privacidade — 3D New Era AI" data-description="O que o 3D New Era AI coleta, onde fica e como desligar: o app no seu computador, o editor no navegador, o relay de IA e o serviço na nuvem.">
   <p class="legal__back"><a href="/">← 3D New Era AI</a> · <a href="/pricing/">Apoiar</a> · <a href="/terms/">Termos</a> · <a href="/refund/">Reembolso</a> · <span class="legal__lang" role="group" aria-label="Idioma / Language"><button type="button" data-lang="pt" aria-pressed="true" lang="pt-BR">PT</button><button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button></span></p>
   <h1>Política de privacidade</h1>
-  <p class="legal__meta">Vigente desde 5 de dezembro de 2026.</p>
+  <p class="legal__meta">Vigente desde 28 de dezembro de 2026.</p>
 
   <p>O 3D New Era AI é um editor de plantas e interiores de código aberto, com quatro formas de
   uso. Cada uma trata dados de um jeito, e esta página diz exatamente como. Quem responde por
@@ -57,6 +57,11 @@
     podem citar nomes de arquivo, com a pasta pessoal trocada por <code>~</code>), e
     quanto tempo levou cada ferramenta MCP — só o nome da ferramenta, nunca o que foi pedido a
     ela.</li>
+    <li><strong>Métricas de uso</strong>, também ao Sentry: números com poucos rótulos fixos,
+    sem identificador da instalação — quantas vezes cada ferramenta é chamada (pela sua IA ou
+    pelo assistente), quanto levou e como terminou, quais itens de menu são escolhidos, quantas
+    vezes o app abre (modo, sistema e arquitetura) e o que é feito com o pedido de apoio. Servem
+    para saber o que é usado e o que precisa melhorar; nada do projeto vai junto.</li>
     <li><strong>Uma contagem de uso</strong> quando o app abre: um identificador aleatório
     desta instalação, a versão, o sistema, a arquitetura e o modo (janela, servidor, stdio). Ela
     passa por um endereço nosso (<code>3dneweraai.com/ping</code>) e de lá vai ao Google
@@ -110,7 +115,11 @@
   chave com limite de gasto.</p>
   <p>Com a telemetria ligada, cada sessão do assistente manda só números: o provedor e o modelo,
   quantos passos, quantos tokens de cada tipo, o custo estimado, como terminou e se você desfez
-  tudo depois. Nunca o texto do pedido, as respostas nem o projeto. Desliga junto com o resto da
+  tudo depois. No app desktop, esses números vão também ao Sentry, com o tempo de cada chamada ao
+  modelo e o nome de cada ferramenta que ele usou (e se ela deu certo), para o monitoramento de
+  agentes de IA; um identificador sorteado agrupa os pedidos de uma mesma conversa e não aponta
+  para mais nada. Nunca o texto do pedido, as respostas, as instruções do assistente, o que as
+  ferramentas receberam ou devolveram nem o projeto. Desliga junto com o resto da
   telemetria.</p>
   <p>O botão <em>Me avise</em> dos créditos do 3D New Era pede que você entre com a conta e anota
   o e-mail dela para avisar quando a opção existir. Nada é cobrado. Apagar a conta apaga o
@@ -160,7 +169,7 @@
   <section id="en" lang="en" data-title="Privacy policy — 3D New Era AI" data-description="What 3D New Era AI collects, where it lives and how to turn it off: the desktop app, the browser editor, the AI relay and the cloud service.">
   <p class="legal__back"><a href="/">← 3D New Era AI</a> · <a href="/pricing/">Support</a> · <a href="/terms/">Terms</a> · <a href="/refund/">Refund</a> · <span class="legal__lang" role="group" aria-label="Idioma / Language"><button type="button" data-lang="pt" aria-pressed="true" lang="pt-BR">PT</button><button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button></span></p>
   <h1>Privacy policy</h1>
-  <p class="legal__meta">Effective December 5, 2026.</p>
+  <p class="legal__meta">Effective December 28, 2026.</p>
   <p>3D New Era AI is an open-source floor plan and interior design editor, used four ways.
   Each handles data differently. The controller is <strong>Leandro Ferreira</strong>, who
   maintains the project, in Brazil. Contact: <a href="mailto:privacidade@3dneweraai.com">privacidade@3dneweraai.com</a>.</p>
@@ -175,7 +184,10 @@
   which may hold a fragment of what the app was working on, the plan included, used only to find
   the cause; whether each run ended normally or crashed, the app's log lines (which may name
   files, with the home folder replaced by <code>~</code>), and how long each
-  MCP tool took (the tool's name only, never what it was asked); one
+  MCP tool took (the tool's name only, never what it was asked); usage metrics, also to Sentry
+  — numbers with a few fixed labels and no install id: how often each tool is called (by your AI
+  or by the assistant), how long it took and how it ended, which menu items are chosen, how often
+  the app opens (mode, OS, architecture) and what is done with the request for support; one
   usage ping when it opens (a random install id, version, OS, architecture and mode) through an
   endpoint of ours, <code>3dneweraai.com/ping</code>, which forwards the count to Google
   Analytics without passing your IP address on — only the country, which Cloudflare already
@@ -214,8 +226,11 @@
   recommends a key with a spending limit.</p>
   <p>With telemetry on, each assistant session sends numbers only: the provider and model, how
   many steps, how many tokens of each kind, the estimated cost, how it ended and whether you
-  undid everything afterwards. Never the request, the answers or the project. It turns off with
-  the rest of the telemetry.</p>
+  undid everything afterwards. In the desktop app these numbers also go to Sentry, with how long
+  each call to the model took and the name of each tool it used (and whether it worked), for AI
+  agent monitoring; a random id groups the requests of one conversation and points to nothing
+  else. Never the request, the answers, the assistant's instructions, what the tools were given
+  or returned, or the project. It turns off with the rest of the telemetry.</p>
   <p>The <em>Let me know</em> button for 3D New Era credits asks you to sign in and notes the
   account's email to tell you when the option exists. Nothing is charged. Deleting the account
   deletes the note.</p>

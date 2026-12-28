@@ -7,7 +7,7 @@ use eframe::egui;
 use newera_core::arrange::{self, Edge};
 use newera_core::{Axis, Command, ElementId, FurnitureId};
 
-use crate::app::{NewEraApp, menu_item};
+use crate::app::{NewEraApp, menu_action, menu_item};
 use crate::icon;
 
 /// A way of lining pieces up, as the submenu lists them.
@@ -167,19 +167,13 @@ impl NewEraApp {
 pub(crate) fn menu(app: &mut NewEraApp, ui: &mut egui::Ui) {
     let pieces = app.selected_pieces().len();
     let groups = app.selected_groups().len();
-    if menu_item(
-        ui,
-        icon::SELECTION_PLUS,
-        crate::i18n::tr("Agrupar"),
-        "Ctrl+G",
-        pieces >= 2,
-    ) {
+    if menu_action(ui, icon::SELECTION_PLUS, "Agrupar", "Ctrl+G", pieces >= 2) {
         app.group_selection();
     }
-    if menu_item(
+    if menu_action(
         ui,
         icon::SELECTION_SLASH,
-        crate::i18n::tr("Desagrupar"),
+        "Desagrupar",
         "Ctrl+Shift+G",
         groups > 0,
     ) {
@@ -203,22 +197,16 @@ pub(crate) fn menu(app: &mut NewEraApp, ui: &mut egui::Ui) {
                     }
                 }
                 ui.separator();
-                if menu_item(
+                if menu_action(
                     ui,
                     icon::COLUMNS,
-                    crate::i18n::tr("Distribuir na horizontal"),
+                    "Distribuir na horizontal",
                     "",
                     pieces >= 3,
                 ) {
                     app.distribute_selection(Axis::X);
                 }
-                if menu_item(
-                    ui,
-                    icon::ROWS,
-                    crate::i18n::tr("Distribuir na vertical"),
-                    "",
-                    pieces >= 3,
-                ) {
+                if menu_action(ui, icon::ROWS, "Distribuir na vertical", "", pieces >= 3) {
                     app.distribute_selection(Axis::Y);
                 }
             },

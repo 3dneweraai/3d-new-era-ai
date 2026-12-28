@@ -1728,13 +1728,10 @@ impl NewEraApp {
     fn menu_bar(&mut self, ui: &mut egui::Ui) {
         egui::MenuBar::new().ui(ui, |ui| {
             ui.menu_button(crate::i18n::tr("Arquivo"), |ui| {
-                if menu_item(ui, icon::FILE_PLUS, crate::i18n::tr("Novo"), "Ctrl+N", true) {
+                if menu_action(ui, icon::FILE_PLUS, "Novo", "Ctrl+N", true) {
                     self.request(Pending::New);
                 }
-                if menu_item(
-                    ui,
-                    icon::FOLDER_OPEN,
-                    crate::i18n::tr("Abrir…"),
+                if menu_action(ui, icon::FOLDER_OPEN, "Abrir…",
                     "Ctrl+O",
                     true,
                 ) {
@@ -1766,19 +1763,13 @@ impl NewEraApp {
                     );
                 });
                 ui.separator();
-                if menu_item(
-                    ui,
-                    icon::FLOPPY_DISK,
-                    crate::i18n::tr("Salvar"),
+                if menu_action(ui, icon::FLOPPY_DISK, "Salvar",
                     "Ctrl+S",
                     true,
                 ) {
                     self.save(false);
                 }
-                if menu_item(
-                    ui,
-                    icon::FLOPPY_DISK_BACK,
-                    crate::i18n::tr("Salvar como…"),
+                if menu_action(ui, icon::FLOPPY_DISK_BACK, "Salvar como…",
                     "Ctrl+Shift+S",
                     true,
                 ) {
@@ -1822,10 +1813,7 @@ impl NewEraApp {
                         }
                     },
                 );
-                if menu_item(
-                    ui,
-                    icon::PRINTER,
-                    crate::i18n::tr("Imprimir…"),
+                if menu_action(ui, icon::PRINTER, "Imprimir…",
                     "Ctrl+P",
                     true,
                 ) {
@@ -1833,7 +1821,7 @@ impl NewEraApp {
                     ui.close();
                 }
                 ui.separator();
-                if menu_item(ui, icon::SIGN_OUT, crate::i18n::tr("Sair"), "", true) {
+                if menu_action(ui, icon::SIGN_OUT, "Sair", "", true) {
                     ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
                 }
             });
@@ -1843,67 +1831,46 @@ impl NewEraApp {
                     (doc.can_undo(), doc.can_redo())
                 };
                 let has_selection = !self.selection.is_empty();
-                if menu_item(
-                    ui,
-                    icon::ARROW_COUNTER_CLOCKWISE,
-                    crate::i18n::tr("Desfazer"),
+                if menu_action(ui, icon::ARROW_COUNTER_CLOCKWISE, "Desfazer",
                     "Ctrl+Z",
                     can_undo,
                 ) {
                     self.run(Document::undo);
                 }
-                if menu_item(
-                    ui,
-                    icon::ARROW_CLOCKWISE,
-                    crate::i18n::tr("Refazer"),
+                if menu_action(ui, icon::ARROW_CLOCKWISE, "Refazer",
                     "Ctrl+Shift+Z",
                     can_redo,
                 ) {
                     self.run(Document::redo);
                 }
                 ui.separator();
-                if menu_item(
-                    ui,
-                    icon::SCISSORS,
-                    crate::i18n::tr("Recortar"),
+                if menu_action(ui, icon::SCISSORS, "Recortar",
                     "Ctrl+X",
                     has_selection,
                 ) {
                     self.copy();
                     self.delete_selection();
                 }
-                if menu_item(
-                    ui,
-                    icon::COPY,
-                    crate::i18n::tr("Copiar"),
+                if menu_action(ui, icon::COPY, "Copiar",
                     "Ctrl+C",
                     has_selection,
                 ) {
                     self.copy();
                 }
-                if menu_item(
-                    ui,
-                    icon::CLIPBOARD,
-                    crate::i18n::tr("Colar"),
+                if menu_action(ui, icon::CLIPBOARD, "Colar",
                     "Ctrl+V",
                     !self.clipboard.is_empty(),
                 ) {
                     self.paste(self.clipboard.clone());
                 }
-                if menu_item(
-                    ui,
-                    icon::COPY_SIMPLE,
-                    crate::i18n::tr("Duplicar"),
+                if menu_action(ui, icon::COPY_SIMPLE, "Duplicar",
                     "Ctrl+D",
                     has_selection,
                 ) {
                     let selected = self.selected_elements();
                     self.paste(selected);
                 }
-                if menu_item(
-                    ui,
-                    icon::TRASH,
-                    crate::i18n::tr("Excluir"),
+                if menu_action(ui, icon::TRASH, "Excluir",
                     "Del",
                     has_selection,
                 ) {
@@ -1912,29 +1879,20 @@ impl NewEraApp {
                 ui.separator();
                 crate::arrange::menu(self, ui);
                 ui.separator();
-                if menu_item(
-                    ui,
-                    icon::SELECTION_ALL,
-                    crate::i18n::tr("Selecionar tudo"),
+                if menu_action(ui, icon::SELECTION_ALL, "Selecionar tudo",
                     "Ctrl+A",
                     true,
                 ) {
                     self.select_all();
                 }
-                if menu_item(
-                    ui,
-                    icon::PENCIL_SIMPLE,
-                    crate::i18n::tr("Modificar…"),
+                if menu_action(ui, icon::PENCIL_SIMPLE, "Modificar…",
                     "Enter",
                     has_selection,
                 ) {
                     self.open_modify(&self.selection.iter().copied().collect::<Vec<_>>());
                 }
                 ui.separator();
-                if menu_item(
-                    ui,
-                    icon::SLIDERS_HORIZONTAL,
-                    crate::i18n::tr("Preferências…"),
+                if menu_action(ui, icon::SLIDERS_HORIZONTAL, "Preferências…",
                     "Ctrl+,",
                     true,
                 ) {
@@ -1989,10 +1947,7 @@ impl NewEraApp {
                         _ => None,
                     }
                 };
-                if menu_item(
-                    ui,
-                    icon::ARROW_SQUARE_IN,
-                    crate::i18n::tr("Embutir peça no móvel selecionado"),
+                if menu_action(ui, icon::ARROW_SQUARE_IN, "Embutir peça no móvel selecionado",
                     "",
                     pair.is_some(),
                 ) && let Some((item, host)) = pair
@@ -2026,10 +1981,7 @@ impl NewEraApp {
                     .filter(|id| matches!(id, ElementId::Wall(_) | ElementId::Furniture(_)))
                     .copied()
                     .collect();
-                if menu_item(
-                    ui,
-                    icon::TRIANGLE,
-                    crate::i18n::tr("Ajustar ao telhado"),
+                if menu_action(ui, icon::TRIANGLE, "Ajustar ao telhado",
                     "",
                     !fit_ids.is_empty(),
                 ) {
@@ -2039,20 +1991,14 @@ impl NewEraApp {
                     });
                     ui.close();
                 }
-                if menu_item(
-                    ui,
-                    icon::HOUSE_LINE,
-                    crate::i18n::tr("Gerar telhado…"),
+                if menu_action(ui, icon::HOUSE_LINE, "Gerar telhado…",
                     "",
                     true,
                 ) {
                     self.open_roof_dialog();
                     ui.close();
                 }
-                if menu_item(
-                    ui,
-                    icon::SQUARES_FOUR,
-                    crate::i18n::tr("Armários na parede…"),
+                if menu_action(ui, icon::SQUARES_FOUR, "Armários na parede…",
                     "",
                     single_wall.is_some(),
                 ) && let Some(id) = single_wall
@@ -2062,30 +2008,21 @@ impl NewEraApp {
                     self.cabinets = Some(window);
                     ui.close();
                 }
-                if menu_item(
-                    ui,
-                    icon::LIST_NUMBERS,
-                    crate::i18n::tr("Lista de corte…"),
+                if menu_action(ui, icon::LIST_NUMBERS, "Lista de corte…",
                     "",
                     true,
                 ) {
                     crate::estimate::open(self, crate::estimate::Tab::Joinery);
                     ui.close();
                 }
-                if menu_item(
-                    ui,
-                    icon::CALCULATOR,
-                    crate::i18n::tr("Quantitativos…"),
+                if menu_action(ui, icon::CALCULATOR, "Quantitativos…",
                     "",
                     true,
                 ) {
                     crate::estimate::open(self, crate::estimate::Tab::Wallpaper);
                     ui.close();
                 }
-                if menu_item(
-                    ui,
-                    icon::SCISSORS,
-                    crate::i18n::tr("Dividir parede ao meio"),
+                if menu_action(ui, icon::SCISSORS, "Dividir parede ao meio",
                     "",
                     single_wall.is_some(),
                 ) && let Some(id) = single_wall
@@ -2100,20 +2037,14 @@ impl NewEraApp {
                         _ => None,
                     })
                     .collect();
-                if menu_item(
-                    ui,
-                    icon::ARROWS_IN_LINE_HORIZONTAL,
-                    crate::i18n::tr("Unir paredes selecionadas"),
+                if menu_action(ui, icon::ARROWS_IN_LINE_HORIZONTAL, "Unir paredes selecionadas",
                     "",
                     walls.len() > 1,
                 ) {
                     let ids = walls.clone();
                     self.run(|doc| ops::merge_walls(doc, &ids).map(|_| ()));
                 }
-                if menu_item(
-                    ui,
-                    icon::RULER,
-                    crate::i18n::tr("Cotar paredes selecionadas"),
+                if menu_action(ui, icon::RULER, "Cotar paredes selecionadas",
                     "",
                     !walls.is_empty(),
                 ) {
@@ -2153,28 +2084,19 @@ impl NewEraApp {
                         }
                     },
                 );
-                if menu_item(
-                    ui,
-                    icon::CUBE,
-                    crate::i18n::tr("Importar modelo 3D…"),
+                if menu_action(ui, icon::CUBE, "Importar modelo 3D…",
                     "",
                     true,
                 ) {
                     self.import_model();
                 }
-                if menu_item(
-                    ui,
-                    icon::COMPASS,
-                    crate::i18n::tr("Casa e bússola…"),
+                if menu_action(ui, icon::COMPASS, "Casa e bússola…",
                     "",
                     true,
                 ) {
                     self.open_home_settings();
                 }
-                if menu_item(
-                    ui,
-                    icon::PERSON_ARMS_SPREAD,
-                    crate::i18n::tr("Ergonomia…"),
+                if menu_action(ui, icon::PERSON_ARMS_SPREAD, "Ergonomia…",
                     "",
                     true,
                 ) {
@@ -2193,36 +2115,27 @@ impl NewEraApp {
                 }
             });
             ui.menu_button(crate::i18n::tr("Ver"), |ui| {
-                if menu_item(
-                    ui,
-                    icon::CORNERS_OUT,
-                    crate::i18n::tr("Enquadrar planta"),
+                if menu_action(ui, icon::CORNERS_OUT, "Enquadrar planta",
                     "Ctrl+0",
                     true,
                 ) {
                     self.plan.request_fit();
                 }
-                if menu_item(ui, icon::CUBE, crate::i18n::tr("Enquadrar 3D"), "", true) {
+                if menu_action(ui, icon::CUBE, "Enquadrar 3D", "", true) {
                     self.scene.request_frame();
                 }
-                if menu_item(ui, icon::CAMERA, crate::i18n::tr("Criar foto…"), "", true) {
+                if menu_action(ui, icon::CAMERA, "Criar foto…", "", true) {
                     self.photo.get_or_insert_with(Default::default);
                     ui.close();
                 }
-                if menu_item(
-                    ui,
-                    icon::FILM_STRIP,
-                    crate::i18n::tr("Criar vídeo…"),
+                if menu_action(ui, icon::FILM_STRIP, "Criar vídeo…",
                     "",
                     true,
                 ) {
                     self.video.get_or_insert_with(Default::default);
                     ui.close();
                 }
-                if menu_item(
-                    ui,
-                    icon::TABLE,
-                    crate::i18n::tr("Lista de móveis…"),
+                if menu_action(ui, icon::TABLE, "Lista de móveis…",
                     "",
                     true,
                 ) {
@@ -2341,20 +2254,14 @@ impl NewEraApp {
                         tracing::warn!("telemetry setting not saved: {e}");
                     }
                 }
-                if menu_item(
-                    ui,
-                    icon::KEYBOARD,
-                    crate::i18n::tr("Atalhos e ferramentas"),
+                if menu_action(ui, icon::KEYBOARD, "Atalhos e ferramentas",
                     "",
                     true,
                 ) {
                     self.dialog = Some(Dialog::Help);
                 }
                 ui.separator();
-                if menu_item(
-                    ui,
-                    icon::INFO,
-                    crate::i18n::tr("Sobre o 3D New Era AI"),
+                if menu_action(ui, icon::INFO, "Sobre o 3D New Era AI",
                     "",
                     true,
                 ) {
@@ -2840,6 +2747,24 @@ pub(crate) fn lamp(ui: &mut egui::Ui, color: egui::Color32) {
     ui.painter()
         .circle_filled(center, 5.0, color.gamma_multiply(0.22));
     ui.painter().circle_filled(center, 2.5, color);
+}
+
+/// A menu item named by its Portuguese label, shown in the window's
+/// language: choosing it is counted in the usage metrics under that label
+/// (`newera_telemetry::usage::menu`), the same whatever language is on.
+pub(crate) fn menu_action(
+    ui: &mut egui::Ui,
+    glyph: &str,
+    pt: &'static str,
+    shortcut: &str,
+    enabled: bool,
+) -> bool {
+    let chosen = menu_item(ui, glyph, crate::i18n::tr(pt), shortcut, enabled);
+    #[cfg(not(target_arch = "wasm32"))]
+    if chosen && !cfg!(test) {
+        newera_telemetry::usage::menu(pt);
+    }
+    chosen
 }
 
 pub(crate) fn menu_item(
