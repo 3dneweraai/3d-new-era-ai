@@ -44,14 +44,11 @@ pub struct Labels {
     pub conversation: String,
 }
 
-/// A fresh conversation id: random, and tied to nothing.
+/// A fresh conversation id: 128 random bits, tied to nothing (not the time,
+/// not the machine).
 #[cfg(not(target_arch = "wasm32"))]
 pub fn new_conversation() -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default();
-    let here = std::ptr::from_ref::<String>(&String::new()) as usize;
-    format!("{:x}{here:x}", now.as_nanos())
+    sentry::protocol::TraceId::default().to_string()
 }
 
 /// A call's tokens, split the way the provider bills them.
@@ -451,10 +448,13 @@ mod tests {
     }
 
     #[test]
-    fn conversations_differ() {
-        assert_ne!(new_conversation(), {
-            std::thread::sleep(Duration::from_millis(1));
-            new_conversation()
-        });
+    fn conversations_are_random() {
+        let ids: Vec<String> = (0..8).map(|_| new_conversation()).collect();
+        let mut unique = ids.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), ids.len());
+        // No shared tail: nothing of the process or the time rides along.
+        assert!(ids.windows(2).any(|w| w[0][24..] != w[1][24..]));
     }
 }

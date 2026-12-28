@@ -102,8 +102,8 @@ fn stop_name(stop: &newera_agent::Stop) -> String {
         Stop::MaxTokens => "max_tokens".to_owned(),
         Stop::Refusal => "refusal".to_owned(),
         Stop::PauseTurn => "pause_turn".to_owned(),
-        // The provider's own word, cut short: it names a reason, not content.
-        Stop::Other(why) => why.chars().take(32).collect(),
+        // Any other word a provider or gateway sends could be anything.
+        Stop::Other(_) => "other".to_owned(),
     }
 }
 

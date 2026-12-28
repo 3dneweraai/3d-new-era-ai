@@ -484,6 +484,19 @@ fn known_model(mode: Mode, model: &str) -> bool {
     model == mode.default_model() || Prices::embedded().get(model).is_some()
 }
 
+/// Whether what this request cost is known: every call of it (the session's
+/// last `steps`) said what it used, and none went out and lost its answer,
+/// which may have been billed.
+fn cost_known(session: &Session, steps: u32) -> bool {
+    session.unconfirmed_this_request() == 0
+        && session
+            .calls()
+            .iter()
+            .rev()
+            .take(steps as usize)
+            .all(|call| call.usage_known)
+}
+
 pub(crate) fn result_name(finish: &Finish) -> &'static str {
     match finish {
         Finish::Done => "done",
@@ -543,14 +556,7 @@ fn finished(app: &mut NewEraApp, done: Done) {
     // A finished conversation keeps the session for the next request; an error
     // starts another, because the history may have been left half done.
     let sent_to = a.request_mode.take().unwrap_or(mode);
-    // The calls of this request are the session's last `steps`.
-    let cost_known = done
-        .session
-        .calls()
-        .iter()
-        .rev()
-        .take(steps as usize)
-        .all(|call| call.usage_known);
+    let cost_known = cost_known(&done.session, steps);
     a.pending = Some(Counted {
         mode: sent_to.paid_by(),
         provider: sent_to.provider(),
@@ -1768,6 +1774,32 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A call that succeeded, then one whose answer was lost: what the
+    /// request cost is not known, though the first call's is.
+    #[test]
+    fn a_lost_answer_leaves_the_request_cost_unknown() {
+        use newera_agent::script::{Script, reply};
+        let prices = Prices::embedded();
+        let model = prices.models().next().expect("a priced model").to_owned();
+        let mut session =
+            Session::new(Config::new(&model, Effort::Low), &prices, "two bedrooms").unwrap();
+        let doc = newera_core::SharedDocument::new(newera_core::Document::default());
+        let mut provider = Script::from_api([reply::tool("t1", "home", &serde_json::json!({}))])
+            .then_error(newera_agent::ProviderError {
+                kind: newera_agent::provider::ErrorKind::Interrupted,
+                message: "lost".into(),
+            });
+        let _ = session.run(
+            &mut provider,
+            &doc,
+            &mut newera_agent::Budget::usd(1.0),
+            &mut |_| {},
+        );
+        let (steps, _, _) = session.this_request();
+        assert_eq!(steps, 1, "the first call is recorded");
+        assert!(!cost_known(&session, steps));
+    }
 
     /// A refusal for want of credits shows the card until a balance read
     /// after it sets the mark; a balance held from before does not.
