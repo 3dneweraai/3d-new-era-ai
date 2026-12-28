@@ -93,6 +93,7 @@ fn payload(client: &str, mode: &str) -> serde_json::Value {
 /// `mode` is how it was started — `gui`, `serve`, `mcp` — so a headless
 /// server is not counted as somebody sitting in front of a window.
 pub fn opened(mode: &str) {
+    super::usage::app_opened(mode);
     send(|client| payload(client, mode));
 }
 
@@ -112,6 +113,7 @@ fn support_payload(client: &str, action: &str) -> serde_json::Value {
 /// Reports what was done with the request for support, in the background,
 /// under the same switch as [`opened`].
 pub fn support(action: &str) {
+    super::usage::support(action);
     send(|client| support_payload(client, action));
 }
 
@@ -166,6 +168,7 @@ fn assistant_payload(client: &str, s: &AssistantSession) -> serde_json::Value {
 /// Reports one assistant session, in the background, under the same switch
 /// as [`opened`].
 pub fn assistant_session(session: &AssistantSession) {
+    super::usage::assistant_session(session);
     let session = session.clone();
     send(move |client| assistant_payload(client, &session));
 }

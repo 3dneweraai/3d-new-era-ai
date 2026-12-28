@@ -472,7 +472,17 @@ version, the operating system, the architecture and the mode — the request for
 install and one uninstall, saying which system and whether the app came from a release or was
 compiled on the machine. Both go to `3dneweraai.com/ping`, an endpoint of the site that holds
 the Google Analytics secret and forwards the count without passing the IP address on: the
-country Cloudflare already knows goes instead. A build made without the project's keys reports
+country Cloudflare already knows goes instead.
+
+Also under that switch, the app sends Sentry **usage metrics** — numbers with a few fixed labels,
+no installation id: how often each tool is called (by MCP or by the assistant), how long it
+took and how it ended, which menu items are chosen (by their Portuguese label), and for each
+assistant session how it ended, how many steps, tokens and dollars it took — and a **trace of
+each request to the assistant** for Sentry's AI agent monitoring: one span per call to the
+model with its model, tokens and estimated cost, and one per tool it ran, by name. Never the
+request, the model's words, the system prompt or what the tools were given and answered. A
+run sends at most 20,000 metrics, and a quarter of the MCP tool calls are kept as traces (all
+of them are counted); see [`newera-telemetry`](crates/newera-telemetry/src/usage.rs). A build made without the project's keys reports
 through the same endpoint, so installing from source counts like any other install;
 `cargo build` on a clone and CI count nothing. The hosted service keeps only what it needs:
 your email, your projects and usage, never the conversation. See the

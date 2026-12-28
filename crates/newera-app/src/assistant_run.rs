@@ -69,17 +69,84 @@ fn finish(live: &Shared, ctx: &egui::Context, done: Done) {
     ctx.request_repaint();
 }
 
-/// Starts the session and returns what to follow it through.
+/// What a session's trace is told it runs on (see `newera_telemetry::agent`).
+/// The browser's assistant is not traced: Sentry's client there is the
+/// page's, in `site/sentry-init.js`.
+#[cfg(not(target_arch = "wasm32"))]
+pub(crate) type Labels = newera_telemetry::agent::Labels;
+#[cfg(target_arch = "wasm32")]
+pub(crate) type Labels = ();
+
+/// Starts the session and returns what to follow it through. `labels` say
+/// what it runs on, for its trace.
 pub(crate) fn start(
     session: Session,
     wire: Box<dyn Wire + Send>,
     doc: SharedDocument,
     ctx: egui::Context,
     cap_usd: f64,
+    labels: Labels,
 ) -> Shared {
     let live: Shared = Arc::default();
-    run(session, wire, doc, ctx, cap_usd, live.clone());
+    run(session, wire, doc, ctx, cap_usd, live.clone(), labels);
     live
+}
+
+/// Why a call's answer ended, as the trace names it.
+#[cfg(not(target_arch = "wasm32"))]
+fn stop_name(stop: &newera_agent::Stop) -> String {
+    use newera_agent::Stop;
+    match stop {
+        Stop::EndTurn => "end_turn".to_owned(),
+        Stop::ToolUse => "tool_use".to_owned(),
+        Stop::MaxTokens => "max_tokens".to_owned(),
+        Stop::Refusal => "refusal".to_owned(),
+        Stop::PauseTurn => "pause_turn".to_owned(),
+        // The provider's own word, cut short: it names a reason, not content.
+        Stop::Other(why) => why.chars().take(32).collect(),
+    }
+}
+
+/// How a call failed, as the trace names it: the kind only, never the
+/// provider's message.
+#[cfg(not(target_arch = "wasm32"))]
+fn error_name(kind: newera_agent::provider::ErrorKind) -> &'static str {
+    use newera_agent::provider::ErrorKind;
+    match kind {
+        ErrorKind::Auth => "auth",
+        ErrorKind::BadRequest => "bad_request",
+        ErrorKind::Busy => "busy",
+        ErrorKind::Transport => "transport",
+        ErrorKind::Interrupted => "interrupted",
+    }
+}
+
+/// What the trace is told of each thing the session reports.
+#[cfg(not(target_arch = "wasm32"))]
+fn trace(
+    run: &mut newera_telemetry::agent::AgentRun,
+    event: &Event,
+    priced: bool,
+    call: (std::time::SystemTime, std::time::SystemTime),
+) {
+    match event {
+        Event::Call(record) => run.chat(&newera_telemetry::agent::Chat {
+            started: call.0,
+            ended: call.1,
+            model: record.model.clone(),
+            tokens: newera_telemetry::agent::Tokens {
+                input: record.usage.input,
+                cache_read: record.usage.cache_read,
+                cache_write: record.usage.cache_write,
+                output: record.usage.output,
+            },
+            cost_micro: priced.then_some(record.cost_micro),
+            finish_reason: stop_name(&record.stop),
+        }),
+        Event::ToolCalled { name, .. } => run.tool_started(name),
+        Event::ToolDone { ok, .. } => run.tool_finished(*ok),
+        Event::Text(_) => {}
+    }
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -90,10 +157,15 @@ fn run(
     ctx: egui::Context,
     cap_usd: f64,
     live: Shared,
+    labels: Labels,
 ) {
     use newera_agent::Provider as _;
     std::thread::spawn(move || {
         let mut provider = newera_agent::http::Http::new(wire);
+        // A model on the person's machine costs nothing; any other model
+        // costs what the price table says, when it knows it.
+        let priced = session.priced() || labels.mode == "local";
+        let mut traced = newera_telemetry::agent::AgentRun::start(labels);
         let (depth, variant) = begin(&doc);
         let mut budget = Budget::usd(cap_usd);
         // A tool that panics must not leave the panel "working" forever: the
@@ -106,9 +178,12 @@ fn run(
                 if let Next::Finished(f) = session.before_call(&budget) {
                     break f;
                 }
+                let sent = std::time::SystemTime::now();
                 let reply = provider.send(&session.request());
+                let answered = std::time::SystemTime::now();
                 let next = match reply {
                     Err(error) => {
+                        traced.chat_failed(sent, error_name(error.kind));
                         let (failed, added) = session.fail(&error);
                         // A lost answer may still have been billed: count the
                         // worst case.
@@ -116,6 +191,7 @@ fn run(
                         Next::Finished(failed)
                     }
                     Ok(reply) => session.absorb(reply, &doc, &mut budget, &mut |e| {
+                        trace(&mut traced, &e, priced, (sent, answered));
                         push(&live, &ctx, e);
                     }),
                 };
@@ -125,6 +201,7 @@ fn run(
             }
         }))
         .unwrap_or_else(|_| Finish::Error("the assistant failed internally".to_owned()));
+        traced.finish(crate::assistant::result_name(&outcome));
         let undo_depth = end(&doc, depth, variant);
         finish(
             &live,
@@ -147,6 +224,7 @@ fn run(
     ctx: egui::Context,
     cap_usd: f64,
     live: Shared,
+    _labels: Labels,
 ) {
     wasm_bindgen_futures::spawn_local(async move {
         let (depth, variant) = begin(&doc);

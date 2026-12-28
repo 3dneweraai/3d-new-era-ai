@@ -93,6 +93,18 @@ impl Mode {
         }
     }
 
+    /// The API that answers, as Sentry's AI monitoring names providers: the
+    /// hosted assistant is Anthropic's, through the project's service.
+    #[cfg(not(target_arch = "wasm32"))]
+    fn api(self) -> &'static str {
+        match self {
+            Self::Anthropic | Self::Unset | Self::Hosted => "anthropic",
+            Self::OpenAi => "openai",
+            Self::OpenRouter => "openrouter",
+            Self::Ollama => "ollama",
+        }
+    }
+
     /// How the telemetry counts who paid: the person's key, their machine,
     /// or the project's credits.
     fn paid_by(self) -> &'static str {
@@ -222,6 +234,10 @@ pub(crate) struct Assistant {
     /// The model of the kept session: switching models starts another
     /// conversation.
     session_model: String,
+    /// A random id for the kept session's chat, for its traces: follow-ups
+    /// share it, a new session draws another.
+    #[cfg(not(target_arch = "wasm32"))]
+    conversation: String,
     live: Option<Shared>,
     spent_micro: u64,
     priced: bool,
@@ -456,7 +472,7 @@ pub(crate) fn tick(app: &mut NewEraApp, ctx: &egui::Context) {
     }
 }
 
-fn result_name(finish: &Finish) -> &'static str {
+pub(crate) fn result_name(finish: &Finish) -> &'static str {
     match finish {
         Finish::Done => "done",
         Finish::Stopped => "stopped",
@@ -1682,6 +1698,10 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
             session
         }
         _ => {
+            #[cfg(not(target_arch = "wasm32"))]
+            {
+                a.conversation = newera_telemetry::agent::new_conversation();
+            }
             let config = Config::new(&model, s.effort());
             // With a known price (the Anthropic models the table has) the
             // session has a bill and a cap; the others run with no estimated
@@ -1696,12 +1716,22 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
     a.last_request.clone_from(&request);
     a.begin(request);
     a.prompt.clear();
+    #[cfg(not(target_arch = "wasm32"))]
+    let labels = newera_telemetry::agent::Labels {
+        mode: mode.paid_by(),
+        provider: mode.api(),
+        model: a.session_model.clone(),
+        conversation: a.conversation.clone(),
+    };
+    #[cfg(target_arch = "wasm32")]
+    let labels = ();
     a.live = Some(crate::assistant_run::start(
         session,
         wire,
         app.document.clone(),
         ctx.clone(),
         cap,
+        labels,
     ));
 }
 

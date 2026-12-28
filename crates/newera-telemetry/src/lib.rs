@@ -26,10 +26,18 @@
 //! plan itself — except what a minidump holds, which is the memory of the
 //! threads' stacks at the moment of the crash.
 //!
+//! [`usage`] sends metrics to Sentry on the same switch: how often each tool
+//! and menu item is used, what the assistant costs and how its sessions end
+//! (counts and labels, never content). [`agent`] traces each request to the
+//! assistant for Sentry's AI agent monitoring: the calls to the model with
+//! their tokens and cost, and the tools it ran — never the prompt, the
+//! answers or what the tools were given.
+//!
 //! [`analytics`] rides the same switch and counts one thing: that the app was
 //! opened, and on what. It goes through the same endpoint, for the same
 //! reason.
 
+pub mod agent;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod analytics;
 #[cfg(not(target_arch = "wasm32"))]
@@ -38,6 +46,7 @@ mod gate;
 mod tunnel;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod update;
+pub mod usage;
 
 use std::io::Write as _;
 use std::path::PathBuf;
@@ -423,6 +432,11 @@ pub fn init(mode: &str) -> Guard {
         clean(&mut log.body, secret.as_deref());
         Some(log)
     }));
+    // Metrics: the switch, and a cap per run so that a loop cannot spend the
+    // plan's quota (see `usage.rs`).
+    options.before_send_metric = Some(std::sync::Arc::new(|metric| {
+        usage::allowed().then_some(metric)
+    }));
     // Whatever goes out — events, sessions, logs, timings — goes through the
     // switch first (see `gate.rs`).
     let inner: std::sync::Arc<dyn sentry::TransportFactory> = match through {
@@ -435,9 +449,10 @@ pub fn init(mode: &str) -> Guard {
         // a panic, so each release has its crash-free rate.
         options.auto_session_tracking = true;
         options.session_mode = sentry::SessionMode::Application;
-        // Every MCP tool call is timed (see `ToolCall`); there are few enough
-        // to keep them all.
-        options = options.traces_sample_rate(1.0);
+        // Traces, sampled by kind (see `trace_rate`): every request to the
+        // assistant, a share of the MCP tool calls, whose count and duration
+        // the metrics already carry in full.
+        options = options.traces_sampler(|context| trace_rate(context.operation()));
         // In the reporter process the integration must be there whatever the
         // switch says now — it is what keeps that process from running the
         // app — and the switch is checked again before anything is sent.
@@ -463,6 +478,30 @@ pub fn init(mode: &str) -> Guard {
     set_tag("mode", mode);
     Guard {
         _client: Some(client),
+    }
+}
+
+/// The share of the assistant's requests traced for AI agent monitoring: all
+/// of them. A request is one trace of a few dozen spans, and people send a
+/// handful a day.
+#[cfg(not(target_arch = "wasm32"))]
+pub const AGENT_TRACES: f32 = 1.0;
+
+/// The share of MCP tool calls traced. An agent at work makes thousands a
+/// day, and every one is already counted, with its duration, by the
+/// `tool.call` and `tool.duration` metrics: the traces are there to look at
+/// a slow call, and a quarter of them is plenty for that while keeping the
+/// span quota of Sentry's free plan out of reach.
+#[cfg(not(target_arch = "wasm32"))]
+pub const MCP_TOOL_TRACES: f32 = 0.25;
+
+/// How many traces of a kind (`op`) are kept.
+#[cfg(not(target_arch = "wasm32"))]
+fn trace_rate(op: &str) -> f32 {
+    if op.starts_with("gen_ai.") {
+        AGENT_TRACES
+    } else {
+        MCP_TOOL_TRACES
     }
 }
 
@@ -508,10 +547,16 @@ pub fn set_tag(key: &str, value: &str) {
 }
 
 /// The timing of one MCP tool call: started when the call comes in,
-/// finished with how it went. Only the tool's name is recorded.
+/// finished with how it went. Only the tool's name is recorded. Every call is
+/// counted in the `tool.call` and `tool.duration` metrics; a share of them
+/// ([`MCP_TOOL_TRACES`]) is also kept as a trace.
 pub struct ToolCall {
     #[cfg(not(target_arch = "wasm32"))]
     transaction: sentry::Transaction,
+    #[cfg(not(target_arch = "wasm32"))]
+    tool: String,
+    #[cfg(not(target_arch = "wasm32"))]
+    since: std::time::Instant,
 }
 
 impl std::fmt::Debug for ToolCall {
@@ -538,7 +583,11 @@ impl ToolCall {
         let context = sentry::TransactionContext::new(tool, "mcp.tool");
         let transaction = sentry::start_transaction(context);
         transaction.set_tag("mcp.tool", tool);
-        Self { transaction }
+        Self {
+            transaction,
+            tool: tool.to_owned(),
+            since: std::time::Instant::now(),
+        }
     }
 
     #[cfg(target_arch = "wasm32")]
@@ -549,6 +598,7 @@ impl ToolCall {
     /// Ends the timing with how the call went.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn finish(self, outcome: Outcome) {
+        usage::tool_call(&self.tool, outcome, self.since.elapsed(), "mcp");
         self.transaction.set_status(match outcome {
             Outcome::Ok => sentry::protocol::SpanStatus::Ok,
             Outcome::Refused => sentry::protocol::SpanStatus::InvalidArgument,
@@ -1015,6 +1065,16 @@ fn send(_note: &Note) -> Delivery {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Every request to the assistant is traced; MCP tool calls, counted in
+    /// full by the metrics, only in part.
+    #[cfg(not(target_arch = "wasm32"))]
+    #[test]
+    fn traces_are_sampled_by_kind() {
+        assert!((trace_rate("gen_ai.invoke_agent") - 1.0).abs() < f32::EPSILON);
+        assert!(trace_rate("mcp.tool") < 1.0);
+        assert!(trace_rate("mcp.tool") > 0.0);
+    }
 
     /// A build a newer release replaced keeps its errors, but still sends
     /// notes; the crash reporter's socket failing in a sandbox is never sent.
