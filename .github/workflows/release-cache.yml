@@ -15,12 +15,24 @@ on:
       - rust-toolchain.toml
       - .github/workflows/release-cache.yml
   # A new stable Rust (every six weeks, on a Thursday) changes the key.
+  # Off the hour on purpose: GitHub delays scheduled runs most at the top of
+  # the hour, and Friday's started six and seven hours late on 18 and 25
+  # December. The same schedule goes to Sentry (MONITOR_SCHEDULE below).
   schedule:
-    - cron: "0 6 * * 5"
+    - cron: "37 4 * * 5"
   workflow_dispatch:
+    inputs:
+      attempt:
+        description: Retry of a weekly run that failed (set by the run itself)
+        default: "0"
+      check_in_id:
+        description: The weekly run's Sentry check-in, kept open across retries
+        default: ""
 
+# A retry of the weekly run has a group of its own: a push must not cancel
+# it, and it must not cancel the run that dispatched it.
 concurrency:
-  group: release-cache
+  group: release-cache${{ inputs.check_in_id != '' && '-retry' || '' }}
   cancel-in-progress: true
 
 permissions:
@@ -28,6 +40,17 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  # Sent to Sentry with the weekly check-in, so the monitor's schedule and
+  # margins live here, beside the cron above, and not only in Sentry's page.
+  # The margin covers GitHub starting the run hours late; the runtime covers
+  # the run and its retries, macOS queues included.
+  MONITOR_SCHEDULE: "37 4 * * 5"
+  MONITOR_MARGIN_MINUTES: "720"
+  MONITOR_MAX_RUNTIME_MINUTES: "240"
+  # A weekly run that fails is run again this many times before Sentry hears
+  # of it: on 25 December both macOS jobs failed only because GitHub had no
+  # runner to give them ("not acquired ... even after multiple attempts").
+  RETRIES: "2"
 
 jobs:
   warm:
@@ -79,43 +102,73 @@ jobs:
   # runs too long, or Friday's run never happens, Sentry opens an issue,
   # instead of the next release quietly building everything from scratch. The
   # check-in opens when the run starts and closes with the matrix's result, so
-  # Sentry measures the whole warm. Only the scheduled run reports; pushes and
-  # manual runs do not count against the schedule. It signs with the DSN the
-  # released builds use; without it, nothing is sent.
+  # Sentry measures the whole warm. A failed warm is first dispatched again
+  # (RETRIES times) with the same check-in still open, and only the last
+  # attempt's failure reaches Sentry. Pushes and manual runs do not count
+  # against the schedule. It signs with the DSN the released builds use;
+  # without it, nothing is sent.
   check-in-start:
     name: Tell Sentry the weekly run started
-    if: github.event_name == 'schedule'
+    if: github.event_name == 'schedule' || inputs.check_in_id != ''
     runs-on: ubuntu-latest
     outputs:
       id: ${{ steps.start.outputs.id }}
     env:
       NEWERA_SENTRY_DSN: ${{ secrets.NEWERA_SENTRY_DSN }}
+      RETRY_ID: ${{ inputs.check_in_id }}
     steps:
       - id: start
         if: env.NEWERA_SENTRY_DSN != ''
         continue-on-error: true
         shell: bash
         run: |
+          # A retry carries on the check-in its first run opened.
+          if [ -n "$RETRY_ID" ]; then
+            echo "id=$RETRY_ID" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           id="$(cat /proc/sys/kernel/random/uuid)"
           dsn="$NEWERA_SENTRY_DSN"
           key="${dsn#*://}"; key="${key%%@*}"
           rest="${dsn#*@}"; host="${rest%%/*}"; project="${rest##*/}"
-          curl -sf --retry 3 -o /dev/null \
-            "https://$host/api/$project/cron/release-cache/$key/?status=in_progress&check_in_id=$id"
+          url="https://$host/api/$project/cron/release-cache/$key/"
+          body="$(jq -nc --arg id "$id" --arg schedule "$MONITOR_SCHEDULE" \
+            --argjson margin "$MONITOR_MARGIN_MINUTES" --argjson runtime "$MONITOR_MAX_RUNTIME_MINUTES" \
+            '{check_in_id: $id, status: "in_progress", monitor_config: {
+                schedule: {type: "crontab", value: $schedule}, timezone: "UTC",
+                checkin_margin: $margin, max_runtime: $runtime}}')"
+          # The check-in that also sets the monitor's schedule and margins;
+          # if Sentry refuses it, the plain check-in still opens the run.
+          curl -sf --retry 3 -o /dev/null -X POST -H 'Content-Type: application/json' \
+            --data "$body" "$url" \
+            || curl -sf --retry 3 -o /dev/null "$url?status=in_progress&check_in_id=$id"
           echo "id=$id" >> "$GITHUB_OUTPUT"
 
   check-in-end:
     name: Tell Sentry how the weekly run ended
     needs: [check-in-start, warm]
-    if: always() && github.event_name == 'schedule' && needs.check-in-start.outputs.id != ''
+    if: always() && needs.check-in-start.outputs.id != ''
     runs-on: ubuntu-latest
+    permissions:
+      actions: write
     env:
       NEWERA_SENTRY_DSN: ${{ secrets.NEWERA_SENTRY_DSN }}
       ID: ${{ needs.check-in-start.outputs.id }}
       WARM: ${{ needs.warm.result }}
+      ATTEMPT: ${{ inputs.attempt || '0' }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - shell: bash
         run: |
+          if [ "$WARM" != success ] && [ "$ATTEMPT" -lt "$RETRIES" ]; then
+            next=$((ATTEMPT + 1))
+            echo "Warm ended $WARM; running it again ($next of $RETRIES)."
+            if gh workflow run release-cache.yml --repo "$GITHUB_REPOSITORY" --ref main \
+              -f attempt="$next" -f check_in_id="$ID"; then
+              exit 0
+            fi
+            echo "Could not dispatch the retry; telling Sentry the run failed."
+          fi
           status=error
           [ "$WARM" = success ] && status=ok
           dsn="$NEWERA_SENTRY_DSN"
