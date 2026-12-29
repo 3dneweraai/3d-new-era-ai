@@ -133,8 +133,9 @@ impl Mode {
         match self {
             Self::Unset | Self::Anthropic | Self::Hosted => "claude-haiku-5-5",
             Self::OpenAi => "gpt-5-mini",
-            Self::OpenRouter => "anthropic/claude-haiku-5-5",
-            Self::TrustedRouter => "anthropic/claude-haiku-5.5",
+            // The routers name Anthropic's models with a dot, where
+            // Anthropic's own API has a dash.
+            Self::OpenRouter | Self::TrustedRouter => "anthropic/claude-haiku-5.5",
             Self::Ollama => "qwen3:8b",
         }
     }
@@ -1356,7 +1357,8 @@ fn mode_chip(ui: &mut egui::Ui, s: &mut Settings, asked: &mut Asked) {
 
 /// Preferences → "Avançado: usar sua própria chave": the person's own key
 /// (Anthropic, `OpenAI`, `OpenRouter`, `TrustedRouter`) or a model on their
-/// machine, instead of the credits. The free way, kept whole, out of the panel's way.
+/// machine, instead of the credits. The free way, kept whole, out of the
+/// panel's way.
 pub(crate) fn advanced(ui: &mut egui::Ui, app: &mut NewEraApp) {
     let a = &mut app.assistant;
     let s = &mut app.settings.assistant;
@@ -1872,6 +1874,12 @@ mod tests {
         ] {
             s.mode = mode;
             assert!(!s.model().is_empty(), "{mode:?}");
+        }
+        // The id each router lists: with the dash of Anthropic's own API
+        // the first request came back as "model not found".
+        for mode in [Mode::OpenRouter, Mode::TrustedRouter] {
+            s.mode = mode;
+            assert_eq!(s.model(), "anthropic/claude-haiku-5.5", "{mode:?}");
         }
         s.mode = Mode::Ollama;
         assert_eq!(s.model(), "qwen3:8b");
