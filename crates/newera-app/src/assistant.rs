@@ -1902,6 +1902,7 @@ mod tests {
         assert!(Mode::TrustedRouter.needs_key());
         assert_eq!(Mode::TrustedRouter.provider(), Preset::TrustedRouter.name());
         s.mode = Mode::MartLlm;
+        s.model.clear();
         assert_eq!(s.model(), "deepseek/deepseek-v4-flash");
         assert!(Mode::MartLlm.needs_key());
         assert_eq!(Mode::MartLlm.provider(), Preset::MartLlm.name());
