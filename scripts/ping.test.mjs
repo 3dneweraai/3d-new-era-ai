@@ -104,7 +104,7 @@ test('an assistant session is counted in numbers, and its words never pass', () 
   assert.equal(odd.events[0].params.provider, undefined, 'a provider outside the list');
   assert.equal(payloadFor({ event: 'hosted_interest', client_id: 'abc123' }, 'BR').events[0].name, 'hosted_interest');
 
-  for (const provider of ['openrouter', 'trustedrouter']) {
+  for (const provider of ['openrouter', 'trustedrouter', 'martllm']) {
     const routed = payloadFor(
       { event: 'assistant_session', client_id: 'abc123', provider, model: 'anthropic/claude-haiku-5.5', result: 'a/b' },
       'BR',
