@@ -6,10 +6,18 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The assistant answers with your own TrustedRouter key too: *Edit → Preferences → Advanced:
+  use your own key*, next to OpenRouter.
+
 ### Fixed
 
 - `ungroup` puts the parts on the group's storey. They used to go back to the storey they
   were grouped on, or to the one being edited (#389).
+- The assistant on your own OpenRouter key answers with no model typed. Its default was an id
+  OpenRouter does not list (`anthropic/claude-haiku-5-5`, where the router names it
+  `anthropic/claude-haiku-5.5`), so the first request came back as an error.
 
 ## [3.14.0] - 2026-12-28
 

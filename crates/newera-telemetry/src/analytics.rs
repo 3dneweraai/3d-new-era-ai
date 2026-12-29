@@ -128,7 +128,8 @@ pub struct AssistantSession {
     /// `byok` (the person's own key), `local` (a model on their machine) or
     /// `hosted` (the project's credits).
     pub mode: &'static str,
-    /// `anthropic`, `openai`, `openrouter`, `ollama` or `newera-hosted`.
+    /// `anthropic`, `openai`, `openrouter`, `trustedrouter`, `ollama` or
+    /// `newera-hosted`.
     pub provider: &'static str,
     pub model: String,
     /// Whether `model` is one this build knows (its price table, a

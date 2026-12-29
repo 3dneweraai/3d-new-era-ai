@@ -1,5 +1,5 @@
-//! APIs in `OpenAI`'s Chat Completions format: `OpenAI` itself, `OpenRouter`
-//! and Ollama, which runs the model on the person's own machine.
+//! APIs in `OpenAI`'s Chat Completions format: `OpenAI` itself, `OpenRouter`,
+//! `TrustedRouter` and Ollama, which runs the model on the person's own machine.
 //!
 //! The format is poorer than Anthropic's, and the agent adapts:
 //! - there is no server-side tool search, so every tool goes on every call
@@ -18,6 +18,7 @@ use crate::{Block, Message, Reply, ResultPart, Role, Stop, Usage};
 pub enum Preset {
     OpenAi,
     OpenRouter,
+    TrustedRouter,
     /// Ollama on the person's own machine, with no key.
     Ollama,
 }
@@ -27,6 +28,7 @@ impl Preset {
         match self {
             Self::OpenAi => "https://api.openai.com/v1",
             Self::OpenRouter => "https://openrouter.ai/api/v1",
+            Self::TrustedRouter => "https://api.trustedrouter.com/v1",
             Self::Ollama => "http://localhost:11434/v1",
         }
     }
@@ -35,6 +37,7 @@ impl Preset {
         match self {
             Self::OpenAi => "openai",
             Self::OpenRouter => "openrouter",
+            Self::TrustedRouter => "trustedrouter",
             Self::Ollama => "ollama",
         }
     }
@@ -93,11 +96,10 @@ pub fn request_body(preset: Preset, turn: &Turn<'_>) -> Value {
             })
         })
         .collect();
-    // OpenAI renamed the output cap; OpenRouter and Ollama keep the old
-    // name.
+    // OpenAI renamed the output cap; the others keep the old name.
     let limit = match preset {
         Preset::OpenAi => "max_completion_tokens",
-        Preset::OpenRouter | Preset::Ollama => "max_tokens",
+        Preset::OpenRouter | Preset::TrustedRouter | Preset::Ollama => "max_tokens",
     };
     let mut body = json!({
         "model": turn.model,
@@ -306,8 +308,8 @@ impl Wire for OpenAiCompatible {
         if let Some(key) = &self.key {
             headers.push(("authorization".to_owned(), format!("Bearer {key}")));
         }
-        if self.preset == Preset::OpenRouter {
-            // OpenRouter asks the application to name itself.
+        if matches!(self.preset, Preset::OpenRouter | Preset::TrustedRouter) {
+            // Both ask the application to name itself.
             headers.push(("x-title".to_owned(), "3D New Era AI".to_owned()));
         }
         HttpRequest {
@@ -368,6 +370,42 @@ mod tests {
         assert!(b.get("reasoning_effort").is_none());
         let b = turn_body(Preset::Ollama, &[Message::user("hi")]);
         assert_eq!(b["max_tokens"], 500);
+    }
+
+    /// `TrustedRouter` gets its own address and key, and both routers get the
+    /// application's name; nobody else does.
+    #[test]
+    fn the_routers_get_the_applications_name() {
+        let request = |preset: Preset| {
+            OpenAiCompatible::new(preset, Some("k".into()), None).build(&Turn {
+                model: "anthropic/claude-haiku-5.5",
+                effort: Effort::Low,
+                max_tokens: 500,
+                system: "system",
+                tools: &[],
+                loading: &ToolLoading::All,
+                messages: &[Message::user("hi")],
+                clear_tool_results: false,
+            })
+        };
+        let title = |r: &HttpRequest| {
+            r.headers
+                .iter()
+                .find(|(k, _)| k == "x-title")
+                .map(|(_, v)| v.clone())
+        };
+        let r = request(Preset::TrustedRouter);
+        assert_eq!(r.url, "https://api.trustedrouter.com/v1/chat/completions");
+        assert!(
+            r.headers
+                .contains(&("authorization".to_owned(), "Bearer k".to_owned()))
+        );
+        let body: Value = serde_json::from_str(&r.body).unwrap();
+        assert_eq!(body["max_tokens"], 500);
+        assert_eq!(title(&r).as_deref(), Some("3D New Era AI"));
+        assert_eq!(title(&request(Preset::OpenRouter)), title(&r));
+        assert_eq!(title(&request(Preset::OpenAi)), None);
+        assert_eq!(title(&request(Preset::Ollama)), None);
     }
 
     /// A tool round trip in their format: the call with its arguments as text,
