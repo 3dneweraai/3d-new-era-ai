@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [3.15.0] - 2026-12-29
+
 ### Added
 
 - The assistant answers with your own TrustedRouter key too: *Edit → Preferences → Advanced:
@@ -2316,7 +2318,8 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.14.0...HEAD
+[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.15.0...HEAD
+[3.15.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.3...v3.14.0
 [3.13.3]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.2...v3.13.3
 [3.13.2]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.1...v3.13.2
