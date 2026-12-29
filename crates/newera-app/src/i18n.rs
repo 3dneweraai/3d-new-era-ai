@@ -6459,7 +6459,63 @@ mod tests {
         for needle in ["tr(", "fill(", "count_of("] {
             missing.extend(untranslated(&code, needle));
         }
+        // A menu item's label goes to `tr` inside `menu_action`.
+        missing.extend(
+            menu_labels(&code)
+                .into_iter()
+                .filter(|text| lacks_translation(text))
+                .map(str::to_owned),
+        );
         assert!(missing.is_empty(), "not translated: {missing:#?}");
+    }
+
+    /// The Portuguese labels handed to `menu_action`, its third argument:
+    /// the literal after `ui` and the glyph.
+    fn menu_labels(code: &str) -> Vec<&str> {
+        let mut labels = Vec::new();
+        let mut rest = code;
+        while let Some(at) = rest.find("menu_action(") {
+            rest = &rest[at + "menu_action(".len()..];
+            // Past `ui,` and the glyph: two commas, no literal before them.
+            let mut args = rest.splitn(3, ',');
+            let (Some(_), Some(glyph), Some(after)) = (args.next(), args.next(), args.next())
+            else {
+                break;
+            };
+            if glyph.contains('"') {
+                continue;
+            }
+            let after = after.trim_start();
+            if let Some(body) = after.strip_prefix('"')
+                && let Some(close) = body.find('"')
+            {
+                labels.push(&body[..close]);
+            }
+        }
+        labels
+    }
+
+    #[test]
+    fn menu_labels_are_read() {
+        let code = "menu_action(ui, icon::A, \"Agrupar\", \"Ctrl+G\", true); \
+                    fn menu_action(ui: &mut Ui, glyph: &str, pt: &str) {}";
+        assert_eq!(menu_labels(code), vec!["Agrupar"]);
+    }
+
+    /// Whether a text lacks a translation in a language the window speaks, or
+    /// has a blank one, or one without the `{}` the sentence needs.
+    fn lacks_translation(text: &str) -> bool {
+        let places = text.split('|').next().unwrap_or(text).matches("{}").count();
+        Lang::ALL
+            .into_iter()
+            .filter(|&lang| lang != Lang::Pt)
+            .any(|lang| {
+                translated(text, lang).is_none_or(|t| {
+                    t.trim().is_empty()
+                        || t.split('|')
+                            .any(|form| form.matches("{}").count() != places)
+                })
+            })
     }
 
     /// Every literal handed to `call` — `tr(`, `fill(` — that no language
@@ -6817,9 +6873,10 @@ mod tests {
         assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
-    /// The literals handed to `tr`, `fill` and `count_of` in `code`.
+    /// The literals handed to `tr`, `fill` and `count_of` in `code`, and the
+    /// menu labels `menu_action` hands to `tr`.
     fn untranslated_keys(code: &str) -> Vec<&str> {
-        let mut keys = Vec::new();
+        let mut keys = menu_labels(code);
         for call in ["tr(\"", "fill(\"", "count_of(\""] {
             let mut rest = code;
             while let Some(at) = rest.find(call) {

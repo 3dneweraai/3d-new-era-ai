@@ -254,7 +254,8 @@ fn app_icon() -> Option<std::sync::Arc<eframe::egui::IconData>> {
 }
 
 /// Starts the editor in a browser canvas, optionally with a project
-/// (`.newera` JSON or bundle bytes) already open.
+/// (`.newera` JSON or bundle bytes) already open. With `webgl_only` it
+/// draws on WebGL even where the browser offers WebGPU.
 ///
 /// # Errors
 /// When the canvas can't get a graphics context.
@@ -263,12 +264,17 @@ pub async fn start_web(
     canvas: web_sys::HtmlCanvasElement,
     project: Option<(String, Vec<u8>)>,
     asked: bool,
+    webgl_only: bool,
 ) -> Result<(), wasm_bindgen::JsValue> {
     let document = SharedDocument::default();
+    let mut options = eframe::WebOptions::default();
+    if webgl_only {
+        only_webgl(&mut options.wgpu_options.wgpu_setup);
+    }
     eframe::WebRunner::new()
         .start(
             canvas,
-            eframe::WebOptions::default(),
+            options,
             Box::new(move |cc| {
                 if let Some(body) = web_sys::window()
                     .and_then(|w| w.document())
@@ -294,6 +300,20 @@ pub async fn start_web(
             }),
         )
         .await
+}
+
+/// Leaves WebGL as the only backend the window may start on.
+///
+/// A browser can offer WebGPU and still fail on it: on an iPhone the device
+/// handed egui an empty buffer while its pipeline was being built (`RangeError:
+/// Length out of range of buffer`, a device out of memory or already lost),
+/// and the editor never opened. The page then loads again asking for WebGL, which draws the same
+/// editor (see `web/editor/index.html`).
+#[cfg(target_arch = "wasm32")]
+fn only_webgl(setup: &mut eframe::egui_wgpu::WgpuSetup) {
+    if let eframe::egui_wgpu::WgpuSetup::CreateNew(create) = setup {
+        create.instance_descriptor.backends = eframe::wgpu::Backends::GL;
+    }
 }
 
 /// The project the address asked for (`?project=`), as the page fetched

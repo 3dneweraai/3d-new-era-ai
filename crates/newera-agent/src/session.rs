@@ -140,6 +140,10 @@ pub struct CallRecord {
     pub cost_micro: u64,
     /// Tools asked for in this answer.
     pub tools: Vec<String>,
+    /// Whether the provider said what the call used: without it, a priced
+    /// call's `cost_micro` is 0 for want of a count, not because it was free.
+    #[serde(skip)]
+    pub usage_known: bool,
 }
 
 /// A session's summary, what `newera agent` prints at the end.
@@ -447,6 +451,7 @@ impl Session {
             usage: reply.usage,
             cost_micro: cost,
             tools: reply.tool_uses().map(|(_, n, _)| n.to_owned()).collect(),
+            usage_known: reply.usage_known,
         };
         self.calls.push(record.clone());
         let text = reply.text();

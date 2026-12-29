@@ -375,7 +375,15 @@ id sorteado da instalação, versão, sistema, arquitetura e modo —, o pedido 
 instalação e uma desinstalação, dizendo o sistema e se o app veio de uma versão publicada ou
 foi compilado ali. As duas contagens vão para `3dneweraai.com/ping`, um endereço do site que
 guarda o segredo do Google Analytics e repassa a contagem sem levar o IP adiante: vai só o
-país. Um build feito sem as chaves do projeto conta pelo mesmo endereço, então instalar
+país. Pela mesma chave, o app manda ao Sentry **métricas de uso** — números com poucos rótulos
+fixos, sem id de instalação: quantas vezes cada ferramenta é chamada (pelo MCP ou pelo
+assistente), quanto levou e como terminou, quais itens de menu são escolhidos (pelo rótulo em
+português) e, de cada sessão do assistente, como terminou e quantos passos, tokens e dólares
+custou — e um **rastro de cada pedido ao assistente** para o monitoramento de agentes de IA do
+Sentry: um trecho por chamada ao modelo, com o modelo, os tokens e o custo estimado, e um por
+ferramenta executada, só pelo nome. Nunca o pedido, as palavras do modelo, o prompt de sistema
+nem o que as ferramentas receberam e responderam; um nome de modelo digitado por você vai como `custom`, e um nome de ferramenta inventado pelo modelo, como `unknown`. Uma execução manda no máximo 20.000 métricas,
+e um quarto das chamadas de ferramenta do MCP vira rastro (todas são contadas). Um build feito sem as chaves do projeto conta pelo mesmo endereço, então instalar
 compilando conta como qualquer outra instalação; `cargo build` num clone e a integração
 contínua não contam nada. O conector na nuvem guarda só o necessário: e-mail, projetos e uso,
 nunca a conversa. Veja a [política de privacidade](https://3dneweraai.com/privacy/).
