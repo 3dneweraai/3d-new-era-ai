@@ -134,7 +134,9 @@ impl NewEraApp {
                 };
                 parts.extend(group.children.iter().map(|c| c.id));
                 commands.push(Command::remove(*id));
-                commands.extend(group.children.into_iter().map(Command::insert));
+                commands.extend(
+                    newera_core::arrange::group_parts(doc.home(), group).map(Command::insert),
+                );
             }
             doc.execute(Command::Batch { commands })
         });

@@ -8,6 +8,7 @@ use crate::elements::Element;
 use crate::error::{CoreError, CoreResult};
 use crate::furniture::Furniture;
 use crate::geometry::Point2;
+use crate::home::Home;
 use crate::ids::{ElementId, FurnitureId};
 
 /// How points move.
@@ -550,6 +551,16 @@ pub fn group(doc: &mut Document, ids: &[ElementId], name: &str) -> CoreResult<Fu
     Ok(id)
 }
 
+/// The parts of `group` as they go back on the plan: on the group's storey,
+/// which may not be the one they were grouped on, nor the one being edited.
+pub fn group_parts(home: &Home, group: Furniture) -> impl Iterator<Item = Furniture> {
+    let level = home.resolve_level(group.level);
+    group.children.into_iter().map(move |mut part| {
+        part.level = level;
+        part
+    })
+}
+
 /// Puts the pieces of a group back on the plan.
 ///
 /// # Errors
@@ -564,7 +575,7 @@ pub fn ungroup(doc: &mut Document, id: FurnitureId) -> CoreResult<Vec<FurnitureI
         .ok_or_else(|| CoreError::InvalidGeometry(format!("{id} is not a group")))?;
     let ids = group.children.iter().map(|c| c.id).collect();
     let mut commands = vec![Command::remove(id)];
-    commands.extend(group.children.into_iter().map(Command::insert));
+    commands.extend(group_parts(doc.home(), group).map(Command::insert));
     doc.execute(Command::Batch { commands })?;
     Ok(ids)
 }
@@ -930,5 +941,47 @@ mod tests {
         assert_eq!(doc.revision(), before, "nothing moved");
         // The two on the ground floor still go together.
         assert!(group(&mut doc, &all[..2], "").is_ok());
+    }
+
+    /// Parts go to the group's storey, whichever one is being edited: the
+    /// group may have changed storeys since it was made.
+    #[test]
+    fn ungroup_keeps_the_parts_on_the_group_storey() {
+        let (mut doc, ids) = three_boxes();
+        let ground = doc.new_level_id();
+        let upper = doc.new_level_id();
+        for (id, elevation) in [(ground, 0.0), (upper, 280.0)] {
+            doc.execute(Command::insert(crate::Level {
+                id,
+                name: format!("Piso {elevation}"),
+                elevation,
+                ..crate::Level::default()
+            }))
+            .unwrap();
+        }
+        let all: Vec<ElementId> = ids.iter().map(|id| ElementId::from(*id)).collect();
+        for (moved_to, shown) in [(Some(upper), ground), (None, upper)] {
+            doc.select_level(Some(ground));
+            let id = group(&mut doc, &all, "").unwrap();
+            if moved_to.is_some() {
+                let mut piece = doc.home().piece(id).unwrap().clone();
+                piece.level = moved_to;
+                doc.execute(Command::update(piece)).unwrap();
+            }
+            let storey = doc
+                .home()
+                .resolve_level(doc.home().piece(id).unwrap().level);
+            doc.select_level(Some(shown));
+            for part in ungroup(&mut doc, id).unwrap() {
+                let level = doc.home().piece(part).unwrap().level;
+                assert_eq!(doc.home().resolve_level(level), storey);
+            }
+            // Back to the ground floor for the next round.
+            for part in &ids {
+                let mut piece = doc.home().piece(*part).unwrap().clone();
+                piece.level = None;
+                doc.execute(Command::update(piece)).unwrap();
+            }
+        }
     }
 }
