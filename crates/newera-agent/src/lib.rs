@@ -13,7 +13,7 @@
 //!   [`Wire`], which only translates: [`anthropic::Anthropic`] (the Messages
 //!   API, with the person's own key or through the project's service) and
 //!   [`openai::OpenAiCompatible`] (`OpenAI`, `OpenRouter`, `TrustedRouter`,
-//!   Ollama). On the desktop, `http::Http` sends the request; in tests,
+//!   `MartLLM`, Ollama). On the desktop, `http::Http` sends the request; in tests,
 //!   [`script::Script`] hands back recorded replies.
 //!
 //! Nothing here depends on a window or an operating system, except the

@@ -6,6 +6,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The assistant answers with your own MartLLM key too: *Edit → Preferences → Advanced: use
+  your own key*, next to OpenRouter and TrustedRouter. With no model typed it uses
+  `deepseek/deepseek-v4-flash`.
+
 ## [3.15.0] - 2026-12-29
 
 ### Added

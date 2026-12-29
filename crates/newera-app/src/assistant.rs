@@ -7,8 +7,8 @@
 //! service, which reserves the credits before each call
 //! ([`crate::hosted_account`]). Free and without an account, from
 //! Preferences → "Avançado": the person's own key (Anthropic, `OpenAI`,
-//! `OpenRouter`, `TrustedRouter`), which goes straight to the provider and
-//! never through the project, or a model on their machine (Ollama).
+//! `OpenRouter`, `TrustedRouter`, `MartLLM`), which goes straight to the
+//! provider and never through the project, or a model on their machine (Ollama).
 //!
 //! The panel opens with the window and is drawn as a chat
 //! ([`crate::assistant_chat`]). Each request becomes one undo step. The
@@ -59,6 +59,7 @@ pub(crate) enum Mode {
     OpenAi,
     OpenRouter,
     TrustedRouter,
+    MartLlm,
     /// A model running on the person's machine.
     Ollama,
     /// The project's own credits, signed in to its account.
@@ -66,11 +67,12 @@ pub(crate) enum Mode {
 }
 
 impl Mode {
-    const CHOICES: [Self; 5] = [
+    const CHOICES: [Self; 6] = [
         Self::Anthropic,
         Self::OpenAi,
         Self::OpenRouter,
         Self::TrustedRouter,
+        Self::MartLlm,
         Self::Ollama,
     ];
 
@@ -81,6 +83,7 @@ impl Mode {
             Self::OpenAi => "OpenAI",
             Self::OpenRouter => "OpenRouter",
             Self::TrustedRouter => "TrustedRouter",
+            Self::MartLlm => "MartLLM",
             Self::Ollama => "Ollama",
         }
     }
@@ -92,6 +95,7 @@ impl Mode {
             Self::OpenAi => "openai",
             Self::OpenRouter => "openrouter",
             Self::TrustedRouter => "trustedrouter",
+            Self::MartLlm => "martllm",
             Self::Ollama => "ollama",
             Self::Unset | Self::Hosted => "newera-hosted",
         }
@@ -106,6 +110,7 @@ impl Mode {
             Self::OpenAi => "openai",
             Self::OpenRouter => "openrouter",
             Self::TrustedRouter => "trustedrouter",
+            Self::MartLlm => "martllm",
             Self::Ollama => "ollama",
         }
     }
@@ -116,14 +121,18 @@ impl Mode {
         match self {
             Self::Ollama => "local",
             Self::Unset | Self::Hosted => "hosted",
-            Self::Anthropic | Self::OpenAi | Self::OpenRouter | Self::TrustedRouter => "byok",
+            Self::Anthropic
+            | Self::OpenAi
+            | Self::OpenRouter
+            | Self::TrustedRouter
+            | Self::MartLlm => "byok",
         }
     }
 
     fn needs_key(self) -> bool {
         matches!(
             self,
-            Self::Anthropic | Self::OpenAi | Self::OpenRouter | Self::TrustedRouter
+            Self::Anthropic | Self::OpenAi | Self::OpenRouter | Self::TrustedRouter | Self::MartLlm
         )
     }
 
@@ -136,6 +145,8 @@ impl Mode {
             // The routers name Anthropic's models with a dot, where
             // Anthropic's own API has a dash.
             Self::OpenRouter | Self::TrustedRouter => "anthropic/claude-haiku-5.5",
+            // MartLLM lists no Anthropic models; this one takes tools.
+            Self::MartLlm => "deepseek/deepseek-v4-flash",
             Self::Ollama => "qwen3:8b",
         }
     }
@@ -1356,9 +1367,9 @@ fn mode_chip(ui: &mut egui::Ui, s: &mut Settings, asked: &mut Asked) {
 }
 
 /// Preferences → "Avançado: usar sua própria chave": the person's own key
-/// (Anthropic, `OpenAI`, `OpenRouter`, `TrustedRouter`) or a model on their
-/// machine, instead of the credits. The free way, kept whole, out of the
-/// panel's way.
+/// (Anthropic, `OpenAI`, `OpenRouter`, `TrustedRouter`, `MartLLM`) or a model
+/// on their machine, instead of the credits. The free way, kept whole, out of
+/// the panel's way.
 pub(crate) fn advanced(ui: &mut egui::Ui, app: &mut NewEraApp) {
     let a = &mut app.assistant;
     let s = &mut app.settings.assistant;
@@ -1667,7 +1678,7 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
         return;
     }
     let wire: Box<dyn Wire + Send> = match mode {
-        Mode::Anthropic | Mode::OpenAi | Mode::OpenRouter | Mode::TrustedRouter => {
+        Mode::Anthropic | Mode::OpenAi | Mode::OpenRouter | Mode::TrustedRouter | Mode::MartLlm => {
             let Some(key) = crate::assistant_keys::load(mode.provider()) else {
                 app.assistant.cannot(crate::i18n::tr(
                     "Falta a chave de API. Cole-a em Preferências › Avançado.",
@@ -1688,6 +1699,7 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
                     Some(key),
                     None,
                 )),
+                Mode::MartLlm => Box::new(OpenAiCompatible::new(Preset::MartLlm, Some(key), None)),
                 _ => Box::new(OpenAiCompatible::new(Preset::OpenRouter, Some(key), None)),
             }
         }
@@ -1870,6 +1882,7 @@ mod tests {
             Mode::OpenAi,
             Mode::OpenRouter,
             Mode::TrustedRouter,
+            Mode::MartLlm,
             Mode::Ollama,
         ] {
             s.mode = mode;
@@ -1888,6 +1901,11 @@ mod tests {
         assert!(!Mode::Ollama.needs_key() && Mode::OpenRouter.needs_key());
         assert!(Mode::TrustedRouter.needs_key());
         assert_eq!(Mode::TrustedRouter.provider(), Preset::TrustedRouter.name());
+        s.mode = Mode::MartLlm;
+        s.model.clear();
+        assert_eq!(s.model(), "deepseek/deepseek-v4-flash");
+        assert!(Mode::MartLlm.needs_key());
+        assert_eq!(Mode::MartLlm.provider(), Preset::MartLlm.name());
     }
 
     /// A settings file from before the credits answers on the credits:
