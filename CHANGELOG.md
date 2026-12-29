@@ -11,6 +11,53 @@ All notable changes to this project are documented here. The format follows
 - `ungroup` puts the parts on the group's storey. They used to go back to the storey they
   were grouped on, or to the one being edited (#389).
 
+## [3.14.0] - 2026-12-28
+
+### Added
+
+- Usage metrics in Sentry, under the same telemetry switch: how often each tool is called (by
+  MCP or by the assistant), how long it takes and how it ends, which menu items are chosen, how
+  often the app opens, what the request for support leads to, and for each assistant session how
+  it ended and what it cost in steps, tokens and dollars. Numbers with a few fixed labels, no
+  installation id and nothing of the project; a run sends at most 20,000 of them.
+- The desktop assistant's requests are traced for Sentry's AI agent monitoring: one span per
+  call to the model, with its tokens and estimated cost, and one per tool it ran. The prompt, the
+  model's words and the tools' input and output are never sent.
+
+### Changed
+
+- A quarter of the MCP tool calls are kept as traces instead of all of them: the new metrics
+  count every one, and this reduces how much of the span quota of Sentry's free plan is used.
+- The privacy policy says what the metrics and the assistant's traces carry.
+
+### Fixed
+
+- Sentry keeps the traces of the site, the browser editor and builds made without the project's
+  keys: the endpoint that forwards them now gives their trace header the project's key in place
+  of the placeholder, and Sentry had been dropping every one of those spans (about 6,000 a day)
+  as invalid.
+- The browser editor opens in older Chrome and Edge (before version 127, such as Edge 115 on
+  Windows), which have WebGPU but not the adapter details wgpu reads: the page stayed blank
+  with `Cannot read properties of undefined (reading 'description')`. Those browsers now start
+  on WebGL, and that error also counts as a WebGPU failure at start.
+
+## [3.13.3] - 2026-12-27
+
+### Changed
+
+- The project's lint and dependency checks pass again with Rust 1.101, with no change to how
+  the app behaves. The audit now accepts RUSTSEC-2026-0724 in zbus, which the Linux app uses
+  only as a client, until an egui release allows the patched version.
+- The weekly run that warms the release build cache now allows for GitHub starting it hours
+  late, and a failed build is run again up to twice before Sentry opens an issue.
+
+### Fixed
+
+- The browser editor opens on WebGL when the browser's WebGPU fails while it starts, as
+  it did on an iPhone that handed back an empty buffer (`RangeError: Length out of range
+  of buffer`) and left the page blank. The page loads once more on WebGL,
+  keeps that choice until the next version, and shows the failure if WebGL fails too.
+
 ## [3.13.2] - 2026-12-23
 
 ### Fixed
@@ -2261,7 +2308,9 @@ MCP server, with everything below.
 - `scripts/mcp.sh` / `make mcp` to call MCP tools from the shell.
 - CI for formatting, clippy, tests on Linux/macOS/Windows, MCP smoke test, MSRV and cargo-deny; release builds.
 
-[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.2...HEAD
+[Unreleased]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.14.0...HEAD
+[3.14.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.3...v3.14.0
+[3.13.3]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.2...v3.13.3
 [3.13.2]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.1...v3.13.2
 [3.13.1]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.13.0...v3.13.1
 [3.13.0]: https://github.com/3dneweraai/3d-new-era-ai/compare/v3.12.1...v3.13.0

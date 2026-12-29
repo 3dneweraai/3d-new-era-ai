@@ -13,6 +13,11 @@ ignore = [
   { id = "RUSTSEC-2026-0370", reason = "zvariant: transitive via accesskit_unix; no upgrade available" },
   { id = "RUSTSEC-2026-0371", reason = "zbus_names: transitive via accesskit_unix; no upgrade available" },
   { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: transitive via accesskit_unix; no upgrade available" },
+  # zbus 5 stops reading at a message header field it does not know; only 6.9
+  # is patched, and accesskit_unix (eframe -> egui-winit) still pins zbus 5.
+  # Here zbus is only a client on Linux (the accessibility bus, the keyring's
+  # Secret Service), never a service. Revisit with the next egui release.
+  { id = "RUSTSEC-2026-0724", reason = "zbus 5: transitive via accesskit_unix; patched only in zbus 6.9" },
   # Unmaintained notice (not a vulnerability) for chrono, pulled in by rmcp and
   # schemars for their date-time support. Revisit when either drops it.
   { id = "RUSTSEC-2026-0543", reason = "chrono: transitive via rmcp and schemars; no upgrade available" },

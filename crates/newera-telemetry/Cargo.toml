@@ -1,6 +1,6 @@
 [package]
 name = "newera-telemetry"
-description = "3D New Era AI: crash reports and usage notes sent to Sentry, on by default and off with one switch"
+description = "3D New Era AI: crash reports, usage metrics and the assistant's traces sent to Sentry, on by default and off with one switch"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -23,6 +23,7 @@ sentry = { version = "0.49.6", default-features = false, features = [
     "contexts",
     "debug-images",
     "logs",
+    "metrics",
     "minidump",
     "panic",
     "release-health",
