@@ -259,7 +259,8 @@ mobilia e gera imagens no projeto aberto, e cada pedido se desfaz com um Ctrl+Z.
   conta (`NE-…`, que aparece no painel) na nota do pagamento.
 - **De graça, com a sua própria chave ou um modelo local.** Em *Editar → Preferências →
   Avançado: usar sua própria chave*, escolha Anthropic, OpenAI, OpenRouter, TrustedRouter ou, no
-  app desktop, AI API (aiapi.network) e cole a sua chave de API, que vai direto ao provedor e é cobrada por ele, ou escolha o Ollama e rode
+  app desktop, AI API (aiapi.network), cole a sua chave de API e clique em *Pronto* para
+  guardá-la (a chave vai direto ao provedor e é cobrada por ele), ou escolha o Ollama e rode
   um modelo no seu computador sem pagar nada. A chave fica no chaveiro do sistema. Onde não
   há chaveiro (um Linux sem sessão gráfica, por exemplo), ela vai para um arquivo que só você
   lê, `assistant/<provedor>.key`, na pasta de configurações do app
