@@ -55,7 +55,15 @@ const PARAMS = {
   // What was done with the request for support the app shows at launch.
   action: ['shown', 'coffee', 'github', 'dismiss'],
   // An assistant session: who answered, and numbers. Never the words.
-  provider: ['anthropic', 'openai', 'openrouter', 'trustedrouter', 'ollama', 'newera-hosted'],
+  provider: [
+    'anthropic',
+    'openai',
+    'openrouter',
+    'trustedrouter',
+    'aiapi-network',
+    'ollama',
+    'newera-hosted',
+  ],
   model: true,
   steps: true,
   input_tokens: true,

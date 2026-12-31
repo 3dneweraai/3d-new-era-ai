@@ -33,8 +33,8 @@ pub struct Labels {
     /// `byok`, `local` or `hosted`: who pays.
     pub mode: &'static str,
     /// The provider whose API answers, as Sentry names it: `anthropic`,
-    /// `openai`, `openrouter`, `trustedrouter`, `ollama` (the hosted assistant
-    /// is Anthropic's API through the project's service).
+    /// `openai`, `openrouter`, `trustedrouter`, `aiapi-network`, `ollama` (the
+    /// hosted assistant is Anthropic's API through the project's service).
     pub provider: &'static str,
     /// The model asked for, or [`CUSTOM_MODEL`] for one the build does not
     /// know.
