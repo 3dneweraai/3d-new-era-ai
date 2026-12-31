@@ -7,8 +7,8 @@
 //! service, which reserves the credits before each call
 //! ([`crate::hosted_account`]). Free and without an account, from
 //! Preferences → "Avançado": the person's own key (Anthropic, `OpenAI`,
-//! `OpenRouter`, `TrustedRouter`), which goes straight to the provider and
-//! never through the project, or a model on their machine (Ollama).
+//! `OpenRouter`, `TrustedRouter`, AI API), which goes straight to the provider
+//! and never through the project, or a model on their machine (Ollama).
 //!
 //! The panel opens with the window and is drawn as a chat
 //! ([`crate::assistant_chat`]). Each request becomes one undo step. The
@@ -59,6 +59,8 @@ pub(crate) enum Mode {
     OpenAi,
     OpenRouter,
     TrustedRouter,
+    /// AI API, at aiapi.network.
+    AiApiNetwork,
     /// A model running on the person's machine.
     Ollama,
     /// The project's own credits, signed in to its account.
@@ -66,11 +68,14 @@ pub(crate) enum Mode {
 }
 
 impl Mode {
-    const CHOICES: [Self; 5] = [
+    const CHOICES: &[Self] = &[
         Self::Anthropic,
         Self::OpenAi,
         Self::OpenRouter,
         Self::TrustedRouter,
+        // Its API answers no browser: no CORS headers.
+        #[cfg(not(target_arch = "wasm32"))]
+        Self::AiApiNetwork,
         Self::Ollama,
     ];
 
@@ -81,6 +86,7 @@ impl Mode {
             Self::OpenAi => "OpenAI",
             Self::OpenRouter => "OpenRouter",
             Self::TrustedRouter => "TrustedRouter",
+            Self::AiApiNetwork => "AI API (aiapi.network)",
             Self::Ollama => "Ollama",
         }
     }
@@ -92,6 +98,7 @@ impl Mode {
             Self::OpenAi => "openai",
             Self::OpenRouter => "openrouter",
             Self::TrustedRouter => "trustedrouter",
+            Self::AiApiNetwork => "aiapi-network",
             Self::Ollama => "ollama",
             Self::Unset | Self::Hosted => "newera-hosted",
         }
@@ -106,6 +113,7 @@ impl Mode {
             Self::OpenAi => "openai",
             Self::OpenRouter => "openrouter",
             Self::TrustedRouter => "trustedrouter",
+            Self::AiApiNetwork => "aiapi-network",
             Self::Ollama => "ollama",
         }
     }
@@ -116,14 +124,22 @@ impl Mode {
         match self {
             Self::Ollama => "local",
             Self::Unset | Self::Hosted => "hosted",
-            Self::Anthropic | Self::OpenAi | Self::OpenRouter | Self::TrustedRouter => "byok",
+            Self::Anthropic
+            | Self::OpenAi
+            | Self::OpenRouter
+            | Self::TrustedRouter
+            | Self::AiApiNetwork => "byok",
         }
     }
 
     fn needs_key(self) -> bool {
         matches!(
             self,
-            Self::Anthropic | Self::OpenAi | Self::OpenRouter | Self::TrustedRouter
+            Self::Anthropic
+                | Self::OpenAi
+                | Self::OpenRouter
+                | Self::TrustedRouter
+                | Self::AiApiNetwork
         )
     }
 
@@ -136,6 +152,7 @@ impl Mode {
             // The routers name Anthropic's models with a dot, where
             // Anthropic's own API has a dash.
             Self::OpenRouter | Self::TrustedRouter => "anthropic/claude-haiku-5.5",
+            Self::AiApiNetwork => "deepseek-v4.1-flash",
             Self::Ollama => "qwen3:8b",
         }
     }
@@ -1356,9 +1373,9 @@ fn mode_chip(ui: &mut egui::Ui, s: &mut Settings, asked: &mut Asked) {
 }
 
 /// Preferences → "Avançado: usar sua própria chave": the person's own key
-/// (Anthropic, `OpenAI`, `OpenRouter`, `TrustedRouter`) or a model on their
-/// machine, instead of the credits. The free way, kept whole, out of the
-/// panel's way.
+/// (Anthropic, `OpenAI`, `OpenRouter`, `TrustedRouter`, AI API) or a model on
+/// their machine, instead of the credits. The free way, kept whole, out of
+/// the panel's way.
 pub(crate) fn advanced(ui: &mut egui::Ui, app: &mut NewEraApp) {
     let a = &mut app.assistant;
     let s = &mut app.settings.assistant;
@@ -1397,7 +1414,7 @@ pub(crate) fn advanced(ui: &mut egui::Ui, app: &mut NewEraApp) {
         if changed {
             s.mode = Mode::Hosted;
         }
-        for mode in Mode::CHOICES {
+        for &mode in Mode::CHOICES {
             let label = if mode == Mode::Ollama {
                 format!(
                     "{} — {}",
@@ -1667,7 +1684,11 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
         return;
     }
     let wire: Box<dyn Wire + Send> = match mode {
-        Mode::Anthropic | Mode::OpenAi | Mode::OpenRouter | Mode::TrustedRouter => {
+        Mode::Anthropic
+        | Mode::OpenAi
+        | Mode::OpenRouter
+        | Mode::TrustedRouter
+        | Mode::AiApiNetwork => {
             let Some(key) = crate::assistant_keys::load(mode.provider()) else {
                 app.assistant.cannot(crate::i18n::tr(
                     "Falta a chave de API. Cole-a em Preferências › Avançado.",
@@ -1688,6 +1709,9 @@ fn send(app: &mut NewEraApp, ctx: &egui::Context) {
                     Some(key),
                     None,
                 )),
+                Mode::AiApiNetwork => {
+                    Box::new(OpenAiCompatible::new(Preset::AiApiNetwork, Some(key), None))
+                }
                 _ => Box::new(OpenAiCompatible::new(Preset::OpenRouter, Some(key), None)),
             }
         }
@@ -1870,6 +1894,7 @@ mod tests {
             Mode::OpenAi,
             Mode::OpenRouter,
             Mode::TrustedRouter,
+            Mode::AiApiNetwork,
             Mode::Ollama,
         ] {
             s.mode = mode;
@@ -1881,6 +1906,8 @@ mod tests {
             s.mode = mode;
             assert_eq!(s.model(), "anthropic/claude-haiku-5.5", "{mode:?}");
         }
+        s.mode = Mode::AiApiNetwork;
+        assert_eq!(s.model(), "deepseek-v4.1-flash");
         s.mode = Mode::Ollama;
         assert_eq!(s.model(), "qwen3:8b");
         s.model = "llama3".into();
@@ -1888,6 +1915,8 @@ mod tests {
         assert!(!Mode::Ollama.needs_key() && Mode::OpenRouter.needs_key());
         assert!(Mode::TrustedRouter.needs_key());
         assert_eq!(Mode::TrustedRouter.provider(), Preset::TrustedRouter.name());
+        assert!(Mode::AiApiNetwork.needs_key());
+        assert_eq!(Mode::AiApiNetwork.provider(), Preset::AiApiNetwork.name());
     }
 
     /// A settings file from before the credits answers on the credits:

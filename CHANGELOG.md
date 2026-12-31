@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The desktop assistant answers with your own AI API (aiapi.network) key too: *Edit →
+  Preferences → Advanced: use your own key*, next to OpenRouter and TrustedRouter.
+
 ## [3.15.0] - 2026-12-29
 
 ### Added

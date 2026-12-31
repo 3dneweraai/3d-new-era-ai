@@ -1,5 +1,6 @@
 //! APIs in `OpenAI`'s Chat Completions format: `OpenAI` itself, `OpenRouter`,
-//! `TrustedRouter` and Ollama, which runs the model on the person's own machine.
+//! `TrustedRouter`, AI API and Ollama, which runs the model on the person's own
+//! machine.
 //!
 //! The format is poorer than Anthropic's, and the agent adapts:
 //! - there is no server-side tool search, so every tool goes on every call
@@ -19,6 +20,8 @@ pub enum Preset {
     OpenAi,
     OpenRouter,
     TrustedRouter,
+    /// AI API, at aiapi.network.
+    AiApiNetwork,
     /// Ollama on the person's own machine, with no key.
     Ollama,
 }
@@ -29,6 +32,7 @@ impl Preset {
             Self::OpenAi => "https://api.openai.com/v1",
             Self::OpenRouter => "https://openrouter.ai/api/v1",
             Self::TrustedRouter => "https://api.trustedrouter.com/v1",
+            Self::AiApiNetwork => "https://api.aiapi.network/v1",
             Self::Ollama => "http://localhost:11434/v1",
         }
     }
@@ -38,6 +42,7 @@ impl Preset {
             Self::OpenAi => "openai",
             Self::OpenRouter => "openrouter",
             Self::TrustedRouter => "trustedrouter",
+            Self::AiApiNetwork => "aiapi-network",
             Self::Ollama => "ollama",
         }
     }
@@ -99,7 +104,9 @@ pub fn request_body(preset: Preset, turn: &Turn<'_>) -> Value {
     // OpenAI renamed the output cap; the others keep the old name.
     let limit = match preset {
         Preset::OpenAi => "max_completion_tokens",
-        Preset::OpenRouter | Preset::TrustedRouter | Preset::Ollama => "max_tokens",
+        Preset::OpenRouter | Preset::TrustedRouter | Preset::AiApiNetwork | Preset::Ollama => {
+            "max_tokens"
+        }
     };
     let mut body = json!({
         "model": turn.model,
@@ -405,7 +412,35 @@ mod tests {
         assert_eq!(title(&r).as_deref(), Some("3D New Era AI"));
         assert_eq!(title(&request(Preset::OpenRouter)), title(&r));
         assert_eq!(title(&request(Preset::OpenAi)), None);
+        assert_eq!(title(&request(Preset::AiApiNetwork)), None);
         assert_eq!(title(&request(Preset::Ollama)), None);
+    }
+
+    /// AI API gets its own address and key, the old name of the output cap and
+    /// no other header.
+    #[test]
+    fn aiapi_network_gets_its_address_and_key() {
+        let r = OpenAiCompatible::new(Preset::AiApiNetwork, Some("k".into()), None).build(&Turn {
+            model: "deepseek-v4.1-flash",
+            effort: Effort::Medium,
+            max_tokens: 500,
+            system: "system",
+            tools: &[],
+            loading: &ToolLoading::All,
+            messages: &[Message::user("hi")],
+            clear_tool_results: false,
+        });
+        assert_eq!(r.url, "https://api.aiapi.network/v1/chat/completions");
+        assert_eq!(
+            r.headers,
+            [
+                ("content-type".to_owned(), "application/json".to_owned()),
+                ("authorization".to_owned(), "Bearer k".to_owned()),
+            ]
+        );
+        let body: Value = serde_json::from_str(&r.body).unwrap();
+        assert_eq!(body["model"], "deepseek-v4.1-flash");
+        assert_eq!(body["max_tokens"], 500);
     }
 
     /// A tool round trip in their format: the call with its arguments as text,
